@@ -17,7 +17,10 @@ function presentaVirgilio(forza = false) {
   visteVirgilio.add(key); try { sessionStorage.setItem(key, '1'); } catch (e) {}
 }
 const tutorMobile = () => matchMedia('(max-width:1000px)').matches;
-function compattaTutor(){document.body.classList.toggle('tutor-compatto');}
+function compattaTutor(){
+  const c = document.body.classList.toggle('tutor-compatto'), b = document.querySelector('.tu-mobile-toggle');
+  if (b) b.textContent = c ? 'Istruzioni ▲' : 'Riduci ▼';
+}
 const leggiT = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const scriviT = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
@@ -46,7 +49,7 @@ function disegnaTutor(esito) {
   const el = document.getElementById('tutor');
   if (!T) return;
   const pct = Math.round(100 * T.massimo / T.totale);
-  let h = `<div class="tu-testa"><b><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"> Virgilio · il tuo tutor</b><button class="tu-mobile-toggle sec mini" onclick="compattaTutor()" aria-label="Espandi o riduci Virgilio">↕</button><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
+  let h = `<div class="tu-testa"><b><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"> Virgilio · il tuo tutor</b><button class="tu-mobile-toggle sec mini" onclick="compattaTutor()" aria-label="Espandi o riduci Virgilio">${document.body.classList.contains('tutor-compatto') ? 'Istruzioni ▲' : 'Riduci ▼'}</button><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
     <div class="tu-mobile-passo">${T.finito ? "Corso completato" : esc(T.passo.titolo)}</div><div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
   if (T.finito) {
     h += `<div class="tu-corpo tu-fine"><div style="font-size:46px">🏆</div><h3>Corso completato!</h3>

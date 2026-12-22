@@ -35,7 +35,7 @@ def test_corso_completo(app, client):
     from corso import LEZIONI, PASSI
     from virgilio import INTRODUZIONI, PERCHE
     assert len(LEZIONI) == len(INTRODUZIONI) == 10
-    assert len(PASSI) == len(PERCHE) == 40
+    assert len(PASSI) == len(PERCHE) == 41
     lezioni = stato()['lezioni']
     assert all(l['introduzione']['titolo'] and l['introduzione']['obiettivi'] and l['introduzione']['risultato'] for l in lezioni)
     assert stato()['passo']['perche'] == PERCHE[0]
@@ -157,7 +157,7 @@ def test_corso_completo(app, client):
     assert verifica(risposta='0')['indice'] == 34
     verifica(risposta=f"{budget['budget']:.2f}"); passo(35)
     fine = verifica(risposta=f"{budget['forecast'] - budget['budget']:.2f}")
-    assert not fine['finito'] and fine['indice'] == 36 and fine['totale'] == 40
+    assert not fine['finito'] and fine['indice'] == 36 and fine['totale'] == 41
     with nello_spazio(_spazio(app, u)):
         p = Prenotazione.query.filter_by(stato='partita').filter(Prenotazione.checkin_il.is_not(None)).order_by(Prenotazione.checkin_il).first()
         giorno = p.checkin_il.date()
@@ -170,10 +170,15 @@ def test_corso_completo(app, client):
     assert post(f'/adempimenti/{pid}/documento', conferma='1').status_code == 302
     passo(39)
     assert s.get(f'/adempimenti?anno={giorno.year}&formato=imposta').status_code == 200
-    assert stato()['finito'] and stato()['indice'] == 40
+    passo(40)
+    assert 'mancano' in s.post('/oggi/chiusura', data={'_csrf': tk, 'conferma': '1'}, follow_redirects=True).data.decode()
+    passo(40)
+    post('/oggi/colleghi', conferma='1'); passo(40)
+    post('/oggi/chiusura', conferma='1')
+    assert stato()['finito'] and stato()['indice'] == 41
     assert s.get('/docente').status_code == 403
     monitor = client.get('/docente')
-    assert monitor.status_code == 200 and u.encode() in monitor.data and b'40' in monitor.data
+    assert monitor.status_code == 200 and u.encode() in monitor.data and b'41' in monitor.data
     from corso import d_ml
     assert d_ml('MAE: non misura errore medio assoluto sul test')[0] is False
     assert d_ml('MAE: errore medio assoluto sul campione di validazione')[0] is True

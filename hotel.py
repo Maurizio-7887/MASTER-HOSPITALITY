@@ -48,10 +48,9 @@ def numero(valore, etichetta, minimo, massimo):
 
 
 def blocca_conto_emesso(p):
-    from models import DocumentoLab, RettificaDocumentoLab
+    from adempimenti_lab import documento_valido
     blocca_spazio()
-    doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
-    if doc and not RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first():
+    if p.id and documento_valido(p.id):
         raise Errore('Documento LAB emesso: conto congelato. Usa la rettifica simulata.')
 
 
@@ -318,10 +317,10 @@ def tassa(p):
 def conto(p):
     # Il documento emesso è la fonte immutabile anche dopo cambio aliquote/listini.
     if p.id and p.stato == 'partita':
-        from models import DocumentoLab, RettificaDocumentoLab
+        from adempimenti_lab import documento_valido
         import json
-        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
-        if doc and not RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first():
+        doc = documento_valido(p.id)
+        if doc:
             c=json.loads(doc.snapshot)
             return dict(righe=c['righe'],tassa=c['tassa'],servizi=c['servizi'],iva=sum(r['iva'] for r in c['iva']),
                         totale=c['totale'],pagato=c['pagato'],saldo=c['saldo'])

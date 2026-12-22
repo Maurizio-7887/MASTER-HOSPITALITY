@@ -8,7 +8,7 @@ from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, rende
 
 import hotel as h
 from models import (METODI, REP_ADDEBITO, STATI, Addebito, Alloggiato, Camera, Canale, OCCUPANO, Ospite, PianoTariffario,
-                    Prenotazione, TipoCamera, DocumentoLab, InvioPagamento, db)
+                    Prenotazione, TipoCamera, InvioPagamento, db)
 
 bp = Blueprint('front', __name__)
 
@@ -39,99 +39,65 @@ def _tutor():
 
 # ---------------- la giornata ----------------
 
+def _solo_allievo():
+    from corso import attivo
+    if (not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo()
+            or g.utente.ruolo != 'admin' or g.utente.gestore):
+        abort(403)
+
+
 @bp.route('/oggi/aggiorna-hotel', methods=['POST'])
 def aggiorna_hotel():
-    from corso import attivo
-    if not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo() or g.utente.ruolo != 'admin' or g.utente.gestore:
-        abort(403)
-    h.blocca_spazio()
-    oggi=date.today()
-    piano=PianoTariffario.query.filter_by(attivo=True).first()
-    canale=Canale.query.filter_by(attivo=True,tipo='diretto').first()
-    nuovi=0
-    if piano and canale:
-        for i in range(-30,7):
-            d=oggi+timedelta(days=i)
-            base='LAB-VITA-'+d.isoformat()
-            esistenti=Prenotazione.query.filter(Prenotazione.rif_canale.like(base+'%')).count()
-            obiettivo=3 if i < -1 else 1
-            for cam in h.camere_libere(None,d,d+timedelta(days=1)):
-                if esistenti >= obiettivo:
-                    break
-                rif=base+'-'+str(cam.id)
-                if Prenotazione.query.filter_by(rif_canale=rif).first():
-                    continue
-                if i == -1 and (cam not in h.camere_libere(None,oggi,oggi+timedelta(days=1)) or cam.stato not in ('pulita','ispezionata')):
-                    continue
-                q=h.preventivo(cam.tipo_id,piano.id,d,d+timedelta(days=1),1,0)
-                if not q['disponibile'] or q['restrizioni']:
-                    continue
-                o=Ospite(cognome='Ospite LAB',nome=f'Caso {d:%d/%m}',paese='Italia')
-                db.session.add(o)
-                p=h.crea_prenotazione(o,cam.tipo_id,piano.id,canale.id,d,d+timedelta(days=1),1,0,camera_id=cam.id,rif_canale=rif,
-                                     creato_il=datetime.combine(d,datetime.min.time()))
-                if i < -1:
-                    # Explicitly created fictional historical case only; no previous stay touched.
-                    from adempimenti_lab import compila_codici_demo
-                    from models import ResidenzaLab
-                    a=Alloggiato(tipo='16',cognome=o.cognome,nome=o.nome,sesso='M',data_nascita=date(1990,1,1),
-                                 numero_documento='FITTIZIO-LAB')
-                    compila_codici_demo(a,'Italia')
-                    p.alloggiati.append(a)
-                    db.session.flush()
-                    db.session.add(ResidenzaLab(alloggiato_id=a.id,paese='Italia',regione='Toscana'))
-                    p.stato='partita'
-                    p.checkin_il=datetime.combine(d,datetime.min.time())
-                    p.checkout_il=datetime.combine(d+timedelta(days=1),datetime.min.time())
-                    h.registra_pagamento(p,h.conto(p)['saldo'],'carta','Incasso fittizio',d+timedelta(days=1))
-                elif i == -1:
-                    from adempimenti_lab import compila_codici_demo
-                    from models import ResidenzaLab
-                    a=Alloggiato(tipo='16',cognome=o.cognome,nome=o.nome,sesso='M',data_nascita=date(1990,1,1),
-                                 numero_documento='FITTIZIO-LAB')
-                    compila_codici_demo(a,'Italia'); p.alloggiati.append(a)
-                    db.session.flush(); db.session.add(ResidenzaLab(alloggiato_id=a.id,paese='Italia',regione='Toscana'))
-                    p.stato='in_casa';p.checkin_il=datetime.combine(d,datetime.min.time())
-
-                nuovi+=1
-                esistenti+=1
+    """Riporta l'hotel a oggi dopo giorni di assenza (vedi vita_hotel.py)."""
+    _solo_allievo()
+    from vita_hotel import riprendi
+    n = riprendi()
     db.session.commit()
-    flash(f'{nuovi} nuovi casi fittizi aggiunti nelle camere disponibili. Nessuna prenotazione precedente modificata.', 'ok')
+    msg = (f"Hotel aggiornato a oggi. I colleghi hanno registrato {n['arrivi']} arrivi, {n['partenze']} partenze e "
+           f"{n['no_show']} mancati arrivi; nelle date vuote sono arrivati {n['nuovi']} nuovi soggiorni fittizi.")
+    if n['allievo']:
+        msg += f" Restano {n['allievo']} pratiche inserite da te: le trovi qui sotto, gestiscile tu."
+    flash(msg, 'ok')
     return redirect(url_for('front.cruscotto'))
 
 
-@bp.route('/oggi/arretrati-lab', methods=['POST'])
-def arretrati_lab():
-    from corso import attivo
-    if not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo() or g.utente.ruolo != 'admin' or g.utente.gestore:
-        abort(403)
+@bp.route('/oggi/colleghi', methods=['POST'])
+def colleghi():
+    """I colleghi completano arrivi e partenze dimostrativi di oggi: solo dopo che l'allievo ha imparato a farli."""
+    _solo_allievo()
+    from corso import _int
+    if _int('tutor_max') < 15:
+        flash('Prima impara tu: completa la lezione 4 (check-in, conto e check-out), poi i colleghi potranno aiutarti.', 'err')
+        return redirect(url_for('front.cruscotto'))
     if not request.form.get('conferma'):
         abort(400)
+    from vita_hotel import completa_pratiche
     h.blocca_spazio()
-    arretrati = Prenotazione.query.filter(
-        Prenotazione.stato == 'confermata',
-        Prenotazione.partenza < date.today(),
-        Prenotazione.rif_canale.like('LAB-VITA-%')).all()
-    for p in arretrati:
-        h.no_show(p)
+    n = completa_pratiche(compreso_oggi=True)
     db.session.commit()
-    flash(f'{len(arretrati)} casi LAB-VITA scaduti registrati come no-show simulati. Altre prenotazioni inalterate.', 'ok')
-    _tutor()
+    msg = f"I colleghi hanno completato {n['arrivi']} arrivi e {n['partenze']} partenze, con {n['no_show']} mancati arrivi."
+    if n['allievo']:
+        msg += f" Restano {n['allievo']} pratiche inserite da te: gestiscile tu, poi chiudi la giornata."
+    else:
+        msg += ' Controlla i numeri della giornata, poi registra la chiusura.'
+    flash(msg, 'ok')
     return redirect(url_for('front.cruscotto'))
 
 
 @bp.route('/oggi/chiusura', methods=['POST'])
 def chiusura_giornata():
     from models import ChiusuraGiornataLab, Pagamento
+    from vita_hotel import in_sospeso
     import json
     if not _csrf() or not g.get('spazio') or g.spazio.tipo not in ('formazione','demo') or g.utente.ruolo!='admin':
         abort(403)
     h.blocca_spazio()
     oggi=date.today()
     if ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
-        flash('Giornata LAB già chiusa; snapshot conservato.', 'ok')
-    elif Prenotazione.query.filter(db.or_(db.and_(Prenotazione.stato=='confermata', Prenotazione.arrivo<=oggi),db.and_(Prenotazione.stato=='in_casa',Prenotazione.partenza<=oggi))).first():
-        flash('Prima di chiudere verifica gli arrivi, le partenze e i mancati arrivi.', 'err')
+        flash('Giornata già chiusa: i numeri fotografati non cambiano.', 'ok')
+    elif any(sospese := in_sospeso(oggi, True)):
+        flash(f'La giornata non si può ancora chiudere: mancano {len(sospese[0])} arrivi e {len(sospese[1])} partenze da registrare. '
+              'Se si chiudesse adesso, camere vendute e incassi non corrisponderebbero a ciò che è successo in hotel.', 'err')
     elif not request.form.get('conferma'):
         flash('Conferma la quadratura della giornata.', 'err')
     else:
@@ -502,11 +468,12 @@ def scheda(pid):
         return redirect(url_for('front.scheda', pid=p.id) + (request.form.get('ancora') or ''))
     c = h.conto(p)
     libere = h.camere_libere(None, p.arrivo, p.partenza, p.id) if p.stato in ('preventivo', 'opzione', 'confermata', 'in_casa') else []
+    from adempimenti_lab import documenti_di, documento_valido
     from dynaprice import rischio
     risk = rischio(p) if p.stato in ('opzione', 'confermata') else None
     return render_template('front/scheda.html', p=p, c=c, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
-                           rischio=risk, oggi_d=date.today(), documento_emesso=DocumentoLab.query.filter_by(prenotazione_id=p.id).first(), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
+                           rischio=risk, oggi_d=date.today(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
 
 
 @bp.route('/prenotazioni/<int:pid>/conto')
@@ -672,9 +639,9 @@ def imposta():
     a = (da.replace(day=28) + timedelta(days=4)).replace(day=1)
     righe, tot = [], {'persone': 0, 'pernottamenti': 0, 'tassati': 0, 'esenti': 0, 'importo': 0.0}
     for p in Prenotazione.query.filter(Prenotazione.checkout_il >= datetime.combine(da, datetime.min.time()), Prenotazione.checkout_il < datetime.combine(a, datetime.min.time()), Prenotazione.stato == 'partita').order_by(Prenotazione.partenza).all():
-        from models import DocumentoLab
         import json
-        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
+        from adempimenti_lab import documento_valido
+        doc = documento_valido(p.id)
         t = json.loads(doc.snapshot)['tassa'] if doc else h.tassa(p)
         persone = p.persone
         righe.append({'p': p, 't': t, 'persone': persone, 'esenti': max(0, persone - t['persone'])})

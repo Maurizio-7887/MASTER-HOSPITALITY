@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 import hotel as h
-from models import Prenotazione, ResidenzaLab, DocumentoLab
+from models import Prenotazione, ResidenzaLab, DocumentoLab, RettificaDocumentoLab
 
 
 # Repertorio locale MINIMO per il laboratorio. I valori esteri 990... sono
@@ -85,6 +85,17 @@ def schedine(pren, giorno):
     return righe,errori
 
 
+def documenti_di(prenotazione_id):
+    """[(documento, annullo o None)] dal primo all'ultimo emesso: la catena documentale completa."""
+    return [(d, RettificaDocumentoLab.query.filter_by(documento_id=d.id).first())
+            for d in DocumentoLab.query.filter_by(prenotazione_id=prenotazione_id).order_by(DocumentoLab.id).all()]
+
+
+def documento_valido(prenotazione_id):
+    """L'unico documento in vigore, cioè emesso e non annullato; None se il conto è libero."""
+    return next((d for d, annullo in reversed(documenti_di(prenotazione_id)) if annullo is None), None)
+
+
 def statistiche(da, a, oggi=None, solo_schedine=False):
     """ISTAT laboratorio: arrivi effettivi e pernottamenti trascorsi, per residenza, non cittadinanza."""
     oggi = oggi or date.today()
@@ -94,7 +105,7 @@ def statistiche(da, a, oggi=None, solo_schedine=False):
                                      Prenotazione.checkin_il.is_not(None), Prenotazione.partenza > da,
                                      Prenotazione.arrivo < a).all()
     for p in pren:
-        if solo_schedine and not p.alloggiati:
+        if solo_schedine and len(p.alloggiati) < p.persone:
             continue
         arr = p.checkin_il.date()
         fine = min(p.partenza, p.checkout_il.date() if p.checkout_il else oggi, a)
@@ -141,7 +152,7 @@ def imposta_annua(anno):
     import json
     for p in pren:
         r=out[(p.checkout_il.month-1)//3]
-        doc=DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
+        doc=documento_valido(p.id)
         t=json.loads(doc.snapshot)['tassa'] if doc else h.tassa(p)
         r['pernottamenti']+=p.persone*p.notti
         r['tassati']+=t['persone']*t['notti']

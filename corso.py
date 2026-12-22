@@ -48,6 +48,7 @@ def carica_base_corso():
     Impostazione.scrivi('corso_ota_sync', '0')
     Impostazione.scrivi('corso_ota_errori', '0')
     Impostazione.scrivi('corso_ota_recuperi', '0')
+    Impostazione.scrivi('vita_aggiornata', '')
     for key in ('lab_schedine','lab_istat','lab_documento','lab_imposta'):
         Impostazione.scrivi(key,'0')
     db.session.commit()
@@ -286,22 +287,43 @@ def v_ota_recupero():
                'Nel registro OTA Lab premi Recupera sulla riga in errore.')
 
 def _risposta_incerta(t):
+    """Solo chi dichiara di non sapere: una spiegazione può contenere «non è», «non usati», «non sono»."""
     import re
-    return bool(re.search(r'\b(?:non\s+so|non\s+credo|non\s+[èe]|forse|ignoro)\b', t))
+    return bool(re.search(r"\b(?:non\s+(?:lo\s+)?so|non\s+(?:lo\s+)?(?:ricordo|saprei)|boh|forse|ignoro|tiro a indovinare)\b", t))
+
+
+def _contiene(t, *radici):
+    return any(r in t for r in radici)
 
 
 def d_ota(risposta):
     t = str(risposta or '').casefold()
-    return _ok(not _risposta_incerta(t) and ('disponibil' in t or 'camer' in t or 'inventario' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t or 'booking' in t),
-               'Descrivi almeno disponibilita delle camere, tariffe e prenotazioni: sono i tre flussi ARI/booking.')
+    manca = [n for n, ok in (('la disponibilità delle camere', _contiene(t, 'disponib', 'camer', 'inventar', 'allotment')),
+                             ('le tariffe', _contiene(t, 'tariff', 'prezz')),
+                             ('le prenotazioni che tornano dal portale', _contiene(t, 'prenotaz', 'booking', 'reservation'))) if not ok]
+    if _risposta_incerta(t):
+        return False, ('Rileggi il riquadro della pagina: verso i portali partono disponibilità delle camere e tariffe, '
+                       'dai portali tornano le prenotazioni. Scrivilo con parole tue.')
+    return _ok(not manca, 'Nella risposta manca ' + ' e '.join(manca) + '. I flussi sono tre perché, se uno solo non è '
+               'aggiornato, il portale può vendere una camera già occupata o al prezzo sbagliato.')
 
 
 def d_ml(risposta):
+    import re
     t = str(risposta or '').casefold()
-    corretto = ('errore' in t and 'medio' in t and 'assolut' in t
-                and ('valid' in t or 'test' in t) and not _risposta_incerta(t))
-    return _ok(corretto,
-               'Spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
+    errore = _contiene(t, 'error', 'sbagl', 'scart', 'scostament', 'differenz')
+    media = 'medi' in t
+    dati = _contiene(t, 'valid', 'test', 'non usat', 'non vist', 'mai vist')
+    if _risposta_incerta(t):
+        return False, ('Il MAE è l\'errore medio assoluto: dice di quanto, in media, la previsione si allontana dalla realtà. '
+                       'Si misura sui giorni di validazione. Riscrivilo con parole tue.')
+    if re.search(r"\bnon\s+(?:è|e'|misura|indica)\s+(?:l['’]\s*|un\s+|quanto\s+)?(?:error|sbagl|scart)", t):
+        return False, 'Attenzione: hai scritto che il MAE non è un errore. È proprio l\'errore medio assoluto della previsione.'
+    if not (errore and media):
+        return False, ('Spiega che cosa misura il MAE: è l\'errore medio assoluto, cioè di quanto sbaglia in media la previsione, '
+                       'senza badare se sbaglia per eccesso o per difetto.')
+    return _ok(dati, 'Manca dove si misura: sui giorni di validazione, che il modello non ha usato per imparare. Sui giorni già '
+               'visti l\'errore sembrerebbe più piccolo del vero.')
 
 
 LEZIONI.extend([
@@ -382,12 +404,12 @@ LEZIONI.append({'titolo': '10 · Adempimenti e chiusura del soggiorno (LAB)', 'p
     {'titolo': 'Movimentazione ISTAT', 'dove': '/adempimenti', 'verifica': v_lab('lab_istat', 'Scarica un CSV del movimento con almeno un arrivo o pernottamento e nessuna residenza mancante.'),
      'testo': '<p>In Adempimenti scegli un mese di attività e, se i soggiorni storici non hanno schedine, seleziona Ambito ISTAT: Laboratorio (soggiorni con schedine). Il campione è parziale e non rappresenta tutto l’hotel. Per gli ospiti non rilevati apri Residenze ISTAT e registra la residenza fittizia, distinta dalla cittadinanza. Scarica il CSV del mese quando i dati sono completi.</p>'},
     {'titolo': 'Documento fiscale simulato', 'dove': '/adempimenti', 'verifica': v_lab('lab_documento', 'Emetti un nuovo documento LAB per un soggiorno partito, con conto a zero e schedine complete.'),
-     'testo': '<p>Apri una partenza da documentare. Verifica servizi, IVA, imposta separata, saldo a zero e numero di alloggiati. Conferma la simulazione ed emetti il documento LAB. Resta immutabile.</p>'},
+     'testo': '<p>Apri una partenza da documentare. Verifica servizi, IVA, imposta separata, saldo a zero e numero di alloggiati. Conferma la simulazione ed emetti il documento LAB. Resta immutabile: se trovi un errore si annulla con un motivo, si corregge il conto e si emette un documento sostitutivo con un nuovo numero.</p>'},
     {'titolo': 'Quadratura annuale imposta di soggiorno', 'dove': '/adempimenti', 'verifica': v_lab('lab_imposta', 'Scarica il CSV annuale per un anno con soggiorni conteggiati.'),
      'testo': '<p>In Adempimenti scegli l’anno di attività. Controlla trimestri, notti tassate, esenti e stimate. Scarica il prospetto LAB e confrontalo con il conto delle partenze. Non è una dichiarazione ufficiale.</p>'},
     {'titolo': 'Chiusura giornaliera (Night Audit LAB)', 'dove': '/oggi',
      'verifica': lambda: _ok(_chiusura_lab_oggi(), 'Completa arrivi, partenze e mancati arrivi; conferma la quadratura e registra la chiusura LAB di oggi.'),
-     'testo': '<p>Apri <b>Oggi</b>. Risolvi gli arrivi e le partenze pendenti, verifica i mancati arrivi, controlla camere vendute, capacità e incassi. Conferma la quadratura e premi il pulsante di chiusura giornaliera LAB. Lo snapshot resta conservato; nessun invio reale.</p>'},
+     'testo': '<p>Apri <b>Oggi</b>: Virgilio ha già aperto il riquadro del laboratorio. Registra gli arrivi e le partenze che mancano; per quelli dimostrativi puoi premere <b>Fai completare ai colleghi</b>. Poi leggi camere vendute, capienza e incassi, conferma la quadratura e premi <b>Chiudi giornata LAB</b>.</p><p class="tu-mute">Dopo la chiusura i numeri della giornata restano fotografati: è il controllo che ogni sera fa il portiere di notte.</p>'},
 ]})
 
 

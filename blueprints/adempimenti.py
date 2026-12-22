@@ -8,7 +8,7 @@ from flask import Blueprint, Response, abort, flash, redirect, render_template, 
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
 from models import Alloggiato, DocumentoLab, Prenotazione, ResidenzaLab, RettificaDocumentoLab, db
-from adempimenti_lab import statistiche, imposta_annua, riepilogo_fiscale
+from adempimenti_lab import documenti_di, documento_valido, statistiche, imposta_annua, riepilogo_fiscale
 
 bp=Blueprint("adempimenti",__name__)
 REGIONI=["Abruzzo","Basilicata","Calabria","Campania","Emilia-Romagna","Friuli-Venezia Giulia","Lazio","Liguria","Lombardia","Marche","Molise","Piemonte","Puglia","Sardegna","Sicilia","Toscana","Trentino-Alto Adige","Umbria","Valle d'Aosta","Veneto"]
@@ -35,7 +35,10 @@ def pagina():
     imp=imposta_annua(anno)
     docs=DocumentoLab.query.filter(DocumentoLab.data>=da,DocumentoLab.data<a).order_by(DocumentoLab.data,DocumentoLab.id).all()
     chiuse=Prenotazione.query.filter(Prenotazione.stato=="partita",Prenotazione.checkout_il>=datetime.combine(da,datetime.min.time()),Prenotazione.checkout_il<datetime.combine(a,datetime.min.time())).order_by(Prenotazione.checkout_il.desc()).all()
-    da_emettere=[p for p in chiuse if not DocumentoLab.query.filter_by(prenotazione_id=p.id).first()]
+    da_emettere=[p for p in chiuse if not documento_valido(p.id)]
+    annulli={r.documento_id:r for r in RettificaDocumentoLab.query.all()}
+    validi=[json.loads(d.snapshot) for d in docs if d.id not in annulli]
+    totali=dict(n=len(validi),annullati=len(docs)-len(validi),totale=round(sum(x['totale'] for x in validi),2),tassa=round(sum(x['tassa']['totale'] for x in validi),2))
     formato=request.args.get("formato")
     if formato=="istat":
         if istat and not mancanti:
@@ -49,9 +52,15 @@ def pagina():
         keys=("trimestre","pernottamenti","tassati","esenti","importo","stimati")
         return _csv(f"imposta_{anno}",keys,([r[k] for k in keys] for r in imp))
     if formato=="documenti":
-        return _csv(f"corrispettivi_{da:%Y_%m}",["numero_lab","data","prenotazione","servizi_iva_inclusa","imposta_soggiorno","totale","incassato","stato","motivo_annullo"],
-                    ([d.numero,d.data,d.prenotazione_id,(s:=json.loads(d.snapshot))["servizi"],s["tassa"]["totale"],s["totale"],s["pagato"],"annullato" if (r:=RettificaDocumentoLab.query.filter_by(documento_id=d.id).first()) else "emesso",r.motivo if r else ""] for d in docs))
-    return render_template("adempimenti/pagina.html",da=da,anno=anno,istat=istat,mancanti=mancanti,imp=imp,docs=docs,da_emettere=da_emettere,solo_schedine=solo_schedine)
+        righe=[]
+        for d in docs:
+            x,r=json.loads(d.snapshot),annulli.get(d.id)
+            righe.append([d.numero,d.data,x["codice"],x["servizi"],x["tassa"]["totale"],x["totale"],x["pagato"],
+                          "annullato" if r else "valido",r.motivo if r else "",x.get("sostituisce") or ""])
+        righe.append(["TOTALE DOCUMENTI VALIDI","","",round(sum(x["servizi"] for x in validi),2),totali["tassa"],totali["totale"],
+                      round(sum(x["pagato"] for x in validi),2),"","",""])
+        return _csv(f"corrispettivi_{da:%Y_%m}",["numero_lab","data","prenotazione","servizi_iva_inclusa","imposta_soggiorno","totale","incassato","stato","motivo_annullo","sostituisce"],righe)
+    return render_template("adempimenti/pagina.html",da=da,anno=anno,istat=istat,mancanti=mancanti,imp=imp,docs=docs,da_emettere=da_emettere,solo_schedine=solo_schedine,annulli=annulli,totali=totali)
 
 
 @bp.route("/adempimenti/<int:pid>/documento",methods=["GET","POST"])
@@ -62,36 +71,46 @@ def documento(pid):
         import hotel as h
         h.blocca_spazio()
         db.session.refresh(p)
-    doc=DocumentoLab.query.filter_by(prenotazione_id=pid).first()
-    if doc:
-        rettifica=RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first()
-        if request.method=="POST" and request.form.get("azione")=="rettifica" and not rettifica:
-            motivo=(request.form.get("motivo") or "").strip()[:240]
-            if not motivo:
-                flash("Indica il motivo dell’annullo simulato.", "err")
-            else:
-                db.session.add(RettificaDocumentoLab(documento_id=doc.id,motivo=motivo))
-                db.session.commit()
-            return redirect(url_for("adempimenti.documento",pid=pid))
-        return render_template("adempimenti/documento.html",p=p,d=doc,s=json.loads(doc.snapshot),rettifica=rettifica)
+    catena=documenti_di(pid)
+    valido=documento_valido(pid)
+    if request.method=="POST" and request.form.get("azione")=="rettifica":
+        motivo=(request.form.get("motivo") or "").strip()[:240]
+        if not valido:
+            flash("Non c'è un documento in vigore da annullare.", "err")
+        elif not motivo:
+            flash("Indica il motivo dell’annullo: chi controlla deve capire perché il documento non vale più.", "err")
+        else:
+            db.session.add(RettificaDocumentoLab(documento_id=valido.id,motivo=motivo))
+            db.session.commit()
+            flash(f"Documento {valido.numero} annullato e conservato. Ora il conto è sbloccato: correggilo, riporta il saldo a zero "
+                  "e poi emetti il documento sostitutivo.", "ok")
+        return redirect(url_for("adempimenti.documento",pid=pid))
+    # Un documento già emesso si può sempre rivedere, anche se annullato: ?doc=<id>
+    scelto=next((d for d,_ in catena if d.id==request.args.get("doc",type=int)),None) or valido
+    if not scelto and catena and p.stato!="partita":
+        scelto=catena[-1][0]
+    if scelto:
+        return render_template("adempimenti/documento.html",p=p,d=scelto,s=json.loads(scelto.snapshot),catena=catena,valido=valido,
+                               rettifica=next(r for d,r in catena if d.id==scelto.id))
     if p.stato!="partita":
         abort(400,"Chiudi il soggiorno prima di emettere un documento di laboratorio.")
     s=riepilogo_fiscale(p)
+    s["sostituisce"]=catena[-1][0].numero if catena else None
     if request.method=="POST":
-        if not _csrf_ok(): abort(400)
         if not request.form.get("conferma") or not math.isfinite(s["saldo"]) or abs(s["saldo"])>.005 or len(p.alloggiati)!=p.persone:
             flash("Verifica il conto chiuso a saldo zero, le schedine di tutti gli ospiti e conferma la simulazione.", "err")
         else:
-            db.session.add(DocumentoLab(prenotazione_id=p.id,numero="LAB-"+p.codice,data=date.today(),snapshot=json.dumps(s,ensure_ascii=False)))
+            numero="LAB-"+p.codice+(f"-R{len(catena)}" if catena else "")
+            db.session.add(DocumentoLab(prenotazione_id=p.id,numero=numero,data=date.today(),snapshot=json.dumps(s,ensure_ascii=False)))
             try:
                 db.session.commit()
-            except IntegrityError:
+            except IntegrityError:      # stesso numero emesso da una richiesta simultanea: vale quello
                 db.session.rollback()
-                if not DocumentoLab.query.filter_by(prenotazione_id=p.id).first(): raise
+                if not documento_valido(pid): raise
             from corso import evento_lab
             evento_lab("lab_documento")
-            return redirect(url_for("adempimenti.documento",pid=p.id))
-    return render_template("adempimenti/documento.html",p=p,d=None,s=s)
+            return redirect(url_for("adempimenti.documento",pid=pid))
+    return render_template("adempimenti/documento.html",p=p,d=None,s=s,catena=catena,valido=None)
 
 
 @bp.route("/adempimenti/<int:pid>/residenze",methods=["GET","POST"])
@@ -126,8 +145,7 @@ def schedine_modifica(pid):
         if not _csrf_ok(): abort(400)
         import hotel as h
         h.blocca_spazio()
-        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
-        if doc and not RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first():
+        if documento_valido(p.id):
             flash("Documento LAB emesso: dati del soggiorno congelati.", "err")
             return redirect(url_for("adempimenti.documento",pid=p.id))
         a=Alloggiato.query.filter_by(id=request.form.get("id",type=int),prenotazione_id=p.id).first_or_404()

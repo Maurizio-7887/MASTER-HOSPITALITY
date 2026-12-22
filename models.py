@@ -402,14 +402,16 @@ class ResidenzaLab(PerSpazio, db.Model):
 
 
 class DocumentoLab(PerSpazio, db.Model):
-    """Documento fiscale simulato, immutabile e non trasmesso."""
+    """Documento fiscale simulato, immutabile e non trasmesso.
+    Una prenotazione può averne più d'uno: ogni annullato resta in archivio e il successivo ha un numero nuovo (-R1, -R2…).
+    Il numero unico nello spazio impedisce anche la doppia emissione simultanea."""
     __tablename__ = 'documenti_lab'
     id = db.Column(db.Integer, primary_key=True)
     prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False)
     numero = db.Column(db.String(40), nullable=False)
     data = db.Column(db.Date, nullable=False, default=date.today)
     snapshot = db.Column(db.Text, nullable=False)
-    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'), db.UniqueConstraint('spazio_id','numero'))
+    __table_args__ = (db.Index('ix_documenti_lab_prenotazione', 'prenotazione_id'), db.UniqueConstraint('spazio_id','numero'))
 
 
 class OTAEvento(PerSpazio, db.Model):

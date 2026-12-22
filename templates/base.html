@@ -39,8 +39,7 @@
   {% if nome_struttura %}<span class="hotel" title="{{ nome_struttura }}">{{ nome_struttura }}</span>{% endif %}
   {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Virgilio, tutor del corso">Virgilio</a>{% endif %}
   {% if utente and utente.gestore %}<a href="/docente" class="{{ 'on' if request.path.startswith('/docente') }}">Monitor docente</a><a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
-  {% if utente and utente.ruolo == 'admin' %}<a href="/utenti" class="{{ 'on' if request.path.startswith('/utenti') }}">Utenti</a>{% endif %}
-  {% if utente %}<details class="nav-gruppo nav-account"><summary>{{ utente.nome }}</summary><div><a href="/password">Cambia password</a><a href="/logout">Esci</a></div></details>{% endif %}
+  {% if utente %}<details class="nav-gruppo nav-account"><summary>{{ utente.nome }}</summary><div>{% if utente.ruolo == 'admin' %}<a href="/utenti">Utenti</a>{% endif %}<a href="/password">Cambia password</a><a href="/logout">Esci</a></div></details>{% endif %}
   {% if corso_attivo %}<button type="button" class="menu-mobile" onclick="apriTutor()">Virgilio</button>{% endif %}
 </nav>
 {% if fuori_spazio %}<div class="fuori">Stai lavorando nello spazio <b>{{ spazio.nome }}</b> per assistenza · <a href="/spazi/torna">torna al tuo spazio</a></div>{% endif %}

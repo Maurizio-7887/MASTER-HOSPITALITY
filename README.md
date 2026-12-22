@@ -22,7 +22,7 @@ Ruoli: direzione (tutto), revenue manager, reception (senza DynaPrice, controllo
 
 ## Corso con tutor
 
-Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 36 passi in 9 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA, Machine Learning, budget e forecast camere. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
+Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 41 passi in 10 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA, Machine Learning, budget e forecast camere. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
 
 ## Variabili (Railway)
 
@@ -88,7 +88,7 @@ Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, ri
 - In produzione impostare una SECRET_KEY casuale e persistente. Limitazione
   tentativi di login. Usare dati fittizi. Collegamenti OTA simulati; invii
   istituzionali, fiscalizzazione, ISTAT e compliance non certificati.
-- I test del corso percorrono tutti i 36 passi e verificano l'accesso al monitor.
+- I test del corso percorrono tutti i 41 passi e verificano l'accesso al monitor.
 
 ### Seconda revisione – laboratorio istituzionale e fiscale (dicembre 2026)
 - Ritratto originale di Virgilio nelle slide, nel tutor e negli adempimenti.
@@ -109,3 +109,8 @@ Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, ri
 - Accesso al laboratorio anche dal tutor al termine dei 36 passi, senza modificare
   il progresso già conseguito dagli allievi. Le sole tabelle nuove sono create
   dall'applicazione; nessun reset automatizzato.
+
+### Quarta revisione
+- Corso di 41 passi: l'ultimo è la chiusura della giornata. Chi aveva finito riprende dal passo nuovo, senza perdere nulla.
+- Documento LAB annullabile e riemettibile con un numero nuovo; vedi `REVISIONE_4.md`.
+- «Aggiorna l'hotel a oggi» (`vita_hotel.py`) riporta in vita uno spazio fermo da settimane.

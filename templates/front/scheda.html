@@ -41,7 +41,7 @@
 {% for x in p.pagamenti %}<tr><td>{{ x.data.strftime('%d/%m') }}</td><td>{{ 'Rimborso' if x.importo < 0 else 'Pagamento' }} · {{ METODI.get(x.metodo, x.metodo) }}{% if x.nota %} · {{ x.nota }}{% endif %}</td><td></td><td></td><td class="num">{{ (-x.importo)|euro(2) }}</td><td></td><td></td></tr>{% endfor %}
 <tr class="tot"><td></td><td>{{ 'Da saldare' if c.saldo > 0.009 else 'Da rimborsare' if c.saldo < -0.009 else 'Saldato' }}</td><td></td><td></td><td class="num {{ 'critico' if c.saldo > 0.009 else 'ok' }}">{{ c.saldo|euro(2) }}</td><td></td><td></td></tr>
 </table>
-{% if documento_emesso %}<p class="mute">Conto congelato: documento LAB emesso. <a href="/adempimenti/{{p.id}}/documento">Rettifica didattica</a></p>{% endif %}
+{% if documento_emesso %}<p class="mute">Conto congelato: documento {{documento_emesso.numero}} emesso. <a href="/adempimenti/{{p.id}}/documento">Apri il documento</a> per annullarlo se c’è un errore.</p>{% elif documenti %}<p class="banner">Il documento {{documenti[-1][0].numero}} è annullato: il conto è di nuovo modificabile. Correggilo, riporta il saldo a zero e poi <a href="/adempimenti/{{p.id}}/documento">emetti il documento sostitutivo</a>.</p>{% endif %}
 {% if not documento_emesso and p.stato in ('confermata', 'in_casa', 'partita') %}
 <details style="margin-top:10px"><summary><b>+ Addebita un extra</b></summary>
 <form method="post" class="form-griglia"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="addebito"><input type="hidden" name="ancora" value="#conto">

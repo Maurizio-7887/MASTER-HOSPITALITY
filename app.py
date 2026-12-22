@@ -12,6 +12,18 @@ TABELLE_PER_SPAZIO = ['tipi_camera', 'camere', 'piani_tariffari', 'stagioni', 'r
                       'costi_fissi', 'ota_eventi', 'ospiti', 'prenotazioni', 'notti_vendute', 'addebiti', 'pagamenti', 'alloggiati']
 
 
+def _aggiorna_vincoli():
+    """Database creati prima della riemissione: si toglie il vincolo «un solo documento per prenotazione».
+    Non cancella né modifica righe; su un database nuovo non trova nulla e non fa nulla."""
+    if db.engine.dialect.name != 'postgresql':
+        return
+    from sqlalchemy import inspect, text
+    for v in inspect(db.engine).get_unique_constraints('documenti_lab'):
+        if sorted(v['column_names']) == ['prenotazione_id', 'spazio_id']:
+            db.session.execute(text(f'ALTER TABLE documenti_lab DROP CONSTRAINT IF EXISTS "{v["name"]}"'))
+    db.session.commit()
+
+
 def create_app(config=None):
     if not config and (os.environ.get('DATABASE_URL') or os.environ.get('RAILWAY_ENVIRONMENT')) and not os.environ.get('SECRET_KEY'):
         raise RuntimeError('SECRET_KEY obbligatoria nell’ambiente di produzione.')
@@ -39,6 +51,7 @@ def create_app(config=None):
     import spazi  # noqa: F401  (filtro automatico per spazio di lavoro)
     with app.app_context():
         db.create_all()
+        _aggiorna_vincoli()
         _spazio_principale()
         accesso.crea_admin_da_ambiente(app)
         if app.config.get('DEMO_DATA') and not app.config.get('TESTING'):

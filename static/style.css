@@ -199,3 +199,14 @@ img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:
  body.con-tutor.tutor-compatto #tutor{height:96px;overflow:hidden}body.con-tutor.tutor-compatto main{padding-bottom:112px}.tutor-compatto #tutor .tu-corpo,.tutor-compatto #tutor .tu-indice,.tutor-compatto #tutor .tu-barra,.tutor-compatto #tutor>.tu-mute{display:none}.tu-mobile-passo{display:block;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-mobile-toggle{display:inline-block}
 }
 @media(min-width:1001px){.tu-mobile-passo,.tu-mobile-toggle{display:none}}
+
+/* Quarta revisione: menu su una riga anche con Virgilio aperto; menu utente sempre dentro lo schermo. */
+@media(min-width:1001px){
+ .nav-gruppo summary{font-size:13px;padding-left:6px;padding-right:6px}
+ .nav-account{margin-left:auto}.nav-account[open]>div{left:auto;right:0;min-width:170px}
+}
+@media(min-width:1001px) and (max-width:1500px){
+ body.con-tutor nav{gap:0}body.con-tutor nav>a{padding-left:7px;padding-right:7px;font-size:12.5px}
+ body.con-tutor nav .hotel{display:none}body.con-tutor .nav-account summary{max-width:92px;white-space:nowrap}
+}
+#tutor .tu-testa .tu-mobile-toggle{color:#fff;border-color:#7fa3ad;background:transparent;font-size:13px}
