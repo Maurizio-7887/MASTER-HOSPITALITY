@@ -30,7 +30,8 @@ def pagina():
     except ValueError:
         abort(400,"Periodo non valido")
     a=(da.replace(day=28)+timedelta(days=4)).replace(day=1)
-    istat,mancanti=statistiche(da,a)
+    solo_schedine=request.args.get("ambito")=="lab"
+    istat,mancanti=statistiche(da,a,solo_schedine=solo_schedine)
     imp=imposta_annua(anno)
     docs=DocumentoLab.query.filter(DocumentoLab.data>=da,DocumentoLab.data<a).order_by(DocumentoLab.data,DocumentoLab.id).all()
     chiuse=Prenotazione.query.filter(Prenotazione.stato=="partita",Prenotazione.checkout_il>=datetime.combine(da,datetime.min.time()),Prenotazione.checkout_il<datetime.combine(a,datetime.min.time())).order_by(Prenotazione.checkout_il.desc()).all()
@@ -40,7 +41,7 @@ def pagina():
         if istat and not mancanti:
             from corso import evento_lab
             evento_lab("lab_istat")
-        return _csv(f"movimento_{da:%Y_%m}",["paese_residenza","regione","arrivi_effettivi","pernottamenti_trascorsi"],istat)
+        return _csv(f"movimento_{da:%Y_%m}" + ("_solo_schedine" if solo_schedine else ""),["paese_residenza","regione","arrivi_effettivi","pernottamenti_trascorsi"],istat)
     if formato=="imposta":
         if any(r["pernottamenti"] for r in imp):
             from corso import evento_lab
@@ -50,7 +51,7 @@ def pagina():
     if formato=="documenti":
         return _csv(f"corrispettivi_{da:%Y_%m}",["numero_lab","data","prenotazione","servizi_iva_inclusa","imposta_soggiorno","totale","incassato"],
                     ([d.numero,d.data,d.prenotazione_id,(s:=json.loads(d.snapshot))["servizi"],s["tassa"]["totale"],s["totale"],s["pagato"]] for d in docs))
-    return render_template("adempimenti/pagina.html",da=da,anno=anno,istat=istat,mancanti=mancanti,imp=imp,docs=docs,da_emettere=da_emettere)
+    return render_template("adempimenti/pagina.html",da=da,anno=anno,istat=istat,mancanti=mancanti,imp=imp,docs=docs,da_emettere=da_emettere,solo_schedine=solo_schedine)
 
 
 @bp.route("/adempimenti/<int:pid>/documento",methods=["GET","POST"])
