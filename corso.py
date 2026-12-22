@@ -285,18 +285,24 @@ def v_ota_recupero():
     return _ok(_int('corso_ota_recuperi') >= 1,
                'Nel registro OTA Lab premi Recupera sulla riga in errore.')
 
+def _risposta_incerta(t):
+    import re
+    return bool(re.search(r'\b(?:non\s+so|non\s+credo|non\s+[èe]|forse|ignoro)\b', t))
+
+
 def d_ota(risposta):
-    t = str(risposta or '').lower()
-    incerto = any(x in t for x in ('non ', 'forse', 'non so', 'non credo', 'ignoro'))
-    return _ok(not incerto and ('disponibil' in t or 'camera' in t or 'inventario' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t or 'booking' in t),
+    t = str(risposta or '').casefold()
+    return _ok(not _risposta_incerta(t) and ('disponibil' in t or 'camer' in t or 'inventario' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t or 'booking' in t),
                'Descrivi almeno disponibilita delle camere, tariffe e prenotazioni: sono i tre flussi ARI/booking.')
 
+
 def d_ml(risposta):
-    t = str(risposta or '').lower().replace(',', '.')
-    corretto = ('mae' in t and 'errore' in t and 'medio' in t and 'assolut' in t
-                and ('valid' in t or 'test' in t) and not any(x in t for x in ('non ', 'forse', 'ignoro')))
+    t = str(risposta or '').casefold()
+    corretto = ('errore' in t and 'medio' in t and 'assolut' in t
+                and ('valid' in t or 'test' in t) and not _risposta_incerta(t))
     return _ok(corretto,
-               'Leggi /api/revenue/ml: spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
+               'Spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
+
 
 LEZIONI.extend([
     {'titolo': '7 · Channel Manager, canali OTA e sincronizzazione', 'passi': [
