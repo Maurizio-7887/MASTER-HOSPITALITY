@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% block titolo %}Documento fiscale LAB{% endblock %}{% block corpo %}
+<div class="bar"><h1>Documento fiscale simulato</h1><a class="btn sec" href="/adempimenti">Adempimenti</a><a class="btn sec" href="/prenotazioni/{{p.id}}">Prenotazione</a></div>
+<div class="banner"><b>DOCUMENTO DI LABORATORIO · NON FISCALE · NON INVIARE</b></div>
+<div class="card"><h2>{{d.numero if d else 'Bozza da verificare'}}</h2><p>{{s.struttura}} · {{s.ospite}} · {{s.codice}} · {{s.arrivo}} / {{s.partenza}}</p>
+<table><tr><th>Data</th><th>Descrizione</th><th>IVA %</th><th>Totale</th></tr>{% for r in s.righe %}<tr><td>{{r.data}}</td><td>{{r.descrizione}}</td><td>{{r.iva}}</td><td>{{r.totale|euro(2)}}</td></tr>{% endfor %}</table>
+<h3>Riepilogo IVA</h3><table><tr><th>Aliquota</th><th>Imponibile</th><th>IVA</th><th>Lordo</th></tr>{% for r in s.iva %}<tr><td>{{r.aliquota}}%</td><td>{{r.imponibile|euro(2)}}</td><td>{{r.iva|euro(2)}}</td><td>{{r.lordo|euro(2)}}</td></tr>{% endfor %}</table>
+<p>Imposta di soggiorno separata: {{s.tassa.totale|euro(2)}}</p><p><b>Totale {{s.totale|euro(2)}} · Incassato {{s.pagato|euro(2)}} · Saldo {{s.saldo|euro(2)}}</b></p>
+{% if d %}<p>Emesso il {{d.data|dt}}. Importi congelati: non cambiano con il listino.</p><button class="sec" onclick="print()">Stampa copia NON FISCALE</button>
+{% else %}{% if p.alloggiati|length != p.persone %}<p class="critico">Mancano schedine; importo dell’imposta stimato. Documento non emettibile.</p>{% endif %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label class="in"><input type="checkbox" name="conferma" required> Ho riconciliato conto, IVA e incassi. Confermo solo la simulazione.</label><button {{'disabled' if s.saldo|abs > 0.005 or p.alloggiati|length != p.persone}}>Emetti copia LAB</button></form>{% endif %}</div>
+{% endblock %}

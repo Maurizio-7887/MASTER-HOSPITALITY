@@ -164,3 +164,6 @@ body.con-tutor #tutor{display:block}
 .mh-gl-nota{background:#fff5d5;color:#583900;border-left:4px solid #ffb000;padding:10px;border-radius:4px;margin:10px 0;font-size:13px}
 .mh-gl-nota button{margin-top:8px}.mh-gl-nota[hidden]{display:none}
 @media(prefers-reduced-motion:no-preference){.mh-gl-brilla{animation:mh-gl-pulse 1.4s infinite alternate}@keyframes mh-gl-pulse{to{box-shadow:0 0 0 9px #ffb00044}}}
+
+/* Virgilio, ritratto originale Master Academy */
+img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:center;border:2px solid #e8c67a;box-shadow:0 2px 6px #0002;vertical-align:middle}.vi-header img.virgilio-avatar{width:5rem;height:5rem;object-fit:cover}

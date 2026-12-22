@@ -89,3 +89,23 @@ Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, ri
   tentativi di login. Usare dati fittizi. Collegamenti OTA simulati; invii
   istituzionali, fiscalizzazione, ISTAT e compliance non certificati.
 - I test del corso percorrono tutti i 36 passi e verificano l'accesso al monitor.
+
+### Seconda revisione – laboratorio istituzionale e fiscale (dicembre 2026)
+- Ritratto originale di Virgilio nelle slide, nel tutor e negli adempimenti.
+- Menu Adempimenti: verifica schedine Alloggiati a 168 caratteri (controllo
+  sintattico dei campi, non convalida dei repertori ufficiali); estrazione in
+  ASCII con CRLF tra righe. Le schedine incomplete non producono un TXT.
+  Correzione individuale dei campi, nessuna trasmissione.
+- ISTAT: arrivi effettivi e pernottamenti trascorsi per residenza; la regione
+  italiana si registra esplicitamente, non si inferisce dalla cittadinanza.
+  Dati storici mancanti restano dichiarati NON RILEVATI. CSV di lavoro, non
+  formato di inoltro regionale MOV/C.
+- Conti chiusi e saldati: documento LAB con IVA per aliquota, tassa separata e
+  incassi, numerazione univoca per prenotazione, snapshot immutabile e registro
+  CSV. Non è fattura elettronica o documento commerciale, non trasmette a SdI;
+  note di credito, split payment e casistiche fiscali reali non sono implementati.
+- Imposta annuale per trimestre sui check-out effettivi: stime alle tariffe
+  correnti quando manca un documento; nessuna quietanza o dichiarazione ufficiale.
+- Accesso al laboratorio anche dal tutor al termine dei 36 passi, senza modificare
+  il progresso già conseguito dagli allievi. Le sole tabelle nuove sono create
+  dall'applicazione; nessun reset automatizzato.

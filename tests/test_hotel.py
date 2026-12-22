@@ -211,8 +211,14 @@ def test_alloggiati_tracciato(hotel_base, client):
     db.session.commit()
     h.check_in(p)
     db.session.commit()
+    assert client.get(f'/alloggiati?data={OGGI.isoformat()}&formato=txt').status_code == 400
+    a, f = p.alloggiati
+    a.luogo_nascita = a.luogo_rilascio = '100048017'
+    f.stato_nascita = f.cittadinanza = '100000100'
+    f.luogo_nascita, f.provincia_nascita = '100048017','FI'
+    db.session.commit()
     txt = client.get(f'/alloggiati?data={OGGI.isoformat()}&formato=txt').data.decode()
-    righe = txt.split('\r\n')[:-1]
+    righe = txt.split('\r\n')
     assert len(righe) == 2 and all(len(r) == 168 for r in righe)
     assert righe[0].startswith('17' + OGGI.strftime('%d/%m/%Y') + '02ROSSI')
     assert client.get('/imposta-soggiorno').status_code == 200
@@ -267,3 +273,40 @@ def test_audit_capacita_non_riscrive_il_passato(hotel_base):
     db.session.flush()
     dati = capacita.calendario(ieri, OGGI + timedelta(days=1))
     assert dati[ieri] == 3 and dati[OGGI] == 2
+
+
+def test_laboratorio_documenti_istat_imposta(hotel_base, client):
+    from datetime import datetime
+    from models import Alloggiato, DocumentoLab, Impostazione
+    import json
+    p=nuova(hotel_base, OGGI-timedelta(days=1), 1, adulti=1)
+    p.alloggiati.append(Alloggiato(tipo="16",cognome="Test",nome="Ospite",data_nascita=date(1990,1,1)))
+    p.stato="partita"
+    p.checkin_il=datetime.combine(OGGI-timedelta(days=1),datetime.min.time())
+    p.checkout_il=datetime.combine(OGGI,datetime.min.time())
+    h.aggiungi_addebito(p,"Bar",12,iva=22)
+    h.registra_pagamento(p,h.conto(p)["saldo"])
+    db.session.commit()
+    assert client.get("/static/virgilio.webp").status_code==200
+    assert client.get("/adempimenti").status_code==200
+    url=f"/adempimenti/{p.id}/residenze"
+    t=tok(client,url)
+    a=p.alloggiati[0]
+    assert client.post(url,data={"_csrf":t,f"paese_{a.id}":"Italia",f"regione_{a.id}":"Abruzzo"}).status_code==302
+    da=(OGGI-timedelta(days=1)).replace(day=1)
+    from adempimenti_lab import statistiche
+    stats,missing=statistiche(da,OGGI+timedelta(days=1))
+    assert ("Italia","Abruzzo",1,1) in stats and not missing
+    url=f"/adempimenti/{p.id}/documento"
+    assert client.get(url).status_code==200
+    assert client.post(url,data={"_csrf":t,"conferma":"on"}).status_code==302
+    assert client.post(url,data={"_csrf":t,"conferma":"on"}).status_code==200
+    d=DocumentoLab.query.filter_by(prenotazione_id=p.id).one()
+    s=json.loads(d.snapshot)
+    assert s["saldo"]==0 and s["tassa"]["totale"]>0
+    assert len(s["iva"])==2 and sum(x["lordo"] for x in s["iva"])==pytest.approx(s["servizi"])
+    Impostazione.scrivi("tassa_importo","9");db.session.commit()
+    assert json.loads(DocumentoLab.query.filter_by(prenotazione_id=p.id).one().snapshot)["tassa"]==s["tassa"]
+    for k in ("istat","imposta","documenti"):
+        r=client.get(f"/adempimenti?mese={OGGI:%Y-%m}&anno={OGGI.year}&formato={k}")
+        assert r.status_code==200 and "_LAB.csv" in r.headers["Content-Disposition"]

@@ -43,12 +43,12 @@ function disegnaTutor(esito) {
   const el = document.getElementById('tutor');
   if (!T) return;
   const pct = Math.round(100 * T.massimo / T.totale);
-  let h = `<div class="tu-testa"><b><span class="virgilio-avatar" aria-hidden="true">V</span> Virgilio · il tuo tutor</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
+  let h = `<div class="tu-testa"><b><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"> Virgilio · il tuo tutor</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
     <div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
   if (T.finito) {
     h += `<div class="tu-corpo tu-fine"><div style="font-size:46px">🏆</div><h3>Corso completato!</h3>
       <p>Hai configurato la struttura, gestito prenotazioni e ospiti, lavorato con DynaPrice, OTA e Machine Learning e completato il confronto budget/forecast.</p>
-      <p class="tu-mute">Comunica al docente che hai finito per ricevere l'attestato.</p></div>`;
+      <p>Completa anche il laboratorio istituzionale: <a class="btn sec" href="/adempimenti">Adempimenti e documenti</a>.</p><p class="tu-mute">Comunica al docente che hai finito per ricevere l'attestato.</p></div>`;
   } else {
     const p = T.passo, lez = T.lezioni[p.lezione];
     const qui = nellaPagina(p);

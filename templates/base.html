@@ -18,6 +18,7 @@
   <a href="/ospiti" class="{{ 'on' if request.path.startswith('/ospiti') }}">Ospiti</a>
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
   <a href="/alloggiati" class="{{ 'on' if request.path.startswith('/alloggiati') }}">Alloggiati</a>
+  <a href="/adempimenti" class="{{ 'on' if request.path.startswith('/adempimenti') }}">Adempimenti</a>
   <a href="/imposta-soggiorno" class="{{ 'on' if request.path.startswith('/imposta-soggiorno') }}">Imposta di soggiorno</a>
   {% if utente and utente.ruolo in ('admin', 'revenue') %}
   <a href="/ota-lab" class="{{ 'on' if request.path.startswith('/ota-lab') }}">OTA Lab</a>
@@ -43,7 +44,7 @@
 </main>
 <aside id="tutor" aria-label="Virgilio, tutor del corso"></aside>
 {% if corso_attivo %}<dialog id="virgilio-slide" class="virgilio-slide" aria-labelledby="virgilio-slide-titolo">
-  <div class="vi-header"><span class="virgilio-avatar" aria-hidden="true">V</span><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
+  <div class="vi-header"><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
   <div class="vi-body"><p class="vi-cap"></p><h2 id="virgilio-slide-titolo"></h2><p class="vi-testo"></p>
     <h3>Cosa faremo insieme</h3><ul class="vi-obiettivi"></ul><p class="vi-risultato"></p>
     <form method="dialog"><button type="submit">Iniziamo la lezione</button></form></div>

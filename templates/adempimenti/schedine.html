@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block titolo %}Verifica schedine{% endblock %}{% block corpo %}
+<h1>Schedine · {{p.codice}}</h1>
+<div class="banner">Virgilio: completa i campi e riporta codici di esercizio coerenti con le tabelle Alloggiati Web. La verifica sintattica non autorizza un invio alla Questura. <a href="https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/" target="_blank" rel="noopener">Tabelle ufficiali</a>.</div>
+{% for a in p.alloggiati %}
+<form class="card" method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{a.id}}"><h3>{{a.nome}} {{a.cognome}}</h3>
+<div class="form-griglia">
+<label>Tipo alloggiato<select name="tipo">{% for k,v in [('16','Singolo'),('17','Capofamiglia'),('18','Capogruppo'),('19','Familiare'),('20','Gruppo')] %}<option value="{{k}}" {{'selected' if a.tipo==k}}>{{k}} – {{v}}</option>{% endfor %}</select></label>
+{% for k,v,m in [('cognome','Cognome',50),('nome','Nome',30),('sesso','Sesso M/F',1),('luogo_nascita','Codice comune nascita (Italia)',9),('provincia_nascita','Provincia (Italia)',2),('stato_nascita','Codice Stato nascita',9),('cittadinanza','Codice cittadinanza',9),('tipo_documento','Codice documento',5),('numero_documento','Numero documento',20),('luogo_rilascio','Codice luogo rilascio',9)] %}
+<label>{{v}}<input name="{{k}}" value="{{a|attr(k) or ''}}" maxlength="{{m}}"></label>{% endfor %}
+<label>Data di nascita<input type="date" name="data_nascita" value="{{a.data_nascita}}" required></label>
+</div><button>Salva schedina</button></form>
+{% else %}<p>Non ci sono schedine da completare: torna alla <a href="/prenotazioni/{{p.id}}#alloggiati">prenotazione</a>.</p>{% endfor %}
+<a class="btn sec" href="/alloggiati?data={{p.checkin_il.date().isoformat() if p.checkin_il else p.arrivo.isoformat()}}">Ricontrolla tracciato</a>
+{% endblock %}

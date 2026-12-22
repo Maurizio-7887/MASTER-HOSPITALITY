@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block titolo %}Residenza statistica{% endblock %}{% block corpo %}
+<h1>Residenza statistica · {{p.codice}}</h1><div class="banner">Inserisci solamente il paese e, per l'Italia, la regione di residenza dichiarata, non la cittadinanza. Non inserire dati reali nel corso.</div>
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}">
+{% for a in p.alloggiati %}<div class="form-griglia"><b>{{a.nome}} {{a.cognome}}</b><label>Paese di residenza<input name="paese_{{a.id}}" value="{{data[a.id].paese if data[a.id] else ''}}"></label><label>Regione se Italia<select name="regione_{{a.id}}"><option value="">—</option>{% for r in regioni %}<option {{'selected' if data[a.id] and data[a.id].regione==r}}>{{r}}</option>{% endfor %}</select></label></div>{% else %}<p>Nessuna schedina anagrafica disponibile. Non ricostruire dati storici inesistenti.</p>{% endfor %}
+<button>Salva residenze</button> <a href="/adempimenti">Torna al laboratorio</a></form>{% endblock %}

@@ -518,20 +518,20 @@ def _pad(v, n):
 @bp.route('/alloggiati')
 def alloggiati():
     d = _data(request.args.get('data'), date.today())
-    pren = Prenotazione.query.filter(Prenotazione.arrivo == d, Prenotazione.stato.in_(('in_casa', 'partita'))).order_by(Prenotazione.id).all()
-    if request.args.get('formato') == 'txt':
-        righe = []
-        for p in pren:
-            for a in p.alloggiati:
-                righe.append(_pad(a.tipo, 2) + p.arrivo.strftime('%d/%m/%Y') + str(min(p.notti, 30)).rjust(2, '0') + _pad(a.cognome.upper(), 50)
-                             + _pad(a.nome.upper(), 30) + ('1' if a.sesso == 'M' else '2' if a.sesso == 'F' else ' ')
-                             + (a.data_nascita.strftime('%d/%m/%Y') if a.data_nascita else ' ' * 10) + _pad(a.luogo_nascita, 9)
-                             + _pad(a.provincia_nascita, 2) + _pad(a.stato_nascita, 9) + _pad(a.cittadinanza, 9)
-                             + (_pad(a.tipo_documento, 5) + _pad(a.numero_documento, 20) + _pad(a.luogo_rilascio, 9) if a.tipo in ('16', '17', '18') else ' ' * 34))
-        return Response('\r\n'.join(righe) + ('\r\n' if righe else ''), mimetype='text/plain',
-                        headers={'Content-Disposition': f'attachment; filename="alloggiati_{d.isoformat()}.txt"'})
-    mancanti = [p for p in pren if len(p.alloggiati) < p.persone]
-    return render_template('front/alloggiati.html', pren=pren, d=d, mancanti=mancanti)
+    from adempimenti_lab import schedine
+    inizio=datetime.combine(d,datetime.min.time())
+    fine=inizio+timedelta(days=1)
+    pren=Prenotazione.query.filter(Prenotazione.checkin_il >= inizio, Prenotazione.checkin_il < fine,
+               Prenotazione.stato.in_(('in_casa','partita'))).order_by(Prenotazione.id).all()
+    righe,errori=schedine(pren,d)
+    formato=request.args.get('formato')
+    if formato=='txt':
+        if errori or not righe:
+            return 'Schedine incomplete o assenti: torna alla pagina Alloggiati e correggi i dati.',400
+        return Response('\r\n'.join(righe).encode('ascii'),mimetype='text/plain',
+                        headers={'Content-Disposition':f'attachment; filename="alloggiati_LAB_{d.isoformat()}.txt"'})
+    mancanti=[p for p in pren if len(p.alloggiati)!=p.persone]
+    return render_template('front/alloggiati.html',pren=pren,d=d,mancanti=mancanti,errori=errori)
 
 
 @bp.route('/imposta-soggiorno')
@@ -544,9 +544,12 @@ def imposta():
         da = oggi.replace(day=1)
     a = (da.replace(day=28) + timedelta(days=4)).replace(day=1)
     righe, tot = [], {'persone': 0, 'pernottamenti': 0, 'tassati': 0, 'esenti': 0, 'importo': 0.0}
-    for p in Prenotazione.query.filter(Prenotazione.partenza > da, Prenotazione.partenza <= a, Prenotazione.stato.in_(('partita', 'in_casa'))).order_by(Prenotazione.partenza).all():
-        t = h.tassa(p)
-        persone = len(p.alloggiati) or p.persone
+    for p in Prenotazione.query.filter(Prenotazione.checkout_il >= datetime.combine(da, datetime.min.time()), Prenotazione.checkout_il < datetime.combine(a, datetime.min.time()), Prenotazione.stato == 'partita').order_by(Prenotazione.partenza).all():
+        from models import DocumentoLab
+        import json
+        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
+        t = json.loads(doc.snapshot)['tassa'] if doc else h.tassa(p)
+        persone = p.persone
         righe.append({'p': p, 't': t, 'persone': persone, 'esenti': max(0, persone - t['persone'])})
         tot['persone'] += persone
         tot['pernottamenti'] += persone * p.notti

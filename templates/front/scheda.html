@@ -64,6 +64,7 @@
 
 <div class="card" id="alloggiati"><h3>Alloggiati ({{ p.alloggiati|length }} di {{ p.persone }})</h3>
 <p class="mute">Dati per la comunicazione alla Questura (Alloggiati Web, entro 24 ore dall'arrivo) e per l'imposta di soggiorno. Comune, Stato e documento si indicano con i codici delle tabelle ufficiali al momento dell'invio.</p>
+<div class="bar"><a class="btn sec mini" href="/adempimenti/{{p.id}}/residenze">Residenze ISTAT</a>{% if p.stato == 'partita' %}<a class="btn mini" href="/adempimenti/{{p.id}}/documento">Documento fiscale LAB</a>{% endif %}</div>
 {% if p.alloggiati %}<table><tr><th>Tipo</th><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th></th></tr>
 {% for a in p.alloggiati %}<tr><td class="mute">{{ {'16':'Ospite singolo','17':'Capofamiglia','18':'Capogruppo','19':'Familiare','20':'Membro gruppo'}.get(a.tipo, a.tipo) }}</td>
 <td><b>{{ a.cognome }} {{ a.nome }}</b>{% if a.esente_tassa %} <span class="chip">esente imposta</span>{% endif %}</td><td>{{ a.data_nascita|dt }} {{ a.luogo_nascita }}</td><td>{{ a.cittadinanza }}</td>

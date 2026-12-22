@@ -6,7 +6,7 @@ vendute, conto (addebiti e pagamenti) e alloggiati. Tutte le tabelle operative s
 
 Prezzi: si registrano IVA inclusa, come li vede l'ospite; ricavi e margini si calcolano al netto dell'IVA.
 """
-from datetime import datetime
+from datetime import date, datetime
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import declared_attr
@@ -354,6 +354,26 @@ class Alloggiato(PerSpazio, db.Model):
     luogo_rilascio = db.Column(db.String(80), default='')
     esente_tassa = db.Column(db.Boolean, default=False)
     motivo_esenzione = db.Column(db.String(60), default='')
+
+
+class ResidenzaLab(PerSpazio, db.Model):
+    """Dato statistico distinto da cittadinanza e nazionalità."""
+    __tablename__ = 'residenze_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    alloggiato_id = db.Column(db.Integer, db.ForeignKey('alloggiati.id', ondelete='CASCADE'), nullable=False, unique=True)
+    paese = db.Column(db.String(80), nullable=False)
+    regione = db.Column(db.String(80), default='')
+
+
+class DocumentoLab(PerSpazio, db.Model):
+    """Documento fiscale simulato, immutabile e non trasmesso."""
+    __tablename__ = 'documenti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False)
+    numero = db.Column(db.String(40), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+    snapshot = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'), db.UniqueConstraint('spazio_id','numero'))
 
 
 class OTAEvento(PerSpazio, db.Model):
