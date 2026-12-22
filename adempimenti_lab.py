@@ -85,7 +85,7 @@ def schedine(pren, giorno):
     return righe,errori
 
 
-def statistiche(da, a, oggi=None):
+def statistiche(da, a, oggi=None, solo_schedine=False):
     """ISTAT laboratorio: arrivi effettivi e pernottamenti trascorsi, per residenza, non cittadinanza."""
     oggi = oggi or date.today()
     out = defaultdict(lambda: [0,0])
@@ -94,6 +94,8 @@ def statistiche(da, a, oggi=None):
                                      Prenotazione.checkin_il.is_not(None), Prenotazione.partenza > da,
                                      Prenotazione.arrivo < a).all()
     for p in pren:
+        if solo_schedine and not p.alloggiati:
+            continue
         arr = p.checkin_il.date()
         fine = min(p.partenza, p.checkout_il.date() if p.checkout_il else oggi, a)
         notti = max(0,(fine-max(arr,da)).days)
