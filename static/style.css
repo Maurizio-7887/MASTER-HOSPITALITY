@@ -191,3 +191,11 @@ img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:
 .nav-gruppo[open]>div{position:absolute;left:0;top:100%;z-index:45;min-width:190px;background:#12303a;border:1px solid #41606a;border-radius:6px;box-shadow:0 6px 16px #0003}
 .nav-gruppo>div>a{display:block;padding:9px 12px}
 @media(max-width:1000px){nav:not(.menu-aperto) .nav-gruppo{display:none}.nav-gruppo[open]>div{position:static;box-shadow:none}.nav-gruppo{max-width:100%}}
+
+/* A5/A8: contenimento delle schede e tutor mobile compatto. */
+.nav-account summary{max-width:120px;overflow:hidden;text-overflow:ellipsis}.nav-account[open]>div{left:auto;right:0}
+@media(max-width:1000px){
+ main{width:100%;min-width:0}.card,.due,.grid,.kpi,.bar,.strip{min-width:0;max-width:100%}.due>* , .grid>*{min-width:0}.card{overflow-x:auto}.strip{overflow-x:auto;grid-template-columns:repeat(14,minmax(38px,1fr))}.form-griglia .largo{grid-column:1/-1}.virgilio-slide{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:85dvh;margin:auto;overflow:auto}.vi-header{padding:14px}.vi-body{overflow-wrap:anywhere}.vi-header img.virgilio-avatar{width:3rem;height:3rem}
+ body.con-tutor.tutor-compatto #tutor{height:96px;overflow:hidden}body.con-tutor.tutor-compatto main{padding-bottom:112px}.tutor-compatto #tutor .tu-corpo,.tutor-compatto #tutor .tu-indice,.tutor-compatto #tutor .tu-barra,.tutor-compatto #tutor>.tu-mute{display:none}.tu-mobile-passo{display:block;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-mobile-toggle{display:inline-block}
+}
+@media(min-width:1001px){.tu-mobile-passo,.tu-mobile-toggle{display:none}}
