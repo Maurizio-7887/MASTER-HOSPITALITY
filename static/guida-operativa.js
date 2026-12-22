@@ -36,7 +36,11 @@
     32: [['#dp','Confronta le stime con il modello ML.']],
     33: [['main [name=giorni]','Scegli 7 giorni.'],['main [name=occupazione]','Inserisci 75%.'],['main [name=adr]','Inserisci 100 euro.'],['main form button','Premi Confronta.']],
     34: [['#tu-risposta','Scrivi il budget ricavi del tuo hotel.']],
-    35: [['#tu-risposta','Scrivi forecast meno budget con il suo segno.']]
+    35: [['#tu-risposta','Scrivi forecast meno budget con il suo segno.']],
+    36: [['main h1','Seleziona una giornata con arrivi effettivi e controlla le schedine.'],['main input[type=date]','Scegli il giorno degli arrivi.'],['main a[href*="schedine"]','Controlla i dati obbligatori degli ospiti.'],['main a[href*="txt"],main button[formaction*="txt"]','Scarica il TXT di laboratorio.']],
+    37: [['main input[name=mese]','Scegli un mese di attività.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="/residenze"]','Completa le residenze mancanti.'],['main a[href*="formato=istat"]','Scarica il CSV statistico.']],
+    38: [['main a[href*="/documento"]','Apri una partenza da documentare.'],['main input[name=conferma]','Verifica saldo zero, IVA e schedine, poi conferma.'],['main form:has(input[name=conferma]) button','Emetti la copia LAB.']],
+    39: [['main input[name=anno]','Scegli l’anno di attività.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="formato=imposta"]','Scarica il prospetto annuale e confronta i trimestri.']]
   };
   let corrente = null, indice = 0, lista = [], passo = -1;
   function spegni(){if(corrente) corrente.classList.remove('mh-gl-brilla');corrente=null;}
@@ -45,6 +49,10 @@
     spegni();
     if(!stato || stato.finito || !qui){lista=[];return;}
     if(passo !== stato.indice){passo=stato.indice;indice=0;}
+    if(passo===37 || passo===38){
+      const selector=passo===37?'a[href*="/residenze"]':'a[href*="/documento"]';
+      document.querySelectorAll('main details').forEach(d=>{if(d.querySelector(selector))d.open=true;});
+    }
     lista=(campi[passo]||[]).map(([sel,testo])=>[Array.from(document.querySelectorAll(sel)).find(visibile),testo]).filter(x=>x[0]);
     indice=Math.min(indice,Math.max(0,lista.length-1));
     mostra(false);
