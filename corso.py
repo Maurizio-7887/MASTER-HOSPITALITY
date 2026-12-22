@@ -385,7 +385,15 @@ LEZIONI.append({'titolo': '10 · Adempimenti e chiusura del soggiorno (LAB)', 'p
      'testo': '<p>Apri una partenza da documentare. Verifica servizi, IVA, imposta separata, saldo a zero e numero di alloggiati. Conferma la simulazione ed emetti il documento LAB. Resta immutabile.</p>'},
     {'titolo': 'Quadratura annuale imposta di soggiorno', 'dove': '/adempimenti', 'verifica': v_lab('lab_imposta', 'Scarica il CSV annuale per un anno con soggiorni conteggiati.'),
      'testo': '<p>In Adempimenti scegli l’anno di attività. Controlla trimestri, notti tassate, esenti e stimate. Scarica il prospetto LAB e confrontalo con il conto delle partenze. Non è una dichiarazione ufficiale.</p>'},
+    {'titolo': 'Chiusura giornaliera (Night Audit LAB)', 'dove': '/oggi',
+     'verifica': lambda: _ok(_chiusura_lab_oggi(), 'Completa arrivi, partenze e mancati arrivi; conferma la quadratura e registra la chiusura LAB di oggi.'),
+     'testo': '<p>Apri <b>Oggi</b>. Risolvi gli arrivi e le partenze pendenti, verifica i mancati arrivi, controlla camere vendute, capacità e incassi. Conferma la quadratura e premi il pulsante di chiusura giornaliera LAB. Lo snapshot resta conservato; nessun invio reale.</p>'},
 ]})
+
+
+def _chiusura_lab_oggi():
+    from models import ChiusuraGiornataLab
+    return ChiusuraGiornataLab.query.filter_by(giorno=_oggi()).first() is not None
 
 
 def evento_lab(chiave):
