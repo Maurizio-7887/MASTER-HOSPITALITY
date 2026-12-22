@@ -148,3 +148,12 @@ body.con-tutor #tutor{display:block}
 .academy-login button{background:#123d53;padding:13px}
 .academy-login button:hover{background:#0b7285}
 @media(max-width:800px){.academy-access{grid-template-columns:1fr;min-height:100vh}.academy-hero{min-height:390px;padding:28px;background-position:65% center}.academy-intro{max-width:420px}.academy-login.card{margin:22px auto 36px}.academy-intro p:not(.academy-brand){font-size:15px}.academy-intro ul{font-size:13px}}
+
+/* Virgilio: la presentazione precede il lavoro e resta rivedibile dalla guida. */
+.virgilio-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:#e8c67a;color:#173451;font-family:Georgia,serif;font-weight:700;font-size:1.35rem}
+.virgilio-slide{width:min(740px,94vw);max-height:90vh;padding:0;border:0;border-radius:18px;background:#fff;color:#203449;box-shadow:0 24px 80px #102d4b52;overflow:auto}
+.virgilio-slide::backdrop{background:#10233abf;backdrop-filter:blur(3px)}
+.vi-header{display:flex;align-items:center;gap:14px;padding:24px 30px;background:linear-gradient(120deg,#163452,#245b7e);color:#fff}
+.vi-header .virgilio-avatar{width:3.3rem;height:3.3rem;font-size:2rem}.vi-header strong{font-size:1.3rem}.vi-header div div{font-size:.87rem;opacity:.85}
+.vi-body{padding:clamp(18px,4vw,36px)}.vi-cap{font-size:.85rem;color:#436781;font-weight:700}.vi-body h2{font-size:clamp(1.5rem,4vw,2.1rem);margin-bottom:1rem}.vi-body h3{font-size:1.05rem;margin-top:1.5rem}.vi-testo,.vi-obiettivi{line-height:1.65}.vi-obiettivi li{margin:.4rem 0}.vi-risultato{padding:14px 18px;border-left:4px solid #cfa44e;background:#f2f7fb;margin:1.2rem 0}.vi-body form{text-align:right}
+.vi-rivedi{margin:8px 0}.tu-perche{padding:10px;border-left:3px solid var(--oro);background:#f2f7fb;color:#213b4e;margin:8px 0;font-size:13px}.tu-perche p{margin:4px 0 0}.tu-istruzione{padding:6px 0}.tu-istruzione>b{font-size:13px;color:var(--acc)}

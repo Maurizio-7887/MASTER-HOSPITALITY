@@ -6,7 +6,7 @@
 <title>{% block titolo %}Master Hospitality{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body{% if corso_attivo %} data-tutor="1"{% endif %}>
+<body{% if corso_attivo %} data-tutor="1" data-tutor-spazio="{{ g.spazio_id }}"{% endif %}>
 <nav>
   <span class="logo">MASTER<b>HOSPITALITY</b></span>
   {% if utente and utente.ruolo == 'piani' %}
@@ -28,7 +28,7 @@
   {% endif %}
   <span class="sp"></span>
   {% if nome_struttura %}<span class="hotel" title="{{ nome_struttura }}">{{ nome_struttura }}</span>{% endif %}
-  {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Tutor del corso">🎓 Tutor</a>{% endif %}
+  {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Virgilio, tutor del corso">Virgilio</a>{% endif %}
   {% if utente and utente.gestore %}<a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
   {% if utente and utente.ruolo == 'admin' %}<a href="/utenti" class="{{ 'on' if request.path.startswith('/utenti') }}">Utenti</a>{% endif %}
   {% if utente %}<a href="/password" title="Cambia password">{{ utente.nome }}</a><a href="/logout">Esci</a>{% endif %}
@@ -39,7 +39,13 @@
 {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="banner {{ 'err' if cat == 'err' else 'ok' if cat == 'ok' else '' }}">{{ m }}</div>{% endfor %}{% endwith %}
 {% block corpo %}{% endblock %}
 </main>
-<aside id="tutor"></aside>
+<aside id="tutor" aria-label="Virgilio, tutor del corso"></aside>
+{% if corso_attivo %}<dialog id="virgilio-slide" class="virgilio-slide" aria-labelledby="virgilio-slide-titolo">
+  <div class="vi-header"><span class="virgilio-avatar" aria-hidden="true">V</span><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
+  <div class="vi-body"><p class="vi-cap"></p><h2 id="virgilio-slide-titolo"></h2><p class="vi-testo"></p>
+    <h3>Cosa faremo insieme</h3><ul class="vi-obiettivi"></ul><p class="vi-risultato"></p>
+    <form method="dialog"><button type="submit">Iniziamo la lezione</button></form></div>
+</dialog>{% endif %}
 <div id="toast"></div>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% if corso_attivo %}<script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}

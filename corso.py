@@ -11,6 +11,8 @@ from flask import Blueprint, g, jsonify, request
 from models import (Addebito, Camera, Evento, Impostazione, PianoTariffario, Prenotazione, Restrizione, TariffaGiorno,
                     TipoCamera, db)
 
+from virgilio import introduzione, PERCHE
+
 bp = Blueprint('corso', __name__)
 
 
@@ -362,11 +364,11 @@ def stato(esito=None):
     i = min(_int('tutor_passo'), len(PASSI))
     mx = max(_int('tutor_max'), i)
     out = {'indice': i, 'massimo': mx, 'totale': len(PASSI), 'finito': i >= len(PASSI), 'esito': esito,
-           'lezioni': [{'titolo': l['titolo'], 'passi': [p['titolo'] for p in l['passi']]} for l in LEZIONI]}
+           'lezioni': [{'titolo': l['titolo'], 'introduzione': introduzione(j), 'passi': [p['titolo'] for p in l['passi']]} for j, l in enumerate(LEZIONI)]}
     if i < len(PASSI):
         lez, p = PASSI[i]
         out['passo'] = {'lezione': lez, 'titolo': p['titolo'], 'testo': p['testo'], 'dove': p.get('dove'), 'info': bool(p.get('info')),
-                        'domanda': bool(p.get('domanda'))}
+                        'domanda': bool(p.get('domanda')), 'perche': PERCHE[i] if i < len(PERCHE) else ''}
     return out
 
 

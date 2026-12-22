@@ -67,3 +67,7 @@ python -m pytest -q
 - Il ripristino è limitato al proprio spazio didattico amministrato e richiede la parola RIPRISTINA. Nessun reset automatico al rilascio.
 
 Restano distinti il forecast didattico e un vero budget aziendale approvato. Le OTA sono simulate; per connessioni reali occorrono accordi e test autorizzati.
+
+### Virgilio, il tutor didattico
+
+Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, risultato atteso). Al primo ingresso nel blocco si apre automaticamente nella sessione; la guida laterale permette di rivederla. Ogni passo spiega il perché, l'azione e come avviene la verifica. Le introduzioni non sono nuovi passi e non cambiano l'avanzamento del corso.

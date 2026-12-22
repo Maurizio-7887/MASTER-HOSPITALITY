@@ -32,6 +32,15 @@ def test_corso_completo(app, client):
     def post(url, **dati):
         return s.post(url, data={'_csrf': tk, **dati})
 
+    from corso import LEZIONI, PASSI
+    from virgilio import INTRODUZIONI, PERCHE
+    assert len(LEZIONI) == len(INTRODUZIONI) == 9
+    assert len(PASSI) == len(PERCHE) == 36
+    lezioni = stato()['lezioni']
+    assert all(l['introduzione']['titolo'] and l['introduzione']['obiettivi'] and l['introduzione']['risultato'] for l in lezioni)
+    assert stato()['passo']['perche'] == PERCHE[0]
+    h = s.get('/oggi').data.decode()
+    assert 'id="virgilio-slide"' in h and 'Virgilio' in h and 'tutor.js' in h
     passo(0); verifica()
     post('/struttura', sez='parametri', azione='parametri', nome_struttura='Hotel Le Logge – Anna Bianchi'); passo(2)
     post('/struttura', sez='tipo', azione='salva', codice='TRP', nome='Tripla', posti_base='2', posti_max='3', prezzo_base='175',

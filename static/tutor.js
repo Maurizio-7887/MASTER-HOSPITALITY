@@ -1,5 +1,21 @@
 // Tutor laterale del corso: un passo alla volta, con verifica automatica sui dati dell'hotel dell'allievo.
 let T = null, inVerifica = false;
+const visteVirgilio = new Set();
+function presentaVirgilio(forza = false) {
+  if (!T || T.finito) return;
+  const n = T.passo.lezione, l = T.lezioni[n], d = l.introduzione, slide = document.getElementById('virgilio-slide');
+  const key = 'mh-virgilio-' + document.body.dataset.tutorSpazio + '-' + n;
+  if (!d || !slide || typeof slide.showModal !== 'function') return;
+  if (!forza) { try { if (sessionStorage.getItem(key) === '1') return; } catch (e) {} if (visteVirgilio.has(key)) return; }
+  slide.querySelector('.vi-cap').textContent = l.titolo;
+  slide.querySelector('h2').textContent = d.titolo;
+  slide.querySelector('.vi-testo').textContent = d.testo;
+  const ul = slide.querySelector('.vi-obiettivi'); ul.replaceChildren();
+  d.obiettivi.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+  slide.querySelector('.vi-risultato').textContent = d.risultato;
+  if (!slide.open) slide.showModal();
+  visteVirgilio.add(key); try { sessionStorage.setItem(key, '1'); } catch (e) {}
+}
 const leggiT = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const scriviT = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
@@ -15,7 +31,7 @@ function disegnaTutor(esito) {
   const el = document.getElementById('tutor');
   if (!T) return;
   const pct = Math.round(100 * T.massimo / T.totale);
-  let h = `<div class="tu-testa"><b>🎓 Tutor del corso</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
+  let h = `<div class="tu-testa"><b><span class="virgilio-avatar" aria-hidden="true">V</span> Virgilio · il tuo tutor</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
     <div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
   if (T.finito) {
     h += `<div class="tu-corpo tu-fine"><div style="font-size:46px">🏆</div><h3>Corso completato!</h3>
@@ -24,7 +40,10 @@ function disegnaTutor(esito) {
   } else {
     const p = T.passo, lez = T.lezioni[p.lezione];
     const qui = p.dove && location.pathname + location.search === p.dove;
-    h += `<div class="tu-corpo"><div class="tu-lez">Lezione ${esc(lez.titolo)}</div><h3>${esc(p.titolo)}</h3><div class="tu-testo">${p.testo}</div>
+    h += `<div class="tu-corpo"><div class="tu-lez">Lezione ${esc(lez.titolo)}</div><button type="button" class="sec mini vi-rivedi" onclick="presentaVirgilio(true)">Rivedi introduzione della lezione</button><h3>${esc(p.titolo)}</h3>
+      ${p.perche ? `<div class="tu-perche"><b>Perché lo facciamo</b><p>${esc(p.perche)}</p></div>` : ''}
+      <div class="tu-istruzione"><b>Cosa fare adesso</b><div class="tu-testo">${p.testo}</div></div>
+      <p class="tu-mute"><b>Verifica:</b> ${p.info ? 'Quando hai letto e osservato la pagina, conferma.' : p.domanda ? 'Inserisci la tua risposta: Virgilio la confronterà con la verifica prevista.' : 'Esegui l’operazione: Virgilio controllerà i dati del tuo hotel.'}</p>
       ${p.domanda ? `<input id="tu-risposta" style="width:100%;margin-top:8px" placeholder="La tua risposta" onkeydown="if(event.key==='Enter')verificaTutor(true)">` : ''}
       ${esito && !esito.riuscito && esito.messaggio ? `<div class="tu-msg no">${esc(esito.messaggio)}</div>` : ''}
       ${esito && esito.riuscito ? '<div class="tu-msg si">✓ Ottimo, passo completato!</div>' : ''}
@@ -38,6 +57,7 @@ function disegnaTutor(esito) {
     base += l.passi.length; return r; }).join('')}
     <button class="sec mini" style="margin-top:8px" onclick="ricominciaTutor()">↺ Ricomincia da capo (hotel come all'inizio)</button></details>`;
   el.innerHTML = h;
+  presentaVirgilio();
 }
 
 async function verificaTutor(manuale) {
@@ -64,6 +84,7 @@ async function ricominciaTutor() {
   if (conferma !== 'RIPRISTINA') return;
   const r = await api('POST', '/api/tutor/ricomincia', {conferma});
   if (!r.ok) return toast(r.errore);
+  try { for (let n = 0; n < T.lezioni.length; n++) sessionStorage.removeItem('mh-virgilio-' + document.body.dataset.tutorSpazio + '-' + n); } catch (e) {}
   location.href = '/oggi';
 }
 
