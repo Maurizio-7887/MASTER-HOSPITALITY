@@ -1,6 +1,8 @@
 {% extends 'base.html' %}{% block titolo %}Verifica schedine{% endblock %}{% block corpo %}
 <h1>Schedine · {{p.codice}}</h1>
 <div class="banner">Virgilio: completa i campi e riporta codici di esercizio coerenti con le tabelle Alloggiati Web. La verifica sintattica non autorizza un invio alla Questura. <a href="https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/" target="_blank" rel="noopener">Tabelle ufficiali</a>.</div>
+<details class="card"><summary>Mini repertorio LAB per i casi fittizi</summary><p>Non è la tabella ufficiale. I codici esteri 990… sono volutamente sintetici; in laboratorio il controllo accetta solo questo repertorio.</p>
+<p>Italia 100000100; Firenze 100048017 (FI); carta identità IDENT. Germania 990000001; Stati Uniti 990000002; Francia 990000003; Regno Unito 990000004; Spagna 990000005; Giappone 990000006. Passaporto LAB PASSL, stato di rilascio pari al codice estero di esercizio.</p></details>
 {% for a in p.alloggiati %}
 <form class="card" method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{a.id}}"><h3>{{a.nome}} {{a.cognome}}</h3>
 <div class="form-griglia">

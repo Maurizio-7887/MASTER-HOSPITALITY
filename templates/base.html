@@ -9,23 +9,29 @@
 <body{% if corso_attivo %} data-tutor="1" data-tutor-spazio="{{ g.spazio_id }}"{% endif %}>
 <nav>
   <span class="logo">MASTER<b>HOSPITALITY</b></span>
+  <button type="button" class="menu-mobile" aria-expanded="false" onclick="const n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('menu-aperto'))">☰ Menu</button>
   {% if utente and utente.ruolo == 'piani' %}
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
   {% else %}
   <a href="/oggi" class="{{ 'on' if request.path.startswith('/oggi') }}">Oggi</a>
   <a href="/planner" class="{{ 'on' if request.path.startswith('/planner') }}">Planner</a>
+  <details class="nav-gruppo"><summary>Ricevimento</summary><div>
   <a href="/prenotazioni" class="{{ 'on' if request.path.startswith('/prenotazioni') }}">Prenotazioni</a>
   <a href="/ospiti" class="{{ 'on' if request.path.startswith('/ospiti') }}">Ospiti</a>
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
+  </div></details><details class="nav-gruppo"><summary>Adempimenti</summary><div>
   <a href="/alloggiati" class="{{ 'on' if request.path.startswith('/alloggiati') }}">Alloggiati</a>
   <a href="/adempimenti" class="{{ 'on' if request.path.startswith('/adempimenti') }}">Adempimenti</a>
   <a href="/imposta-soggiorno" class="{{ 'on' if request.path.startswith('/imposta-soggiorno') }}">Imposta di soggiorno</a>
+  </div></details>
   {% if utente and utente.ruolo in ('admin', 'revenue') %}
+  <details class="nav-gruppo"><summary>Revenue e direzione</summary><div>
   <a href="/ota-lab" class="{{ 'on' if request.path.startswith('/ota-lab') }}">OTA Lab</a>
   <a href="/channel-manager" class="{{ 'on' if request.path.startswith('/channel-manager') }}">Channel Manager</a>
   <a href="/revenue" class="{{ 'on' if request.path.startswith('/revenue') }}">DynaPrice</a>
   <a href="/revenue/ml" class="{{ 'on' if request.path.startswith('/revenue/ml') }}">Machine Learning</a>
   <a href="/controllo" class="{{ 'on' if request.path.startswith('/controllo') }}">Controllo</a>
+  </div></details>
   <a href="/struttura" class="{{ 'on' if request.path.startswith('/struttura') }}">Struttura</a>
   {% endif %}
   {% endif %}
@@ -35,6 +41,7 @@
   {% if utente and utente.gestore %}<a href="/docente" class="{{ 'on' if request.path.startswith('/docente') }}">Monitor docente</a><a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
   {% if utente and utente.ruolo == 'admin' %}<a href="/utenti" class="{{ 'on' if request.path.startswith('/utenti') }}">Utenti</a>{% endif %}
   {% if utente %}<a href="/password" title="Cambia password">{{ utente.nome }}</a><a href="/logout">Esci</a>{% endif %}
+  {% if corso_attivo %}<button type="button" class="menu-mobile" onclick="apriTutor()">Virgilio</button>{% endif %}
 </nav>
 {% if fuori_spazio %}<div class="fuori">Stai lavorando nello spazio <b>{{ spazio.nome }}</b> per assistenza · <a href="/spazi/torna">torna al tuo spazio</a></div>{% endif %}
 <main>

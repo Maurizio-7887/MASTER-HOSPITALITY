@@ -48,6 +48,8 @@ def carica_base_corso():
     Impostazione.scrivi('corso_ota_sync', '0')
     Impostazione.scrivi('corso_ota_errori', '0')
     Impostazione.scrivi('corso_ota_recuperi', '0')
+    for key in ('lab_schedine','lab_istat','lab_documento','lab_imposta'):
+        Impostazione.scrivi(key,'0')
     db.session.commit()
 
 
@@ -196,7 +198,8 @@ def d_canale(risposta):
     peggiore = min(canali.items(), key=lambda kv: kv[1]['margine_notte'] if kv[1]['margine_notte'] is not None else 1e9)[0] if canali else ''
     t = ' '.join(str(risposta or '').strip().casefold().split())
     atteso = ' '.join(peggiore.casefold().split())
-    return _ok(bool(t and atteso and t == atteso),
+    corrispondenti = [nome for nome in canali if nome.casefold().startswith(t)]
+    return _ok(bool(t and atteso and (t == atteso or (len(t) >= 3 and corrispondenti == [peggiore]))),
                'Non è quello: in Controllo, mese scorso, guarda la colonna «Margine per notte» della tabella dei canali.')
 
 
@@ -284,13 +287,14 @@ def v_ota_recupero():
 
 def d_ota(risposta):
     t = str(risposta or '').lower()
-    return _ok(('disponibil' in t or 'camera' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t),
+    incerto = any(x in t for x in ('non ', 'forse', 'non so', 'non credo', 'ignoro'))
+    return _ok(not incerto and ('disponibil' in t or 'camera' in t or 'inventario' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t or 'booking' in t),
                'Descrivi almeno disponibilita delle camere, tariffe e prenotazioni: sono i tre flussi ARI/booking.')
 
 def d_ml(risposta):
     t = str(risposta or '').lower().replace(',', '.')
     corretto = ('mae' in t and 'errore' in t and 'medio' in t and 'assolut' in t
-                and ('valid' in t or 'test' in t) and 'non è' not in t and 'non e' not in t and 'non misura' not in t)
+                and ('valid' in t or 'test' in t) and not any(x in t for x in ('non ', 'forse', 'ignoro')))
     return _ok(corretto,
                'Leggi /api/revenue/ml: spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
 
@@ -360,6 +364,29 @@ LEZIONI.append({'titolo': '9 · Il direttore: budget, forecast e decisione final
     {'titolo': 'Verifica lo scostamento', 'domanda': d_scostamento_camere, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
      'testo': '<p>Leggi lo <b>scostamento forecast − budget</b> e riportalo con il suo segno. Se negativo, valuta una promozione nei giorni deboli senza perdere il margine minimo; se positivo, verifica i giorni di picco. Nessun prezzo viene applicato automaticamente.</p>'},
 ]})
+
+
+def v_lab(chiave, messaggio):
+    return lambda: _ok(_int(chiave) > 0, messaggio)
+
+
+LEZIONI.append({'titolo': '10 · Adempimenti e chiusura del soggiorno (LAB)', 'passi': [
+    {'titolo': 'Schedine Alloggiati', 'dove': '/alloggiati', 'verifica': v_lab('lab_schedine', 'Scegli una data con arrivi, completa tutti i dati e scarica il TXT LAB senza errori.'),
+     'testo': '<p>Seleziona un giorno con arrivi effettivi. Apri le schedine di ogni prenotazione, controlla il numero degli ospiti, i codici e i campi obbligatori. Torna in Alloggiati e scarica il TXT LAB. Nessun invio alla Questura.</p>'},
+    {'titolo': 'Movimentazione ISTAT', 'dove': '/adempimenti', 'verifica': v_lab('lab_istat', 'Scarica un CSV del movimento con almeno un arrivo o pernottamento e nessuna residenza mancante.'),
+     'testo': '<p>In Adempimenti scegli un mese di attività. Per gli ospiti non rilevati apri Residenze ISTAT e registra la residenza fittizia, distinta dalla cittadinanza. Scarica il CSV del mese quando i dati sono completi.</p>'},
+    {'titolo': 'Documento fiscale simulato', 'dove': '/adempimenti', 'verifica': v_lab('lab_documento', 'Emetti un nuovo documento LAB per un soggiorno partito, con conto a zero e schedine complete.'),
+     'testo': '<p>Apri una partenza da documentare. Verifica servizi, IVA, imposta separata, saldo a zero e numero di alloggiati. Conferma la simulazione ed emetti il documento LAB. Resta immutabile.</p>'},
+    {'titolo': 'Quadratura annuale imposta di soggiorno', 'dove': '/adempimenti', 'verifica': v_lab('lab_imposta', 'Scarica il CSV annuale per un anno con soggiorni conteggiati.'),
+     'testo': '<p>In Adempimenti scegli l’anno di attività. Controlla trimestri, notti tassate, esenti e stimate. Scarica il prospetto LAB e confrontalo con il conto delle partenze. Non è una dichiarazione ufficiale.</p>'},
+]})
+
+
+def evento_lab(chiave):
+    if attivo() and _int('tutor_passo') >= 36:
+        Impostazione.scrivi(chiave, '1')
+        db.session.commit()
+        controlla_in_silenzio()
 
 
 PASSI = [(i, p) for i, l in enumerate(LEZIONI) for p in l['passi']]

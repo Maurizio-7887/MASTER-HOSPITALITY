@@ -1,4 +1,8 @@
-{% extends 'base.html' %}{% block titolo %}Oggi — Master Hospitality{% endblock %}{% block corpo %}
+{% extends 'base.html' %}{% block titolo %}Oggi — Master Hospitality{% endblock %}{% block corpo %}{% if valutazione %}<div class="banner"><b>Feedback docente · {{valutazione.stato}}{% if valutazione.voto is not none %} · {{valutazione.voto}}/10{% endif %}</b><p>{{valutazione.commento}}</p></div>{% endif %}{% if chiusura %}<div class="banner ok">Chiusura LAB registrata per oggi. Snapshot conservato.</div>{% endif %}{% if spazio and spazio.tipo == 'formazione' and utente.ruolo == 'admin' and not utente.gestore %}
+<details class="card"><summary>Laboratorio: aggiorna la vita dell’hotel e chiudi la giornata</summary>
+<form method="post" action="/oggi/aggiorna-hotel"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><p>Aggiunge massimo un caso fittizio al giorno nei 3 giorni precedenti e nelle prossime 7 date libere; non modifica le precedenti.</p><button class="sec">Prepara nuovi casi didattici</button></form>
+<form method="post" action="/oggi/chiusura"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><p>Controlla arrivi, partenze, mancati arrivi e incassi. Registra uno snapshot LAB, non blocca le operazioni del giorno e non invia dati.</p><label><input type="checkbox" name="conferma" required> Ho riconciliato la giornata</label> <button class="sec">Chiudi giornata LAB</button></form></details>
+{% endif %}
 <div class="bar"><h1 style="margin:0">Oggi, {{ oggi_d|dt }}</h1><span class="sp"></span>
 <a class="btn" href="/prenotazioni/nuova">+ Nuova prenotazione</a><a class="btn sec" href="/planner">Planner</a></div>
 {% if caso_didattico %}<div class="banner"><b>Virgilio: manca un caso operativo di oggi.</b>

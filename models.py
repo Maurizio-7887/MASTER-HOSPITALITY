@@ -335,6 +335,42 @@ class Pagamento(PerSpazio, db.Model):
     nota = db.Column(db.String(120), default='')
 
 
+class InvioPagamento(PerSpazio, db.Model):
+    """Chiave di idempotenza di un singolo invio di pagamento."""
+    __tablename__ = 'invii_pagamento_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(80), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'),)
+
+
+class ValutazioneCorso(PerSpazio, db.Model):
+    __tablename__ = 'valutazioni_corso_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    voto = db.Column(db.Float, nullable=True)
+    stato = db.Column(db.String(30), nullable=False, default='in corso')
+    commento = db.Column(db.String(1000), default='')
+    aggiornata = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id'),)
+
+
+class ChiusuraGiornataLab(PerSpazio, db.Model):
+    __tablename__ = 'chiusure_giornata_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    giorno = db.Column(db.Date, nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','giorno'),)
+
+
+class RettificaDocumentoLab(PerSpazio, db.Model):
+    """Annotazione di annullo didattico, separata dal documento immutabile."""
+    __tablename__ = 'rettifiche_documenti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='CASCADE'), nullable=False, unique=True)
+    motivo = db.Column(db.String(240), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+
+
 class Alloggiato(PerSpazio, db.Model):
     """Persona alloggiata, per la comunicazione alla Questura (Alloggiati Web) e l'imposta di soggiorno."""
     __tablename__ = 'alloggiati'

@@ -4,7 +4,7 @@ Nessuna chiamata a Booking/Expedia: per connettori reali servono accordi/API aut
 from datetime import date, timedelta
 from flask import Blueprint, jsonify, request, render_template_string, g
 from models import Canale, PianoTariffario, Prenotazione, TipoCamera, Restrizione, Impostazione, db
-from hotel import disponibili_per_notte, prezzo_camera, crea_prenotazione, ospite_da_dati, cancella, Errore
+from hotel import disponibili_per_notte, prezzo_camera, crea_prenotazione, ospite_da_dati, cancella, Errore, blocca_spazio
 
 bp = Blueprint('channel', __name__)
 
@@ -47,6 +47,7 @@ def prenotazione():
         return jsonify({'ok':False,'error':'Ruolo non autorizzato'}),403
     body=request.get_json(silent=True) or {}
     try:
+        blocca_spazio()
         canale= db.session.get(Canale,int(body['canale_id']))
         tipo= db.session.get(TipoCamera,int(body['tipo_id']))
         piano= db.session.get(PianoTariffario,int(body['piano_id']))
@@ -88,6 +89,7 @@ def cancellazione():
         return jsonify({'ok':False,'error':'Ruolo non autorizzato'}),403
     b=request.get_json(silent=True) or {}
     try:
+        blocca_spazio()
         canale_id=int(b['canale_id'])
         ref=str(b['riferimento']).strip()
         p=Prenotazione.query.filter_by(canale_id=canale_id,rif_canale=ref).first()

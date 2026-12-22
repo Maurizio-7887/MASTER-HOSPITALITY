@@ -7,7 +7,7 @@ import math
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
-from models import Alloggiato, DocumentoLab, Prenotazione, ResidenzaLab, db
+from models import Alloggiato, DocumentoLab, Prenotazione, ResidenzaLab, RettificaDocumentoLab, db
 from adempimenti_lab import statistiche, imposta_annua, riepilogo_fiscale
 
 bp=Blueprint("adempimenti",__name__)
@@ -37,8 +37,14 @@ def pagina():
     da_emettere=[p for p in chiuse if not DocumentoLab.query.filter_by(prenotazione_id=p.id).first()]
     formato=request.args.get("formato")
     if formato=="istat":
+        if istat and not mancanti:
+            from corso import evento_lab
+            evento_lab("lab_istat")
         return _csv(f"movimento_{da:%Y_%m}",["paese_residenza","regione","arrivi_effettivi","pernottamenti_trascorsi"],istat)
     if formato=="imposta":
+        if any(r["pernottamenti"] for r in imp):
+            from corso import evento_lab
+            evento_lab("lab_imposta")
         keys=("trimestre","pernottamenti","tassati","esenti","importo","stimati")
         return _csv(f"imposta_{anno}",keys,([r[k] for k in keys] for r in imp))
     if formato=="documenti":
@@ -50,9 +56,23 @@ def pagina():
 @bp.route("/adempimenti/<int:pid>/documento",methods=["GET","POST"])
 def documento(pid):
     p=Prenotazione.query.filter_by(id=pid).first_or_404()
+    if request.method=="POST":
+        if not _csrf_ok(): abort(400)
+        import hotel as h
+        h.blocca_spazio()
+        db.session.refresh(p)
     doc=DocumentoLab.query.filter_by(prenotazione_id=pid).first()
     if doc:
-        return render_template("adempimenti/documento.html",p=p,d=doc,s=json.loads(doc.snapshot))
+        rettifica=RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first()
+        if request.method=="POST" and request.form.get("azione")=="rettifica" and not rettifica:
+            motivo=(request.form.get("motivo") or "").strip()[:240]
+            if not motivo:
+                flash("Indica il motivo dell’annullo simulato.", "err")
+            else:
+                db.session.add(RettificaDocumentoLab(documento_id=doc.id,motivo=motivo))
+                db.session.commit()
+            return redirect(url_for("adempimenti.documento",pid=pid))
+        return render_template("adempimenti/documento.html",p=p,d=doc,s=json.loads(doc.snapshot),rettifica=rettifica)
     if p.stato!="partita":
         abort(400,"Chiudi il soggiorno prima di emettere un documento di laboratorio.")
     s=riepilogo_fiscale(p)
@@ -67,6 +87,8 @@ def documento(pid):
             except IntegrityError:
                 db.session.rollback()
                 if not DocumentoLab.query.filter_by(prenotazione_id=p.id).first(): raise
+            from corso import evento_lab
+            evento_lab("lab_documento")
             return redirect(url_for("adempimenti.documento",pid=p.id))
     return render_template("adempimenti/documento.html",p=p,d=None,s=s)
 
@@ -101,6 +123,11 @@ def schedine_modifica(pid):
     p=Prenotazione.query.filter_by(id=pid).first_or_404()
     if request.method=="POST":
         if not _csrf_ok(): abort(400)
+        import hotel as h
+        h.blocca_spazio()
+        if DocumentoLab.query.filter_by(prenotazione_id=p.id).first():
+            flash("Documento LAB emesso: dati del soggiorno congelati.", "err")
+            return redirect(url_for("adempimenti.documento",pid=p.id))
         a=Alloggiato.query.filter_by(id=request.form.get("id",type=int),prenotazione_id=p.id).first_or_404()
         try:
             a.data_nascita=date.fromisoformat(request.form.get("data_nascita",""))

@@ -167,3 +167,27 @@ body.con-tutor #tutor{display:block}
 
 /* Virgilio, ritratto originale Master Academy */
 img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:center;border:2px solid #e8c67a;box-shadow:0 2px 6px #0002;vertical-align:middle}.vi-header img.virgilio-avatar{width:5rem;height:5rem;object-fit:cover}
+
+/* Navigation mobile: compact by default; horizontal scrolling stays inside tables. */
+.menu-mobile{display:none}
+@media(max-width:1000px){
+  nav{align-items:center;gap:4px}nav .menu-mobile{display:inline-block;margin:4px 8px}
+  nav:not(.menu-aperto) > a:not(.brand),nav:not(.menu-aperto) > .hotel,nav:not(.menu-aperto) > .sp{display:none}
+  nav.menu-aperto{max-height:42vh;overflow:auto}
+  body.con-tutor main{padding-bottom:42vh}
+  #tutor{height:40vh}
+  main,.card,.form-griglia,.scroll{min-width:0;max-width:100%}
+  main table{display:block;max-width:100%;overflow-x:auto}
+  .form-griglia{grid-template-columns:repeat(2,minmax(0,1fr))}
+  input,select,textarea{max-width:100%;min-width:0}
+}
+@media(max-width:480px){.form-griglia{grid-template-columns:minmax(0,1fr)}.bar{flex-wrap:wrap}}
+
+@media(min-width:1001px) and (max-width:1450px){nav a{font-size:12px;padding:9px 6px}nav .logo{font-size:13px;margin-right:6px}}
+.st-no_show{font-weight:700;border:1px solid currentColor}
+
+.nav-gruppo{position:relative;color:#d5e4ea}
+.nav-gruppo summary{cursor:pointer;white-space:nowrap;padding:10px;font-weight:600}
+.nav-gruppo[open]>div{position:absolute;left:0;top:100%;z-index:45;min-width:190px;background:#12303a;border:1px solid #41606a;border-radius:6px;box-shadow:0 6px 16px #0003}
+.nav-gruppo>div>a{display:block;padding:9px 12px}
+@media(max-width:1000px){nav:not(.menu-aperto) .nav-gruppo{display:none}.nav-gruppo[open]>div{position:static;box-shadow:none}.nav-gruppo{max-width:100%}}

@@ -145,11 +145,32 @@ def pagina():
                            credenziali=credenziali, oggi=date.today())
 
 
-@bp.route('/docente')
+@bp.route('/docente', methods=['GET','POST'])
 def docente():
     """Monitor soltanto per il gestore: ogni lettura è eseguita nello spazio corretto."""
     from corso import attivo, stato, _int, PASSI
-    from models import TutorRisposta
+    from models import TutorRisposta, ValutazioneCorso
+    if request.method == 'POST':
+        from accesso import _csrf_ok
+        if not _csrf_ok(): abort(400)
+        sp=Spazio.query.filter_by(id=request.form.get('spazio_id',type=int),tipo='formazione').first_or_404()
+        with nello_spazio(sp.id):
+            import hotel as h
+            h.blocca_spazio()
+            valore=request.form.get('voto','').strip()
+            try:
+                voto=h.numero(valore.replace(',','.'),'Voto',0,10) if valore else None
+            except h.Errore as e:
+                flash(str(e),'err'); return redirect(url_for('piattaforma.docente'))
+            status=request.form.get('stato')
+            if status not in ('in corso','da rivedere','completato'): abort(400)
+            v=ValutazioneCorso.query.first()
+            if v is None:
+                v=ValutazioneCorso(); db.session.add(v)
+            v.voto,v.stato,v.commento=voto,status,(request.form.get('commento') or '')[:1000]
+            db.session.commit()
+        flash('Valutazione salvata','ok')
+        return redirect(url_for('piattaforma.docente'))
     righe = []
     for sp in Spazio.query.filter_by(tipo='formazione').order_by(Spazio.nome).all():
         with nello_spazio(sp.id):
@@ -157,10 +178,19 @@ def docente():
                 continue
             st = stato()
             risposte = TutorRisposta.query.order_by(TutorRisposta.il.desc()).limit(30).all()
-            righe.append(dict(spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
+            righe.append(dict(sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
                              massimo=st['massimo'], totale=st['totale'], passo=st.get('passo', {}).get('titolo', 'Fine'),
                              secondi=_int('tutor_secondi'), risposte=[dict(passo=PASSI[x.passo][1]['titolo'] if 0<=x.passo<len(PASSI) else str(x.passo+1),
                              risposta=x.risposta, riuscita=x.riuscita, il=x.il) for x in risposte]))
+    if request.args.get('formato') == 'csv':
+        out=io.StringIO(); w=csv.writer(out,delimiter=';')
+        w.writerow(['Spazio','Utenti','Passi verificati','Totale','Minuti osservati','Voto','Stato','Commento'])
+        def safe(x):
+            return "'"+x if isinstance(x,str) and x.lstrip().startswith(('=','+','-','@')) else x
+        for r in righe:
+            v=r['valutazione']
+            w.writerow([safe(x) for x in (r['spazio'],', '.join(r['utenti']),r['massimo'],r['totale'],round(r['secondi']/60,1),v.voto if v else '',v.stato if v else '',v.commento if v else '')])
+        return Response('\ufeff'+out.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename="hospitality_valutazioni.csv"'})
     return render_template('piattaforma/docente.html', righe=righe)
 
 

@@ -34,8 +34,8 @@ def test_corso_completo(app, client):
 
     from corso import LEZIONI, PASSI
     from virgilio import INTRODUZIONI, PERCHE
-    assert len(LEZIONI) == len(INTRODUZIONI) == 9
-    assert len(PASSI) == len(PERCHE) == 36
+    assert len(LEZIONI) == len(INTRODUZIONI) == 10
+    assert len(PASSI) == len(PERCHE) == 40
     lezioni = stato()['lezioni']
     assert all(l['introduzione']['titolo'] and l['introduzione']['obiettivi'] and l['introduzione']['risultato'] for l in lezioni)
     assert stato()['passo']['perche'] == PERCHE[0]
@@ -94,7 +94,7 @@ def test_corso_completo(app, client):
     partenza = re.search(r'href="/prenotazioni/(\d+)#conto">Conto e check-out', s.get('/oggi').data.decode()).group(1)
     saldo = re.search(r'name="importo" value="([\d.]+)"', s.get(f'/prenotazioni/{partenza}').data.decode())
     if saldo:
-        post(f'/prenotazioni/{partenza}', azione='pagamento', importo=saldo.group(1), metodo='carta')
+        post(f'/prenotazioni/{partenza}', azione='pagamento', token_pagamento=re.search(r'name="token_pagamento" value="([^"]+)"', s.get(f'/prenotazioni/{partenza}').data.decode()).group(1), importo=saldo.group(1), metodo='carta')
     post(f'/prenotazioni/{partenza}', azione='check_out'); passo(14)
     hk = s.get('/housekeeping').data.decode()
     num = re.search(r'Camera (\d+)', s.get(f'/prenotazioni/{partenza}/conto').data.decode()).group(1)
@@ -157,10 +157,23 @@ def test_corso_completo(app, client):
     assert verifica(risposta='0')['indice'] == 34
     verifica(risposta=f"{budget['budget']:.2f}"); passo(35)
     fine = verifica(risposta=f"{budget['forecast'] - budget['budget']:.2f}")
-    assert fine['finito'] and fine['indice'] == fine['totale'] == 36
+    assert not fine['finito'] and fine['indice'] == 36 and fine['totale'] == 40
+    with nello_spazio(_spazio(app, u)):
+        p = Prenotazione.query.filter_by(stato='partita').filter(Prenotazione.checkin_il.is_not(None)).order_by(Prenotazione.checkin_il).first()
+        giorno = p.checkin_il.date()
+        mese = giorno.strftime('%Y-%m')
+        pid = p.id
+    assert s.get(f'/alloggiati?data={giorno.isoformat()}&formato=txt').status_code == 200
+    passo(37)
+    assert s.get(f'/adempimenti?mese={mese}&formato=istat').status_code == 200
+    passo(38)
+    assert post(f'/adempimenti/{pid}/documento', conferma='1').status_code == 302
+    passo(39)
+    assert s.get(f'/adempimenti?anno={giorno.year}&formato=imposta').status_code == 200
+    assert stato()['finito'] and stato()['indice'] == 40
     assert s.get('/docente').status_code == 403
     monitor = client.get('/docente')
-    assert monitor.status_code == 200 and u.encode() in monitor.data and b'36' in monitor.data
+    assert monitor.status_code == 200 and u.encode() in monitor.data and b'40' in monitor.data
     from corso import d_ml
     assert d_ml('MAE: non misura errore medio assoluto sul test')[0] is False
     assert d_ml('MAE: errore medio assoluto sul campione di validazione')[0] is True

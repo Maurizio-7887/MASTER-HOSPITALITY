@@ -1,12 +1,14 @@
 """Front office: la giornata, il planner delle camere, prenotazioni, scheda e conto, ospiti, housekeeping,
 alloggiati e imposta di soggiorno."""
 from datetime import date, datetime, timedelta
+import secrets
+from sqlalchemy.exc import IntegrityError
 
 from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 import hotel as h
 from models import (METODI, REP_ADDEBITO, STATI, Addebito, Alloggiato, Camera, Canale, OCCUPANO, Ospite, PianoTariffario,
-                    Prenotazione, TipoCamera, db)
+                    Prenotazione, TipoCamera, DocumentoLab, InvioPagamento, db)
 
 bp = Blueprint('front', __name__)
 
@@ -36,6 +38,85 @@ def _tutor():
 
 
 # ---------------- la giornata ----------------
+
+@bp.route('/oggi/aggiorna-hotel', methods=['POST'])
+def aggiorna_hotel():
+    from corso import attivo
+    if not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo() or g.utente.ruolo != 'admin' or g.utente.gestore:
+        abort(403)
+    h.blocca_spazio()
+    oggi=date.today()
+    piano=PianoTariffario.query.filter_by(attivo=True).first()
+    canale=Canale.query.filter_by(attivo=True,tipo='diretto').first()
+    nuovi=0
+    if piano and canale:
+        for i in range(-3,7):
+            d=oggi+timedelta(days=i)
+            rif='LAB-VITA-'+d.isoformat()
+            if Prenotazione.query.filter_by(rif_canale=rif).first():
+                continue
+            for cam in h.camere_libere(None,d,d+timedelta(days=1)):
+                if i == -1 and (cam not in h.camere_libere(None,oggi,oggi+timedelta(days=1)) or cam.stato not in ('pulita','ispezionata')):
+                    continue
+                q=h.preventivo(cam.tipo_id,piano.id,d,d+timedelta(days=1),1,0)
+                if not q['disponibile'] or q['restrizioni']:
+                    continue
+                o=Ospite(cognome='Ospite LAB',nome=f'Caso {d:%d/%m}',paese='Italia')
+                db.session.add(o)
+                p=h.crea_prenotazione(o,cam.tipo_id,piano.id,canale.id,d,d+timedelta(days=1),1,0,camera_id=cam.id,rif_canale=rif,
+                                     creato_il=datetime.combine(d,datetime.min.time()))
+                if i < -1:
+                    # Explicitly created fictional historical case only; no previous stay touched.
+                    from adempimenti_lab import compila_codici_demo
+                    from models import ResidenzaLab
+                    a=Alloggiato(tipo='16',cognome=o.cognome,nome=o.nome,sesso='M',data_nascita=date(1990,1,1),
+                                 numero_documento='FITTIZIO-LAB')
+                    compila_codici_demo(a,'Italia')
+                    p.alloggiati.append(a)
+                    db.session.flush()
+                    db.session.add(ResidenzaLab(alloggiato_id=a.id,paese='Italia',regione='Toscana'))
+                    p.stato='partita'
+                    p.checkin_il=datetime.combine(d,datetime.min.time())
+                    p.checkout_il=datetime.combine(d+timedelta(days=1),datetime.min.time())
+                    h.registra_pagamento(p,h.conto(p)['saldo'],'carta','Incasso fittizio',d+timedelta(days=1))
+                elif i == -1:
+                    from adempimenti_lab import compila_codici_demo
+                    from models import ResidenzaLab
+                    a=Alloggiato(tipo='16',cognome=o.cognome,nome=o.nome,sesso='M',data_nascita=date(1990,1,1),
+                                 numero_documento='FITTIZIO-LAB')
+                    compila_codici_demo(a,'Italia'); p.alloggiati.append(a)
+                    db.session.flush(); db.session.add(ResidenzaLab(alloggiato_id=a.id,paese='Italia',regione='Toscana'))
+                    p.stato='in_casa';p.checkin_il=datetime.combine(d,datetime.min.time())
+
+                nuovi+=1
+                break
+    db.session.commit()
+    flash(f'{nuovi} nuovi casi fittizi aggiunti nelle camere disponibili. Nessuna prenotazione precedente modificata.', 'ok')
+    return redirect(url_for('front.cruscotto'))
+
+
+@bp.route('/oggi/chiusura', methods=['POST'])
+def chiusura_giornata():
+    from models import ChiusuraGiornataLab, Pagamento
+    import json
+    if not _csrf() or not g.get('spazio') or g.spazio.tipo not in ('formazione','demo') or g.utente.ruolo!='admin':
+        abort(403)
+    h.blocca_spazio()
+    oggi=date.today()
+    if ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
+        flash('Giornata LAB già chiusa; snapshot conservato.', 'ok')
+    elif Prenotazione.query.filter(db.or_(db.and_(Prenotazione.stato=='confermata', Prenotazione.arrivo<=oggi),db.and_(Prenotazione.stato=='in_casa',Prenotazione.partenza<=oggi))).first():
+        flash('Prima di chiudere verifica gli arrivi, le partenze e i mancati arrivi.', 'err')
+    elif not request.form.get('conferma'):
+        flash('Conferma la quadratura della giornata.', 'err')
+    else:
+        venduto,totale=h.occupazione_notte(oggi)
+        incassi=round(sum(p.importo for p in Pagamento.query.filter_by(data=oggi)),2)
+        db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps({'camere_vendute':venduto,'capacita':totale,'incassi':incassi})))
+        db.session.commit()
+        flash('Chiusura della giornata LAB registrata: nessun invio o registrazione contabile reale.', 'ok')
+    return redirect(url_for('front.cruscotto'))
+
 
 @bp.route('/oggi')
 def cruscotto():
@@ -67,7 +148,10 @@ def cruscotto():
             caso = 'arrivo'
         elif passo == 13 and not partenze:
             caso = 'partenza'
-    return render_template('front/oggi.html', caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
+    from models import ValutazioneCorso, ChiusuraGiornataLab
+    valutazione=ValutazioneCorso.query.first() if g.get('spazio') and g.spazio.tipo=='formazione' else None
+    chiusura=ChiusuraGiornataLab.query.filter_by(giorno=oggi).first()
+    return render_template('front/oggi.html', valutazione=valutazione, chiusura=chiusura, caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
                            preventivi=preventivi, sporche=sporche, venduto=venduto, totale=totale, prossimi=prossimi, mese=mese,
                            nuove=nuove, oggi_d=oggi, vuoto=not TipoCamera.query.first())
 
@@ -161,6 +245,8 @@ def api_sposta(pid):
     p = db.get_or_404(Prenotazione, pid)
     d = request.get_json(silent=True) or {}
     try:
+        h.blocca_spazio()
+        db.session.refresh(p)
         h.sposta(p, d.get('camera_id'), d.get('arrivo'))
         db.session.commit()
     except h.Errore as e:
@@ -210,6 +296,7 @@ def nuova():
     f = request.form if request.method == 'POST' else request.args
     if request.method == 'POST' and _csrf():
         try:
+            h.blocca_spazio()
             camere = max(1, min(30, int(f.get('quante') or 1)))
             ospite = db.session.get(Ospite, int(f['ospite_id'])) if f.get('ospite_id') else h.ospite_da_dati(f)
             creati = []
@@ -230,7 +317,7 @@ def nuova():
             p = creati[0]
             flash(f'{STATI[p.stato]} {p.codice} registrata' + (f' — camera {p.camera.numero}' if p.camera else ''), 'ok')
             return redirect(url_for('front.scheda', pid=p.id))
-        except (h.Errore, ValueError, KeyError) as e:
+        except (h.Errore, ValueError, KeyError, IntegrityError) as e:
             db.session.rollback()
             flash(str(e) if isinstance(e, h.Errore) else 'Controlla i dati inseriti', 'err')
     oggi = date.today()
@@ -283,6 +370,10 @@ def scheda(pid):
         az = request.form.get('azione')
         f = request.form
         try:
+            h.blocca_spazio()
+            db.session.refresh(p)
+            if az in ('addebito', 'elimina_addebito', 'pagamento', 'alloggiato', 'alloggiato_da_ospite', 'elimina_alloggiato', 'modifica', 'durata'):
+                h.blocca_conto_emesso(p)
             if az == 'conferma':
                 h.conferma(p)
                 msg = 'Prenotazione confermata'
@@ -321,6 +412,8 @@ def scheda(pid):
                 msg = 'Dati salvati'
             elif az == 'addebito':
                 rep = f.get('reparto') if f.get('reparto') in REP_ADDEBITO else 'extra'
+                if float((f.get('prezzo') or '0').replace(',', '.')) < 0 and not (f.get('descrizione') or '').strip():
+                    raise h.Errore('Per uno sconto indica la motivazione nella descrizione')
                 h.aggiungi_addebito(p, (f.get('descrizione') or REP_ADDEBITO[rep]).strip(), float((f.get('prezzo') or '0').replace(',', '.')),
                                     float((f.get('quantita') or '1').replace(',', '.')), rep, float(f.get('iva') or 10),
                                     float((f.get('costo') or '0').replace(',', '.')))
@@ -332,7 +425,13 @@ def scheda(pid):
                 db.session.delete(a)
                 msg = 'Addebito eliminato'
             elif az == 'pagamento':
-                imp = float((f.get('importo') or '0').replace(',', '.'))
+                token = (f.get('token_pagamento') or '').strip()
+                if not 20 <= len(token) <= 80:
+                    raise h.Errore('Ricarica la scheda prima di registrare il pagamento')
+                if InvioPagamento.query.filter_by(token=token).first():
+                    raise h.Errore('Invio già registrato: nessun secondo pagamento')
+                imp = h.numero((f.get('importo') or '0').replace(',', '.'), 'Importo', 0.01, 1000000)
+                db.session.add(InvioPagamento(token=token, prenotazione_id=p.id))
                 if f.get('rimborso'):
                     imp = -abs(imp)
                 h.registra_pagamento(p, imp, f.get('metodo') if f.get('metodo') in METODI else 'carta', f.get('nota') or '')
@@ -371,7 +470,7 @@ def scheda(pid):
         except h.Errore as e:
             db.session.rollback()
             flash(str(e), 'err')
-        except (ValueError, KeyError):
+        except (ValueError, KeyError, IntegrityError):
             db.session.rollback()
             flash('Controlla i dati inseriti', 'err')
         return redirect(url_for('front.scheda', pid=p.id) + (request.form.get('ancora') or ''))
@@ -381,7 +480,7 @@ def scheda(pid):
     risk = rischio(p) if p.stato in ('opzione', 'confermata') else None
     return render_template('front/scheda.html', p=p, c=c, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
-                           rischio=risk, oggi_d=date.today(), **_opzioni_form())
+                           rischio=risk, oggi_d=date.today(), documento_emesso=DocumentoLab.query.filter_by(prenotazione_id=p.id).first(), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
 
 
 @bp.route('/prenotazioni/<int:pid>/conto')
@@ -528,6 +627,8 @@ def alloggiati():
     if formato=='txt':
         if errori or not righe:
             return 'Schedine incomplete o assenti: torna alla pagina Alloggiati e correggi i dati.',400
+        from corso import evento_lab
+        evento_lab('lab_schedine')
         return Response('\r\n'.join(righe).encode('ascii'),mimetype='text/plain',
                         headers={'Content-Disposition':f'attachment; filename="alloggiati_LAB_{d.isoformat()}.txt"'})
     mancanti=[p for p in pren if len(p.alloggiati)!=p.persone]

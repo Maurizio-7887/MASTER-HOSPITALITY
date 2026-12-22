@@ -102,4 +102,4 @@ async function ricominciaTutor() {
   location.href = '/oggi';
 }
 
-if (leggiT('mh_tutor') !== '0') setTimeout(() => apriTutor(true), 150);
+if (!matchMedia('(max-width:1000px)').matches && leggiT('mh_tutor') !== '0') setTimeout(() => apriTutor(true), 150);

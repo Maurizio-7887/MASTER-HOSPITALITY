@@ -50,9 +50,9 @@ def _valore(tipo, v):
     if tipo in ('int',):
         return int(v or 0)
     if tipo in ('float',):
-        return float(v.replace(',', '.') or 0)
+        return h.numero(v.replace(',', '.') or 0, 'Valore', -1000000, 1000000)
     if tipo == 'float?':
-        return float(v.replace(',', '.')) if v else None
+        return h.numero(v.replace(',', '.'), 'Valore', -1000000, 1000000) if v else None
     if tipo == 'date':
         return date.fromisoformat(v)
     if tipo in ('tipo', 'tipo?'):
@@ -66,6 +66,8 @@ def _controlla(chi, obj):
             raise h.Errore('Le persone massime devono essere almeno quelle comprese nel prezzo')
         if obj.prezzo_base <= 0:
             raise h.Errore('Il listino deve essere maggiore di zero')
+    if chi in ('camera', 'restrizione') and obj.tipo_id and not TipoCamera.query.filter_by(id=obj.tipo_id).first():
+        raise h.Errore('Tipologia non disponibile in questo spazio')
     if chi == 'camera' and not obj.tipo_id:
         raise h.Errore('Scegli la tipologia della camera')
     if chi in ('stagione', 'evento') and obj.al < obj.dal:
@@ -90,6 +92,7 @@ def pagina():
         az = request.form.get('azione')
         try:
             from capacita import prima_modifica, dopo_modifica
+            h.blocca_spazio()
             cambia_capacita = sez in ('camera', 'tipo') and az in ('salva', 'elimina', 'camere_serie')
             if cambia_capacita:
                 prima_modifica()
@@ -98,7 +101,7 @@ def pagina():
                     if k in request.form:
                         v = request.form.get(k, '').strip().replace(',', '.') if tipo is not str else request.form.get(k, '').strip()
                         if tipo is not str and v:
-                            tipo(v)
+                            h.numero(tipo(v), et, 0, 1000000)
                         Impostazione.scrivi(k, v[:200])
                 msg = 'Parametri salvati'
             elif az in ('salva', 'elimina') and sez in ENTITA:
@@ -115,6 +118,8 @@ def pagina():
                     db.session.delete(obj)
                     msg = 'Eliminato'
                 else:
+                    if oid and (request.form.get('_completo') != '1' or any((('presente_' + nome) if tipo == 'bool' else nome) not in request.form for nome, et, tipo, opz in campi)):
+                        raise h.Errore('Modulo incompleto: ricarica la pagina. Nessun dato modificato.')
                     for nome, et, tipo, opz in campi:
                         if tipo == 'bool':
                             setattr(obj, nome, bool(request.form.get(nome)))
@@ -129,7 +134,7 @@ def pagina():
             elif az == 'camere_serie':
                 tipo_id = request.form.get('tipo_id', type=int)
                 da, a = request.form.get('da', type=int), request.form.get('a', type=int)
-                if not tipo_id or not da or not a or a < da or a - da > 99:
+                if not tipo_id or not TipoCamera.query.filter_by(id=tipo_id).first() or not da or not a or a < da or a - da > 99:
                     raise h.Errore('Indica tipologia e numeri da… a… (massimo 100 camere)')
                 n = 0
                 for num in range(da, a + 1):

@@ -9,12 +9,33 @@ import hotel as h
 from models import Prenotazione, ResidenzaLab, DocumentoLab
 
 
+# Repertorio locale MINIMO per il laboratorio. I valori esteri 990... sono
+# intenzionalmente sintetici; non sono una tabella ufficiale né utilizzabili per invii.
+CODICI_LAB_STATI = {'Italia':'100000100', 'Germania':'990000001', 'Stati Uniti':'990000002',
+    'Francia':'990000003', 'Regno Unito':'990000004', 'Spagna':'990000005', 'Giappone':'990000006'}
+CODICI_LAB_COMUNI = {'Firenze':('100048017','FI')}
+CODICI_LAB_DOCUMENTI = {'Carta di identità':'IDENT','Passaporto LAB':'PASSL'}
+
+
+def compila_codici_demo(a, paese):
+    stato=CODICI_LAB_STATI.get(paese)
+    if not stato:
+        return
+    a.stato_nascita=a.cittadinanza=stato
+    a.luogo_nascita, a.provincia_nascita = CODICI_LAB_COMUNI['Firenze'] if paese=='Italia' else ('','')
+    if a.tipo in ('16','17','18'):
+        a.tipo_documento='IDENT' if paese=='Italia' else 'PASSL'
+        a.luogo_rilascio=CODICI_LAB_COMUNI['Firenze'][0] if paese=='Italia' else stato
+
+
 def _ascii(s):
     return unicodedata.normalize("NFKD", (s or "").upper()).encode("ascii", "ignore").decode()
 
 
 def schedine(pren, giorno):
     """Tracciato 168 caratteri (DM 2021 Tabella 1), verifica sintattica, NON codici ufficiali."""
+    from flask import g, has_request_context
+    lab = has_request_context() and g.get('spazio') and g.spazio.tipo in ('formazione','demo')
     righe, errori = [], []
     def pad(s, n):
         return _ascii(s)[:n].ljust(n)
@@ -37,6 +58,12 @@ def schedine(pren, giorno):
                 e.append('sesso/data nascita')
             if not re.fullmatch(r'\d{9}',a.stato_nascita or '') or not re.fullmatch(r'\d{9}',a.cittadinanza or ''):
                 e.append('codici Stato nascita/cittadinanza a 9 cifre')
+            if lab and any(v not in CODICI_LAB_STATI.values() for v in (a.stato_nascita,a.cittadinanza)):
+                e.append('Stato fuori dal repertorio LAB')
+            if lab and a.stato_nascita == '100000100' and (a.luogo_nascita,a.provincia_nascita) not in CODICI_LAB_COMUNI.values():
+                e.append('Comune fuori dal repertorio LAB')
+            if lab and a.tipo in ('16','17','18') and (a.tipo_documento not in CODICI_LAB_DOCUMENTI.values() or a.luogo_rilascio not in set(CODICI_LAB_STATI.values()) | {c[0] for c in CODICI_LAB_COMUNI.values()}):
+                e.append('Documento/rilascio fuori dal repertorio LAB')
             # Stato Italia 100000100: comune e provincia obbligatori.
             if a.stato_nascita == '100000100' and (not re.fullmatch(r'\d{9}',a.luogo_nascita or '') or not re.fullmatch(r'[A-Za-z]{2}',a.provincia_nascita or '')):
                 e.append('comune italiano (9 cifre) e provincia')

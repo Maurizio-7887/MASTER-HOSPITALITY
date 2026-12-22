@@ -3,6 +3,8 @@
 Le regole sono scritte qui una volta sola: le usano le pagine, le API, la demo e il corso.
 """
 from datetime import date, datetime, timedelta
+from math import isfinite
+from sqlalchemy import text
 
 from models import (OCCUPANO, Addebito, Alloggiato, Camera, Canale, Impostazione, NotteVenduta, Ospite, Pagamento,
                     PianoTariffario, Prenotazione, Restrizione, Stagione, TariffaGiorno, TipoCamera, db)
@@ -11,6 +13,7 @@ PARAMETRI = {   # chiave: (etichetta, default, tipo)
     'nome_struttura': ('Nome della struttura', 'Il mio hotel', str),
     'categoria': ('Categoria (stelle o tipo: B&B, affittacamere…)', '3 stelle', str),
     'comune': ('Comune', 'Firenze', str),
+    'cin': ('CIN struttura (dato di esercizio, non verificato)', '', str),
     'iva_alloggio': ('IVA su alloggio e colazione (%)', 10, float),
     'tassa_importo': ('Imposta di soggiorno per persona a notte (€)', 5.0, float),
     'tassa_max_notti': ('Imposta: massimo notti consecutive tassate', 7, int),
@@ -25,6 +28,30 @@ PARAMETRI = {   # chiave: (etichetta, default, tipo)
 
 class Errore(ValueError):
     pass
+
+
+def blocca_spazio():
+    """Serializza cambiamenti operativi nello spazio su PostgreSQL, fino a commit/rollback."""
+    from spazi import spazio_corrente
+    if db.session.get_bind().dialect.name == 'postgresql':
+        db.session.execute(text('SELECT pg_advisory_xact_lock(:ns, :sid)'), {'ns': 901647, 'sid': spazio_corrente()})
+
+
+def numero(valore, etichetta, minimo, massimo):
+    try:
+        v = float(valore)
+    except (ValueError, TypeError, OverflowError):
+        raise Errore(f'{etichetta}: numero non valido')
+    if not isfinite(v) or not minimo <= v <= massimo:
+        raise Errore(f'{etichetta}: valore fuori limite')
+    return v
+
+
+def blocca_conto_emesso(p):
+    from models import DocumentoLab
+    blocca_spazio()
+    if DocumentoLab.query.filter_by(prenotazione_id=p.id).first():
+        raise Errore('Documento LAB emesso: conto congelato. Usa la rettifica simulata.')
 
 
 def par(chiave):
@@ -180,6 +207,7 @@ def nuovo_codice(anno=None):
 def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, adulti=2, bambini=0, stato='confermata',
                       camera_id=None, note='', gruppo='', rif_canale='', creato_il=None, forza=False, prezzo_totale=None):
     """Crea la prenotazione con le notti vendute. Senza `forza` controlla disponibilità e restrizioni."""
+    blocca_spazio()
     arrivo, partenza = _d(arrivo), _d(partenza)
     if stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Stato iniziale non valido')
@@ -203,6 +231,8 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
                      importo=q['totale'], caparra=q['caparra'], creato_il=creato_il or datetime.utcnow())
     if stato == 'opzione':
         p.opzione_fino = (creato_il.date() if creato_il else date.today()) + timedelta(days=par('giorni_opzione'))
+    if prezzo_totale is not None:
+        prezzo_totale = numero(prezzo_totale, 'Prezzo concordato', 0.01, 1000000)
     fattore = (prezzo_totale / q['totale']) if prezzo_totale and q['totale'] else 1
     for n in q['notti']:
         p.notti_vendute.append(NotteVenduta(data=_d(n['data']), prezzo=round(n['prezzo'] * fattore, 2),
@@ -285,6 +315,15 @@ def tassa(p):
 
 
 def conto(p):
+    # Il documento emesso è la fonte immutabile anche dopo cambio aliquote/listini.
+    if p.id and p.stato == 'partita':
+        from models import DocumentoLab
+        import json
+        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
+        if doc:
+            c=json.loads(doc.snapshot)
+            return dict(righe=c['righe'],tassa=c['tassa'],servizi=c['servizi'],iva=sum(r['iva'] for r in c['iva']),
+                        totale=c['totale'],pagato=c['pagato'],saldo=c['saldo'])
     righe = []
     if p.stato in ('cancellata', 'no_show'):
         if p.penale:
@@ -335,7 +374,7 @@ def cancella(p, penale=None, il=None):
     if p.stato in ('preventivo', 'opzione'):
         penale = 0
     import math
-    valore = penale_cancellazione(p, il) if penale is None else float(penale)
+    valore = penale_cancellazione(p, il) if penale is None else numero(penale, 'Penale', 0, 1000000)
     if not math.isfinite(valore) or valore < 0:
         raise Errore('La penale deve essere un importo non negativo.')
     p.penale = round(valore, 2)
@@ -448,7 +487,12 @@ def alloggiato_da_ospite(p, o, tipo=None):
 
 
 def registra_pagamento(p, importo, metodo='carta', nota='', il=None):
-    importo = round(float(importo), 2)
+    blocca_conto_emesso(p)
+    importo = round(numero(importo, 'Importo', -1000000, 1000000), 2)
+    if importo < 0 and not nota.strip():
+        raise Errore('Indica il motivo del rimborso')
+    if importo < 0 and -importo > round(sum(x.importo for x in p.pagamenti), 2):
+        raise Errore('Il rimborso supera quanto incassato')
     if abs(importo) < 0.01:
         raise Errore('Importo non valido')
     pg = Pagamento(prenotazione_id=p.id, data=il or date.today(), importo=importo, metodo=metodo if metodo else 'carta', nota=nota[:120])
@@ -457,6 +501,13 @@ def registra_pagamento(p, importo, metodo='carta', nota='', il=None):
 
 
 def aggiungi_addebito(p, descrizione, prezzo, quantita=1, reparto='extra', iva=10, costo=0, il=None):
+    blocca_conto_emesso(p)
+    prezzo = numero(prezzo, 'Prezzo', -100000, 100000)
+    quantita = numero(quantita, 'Quantità', 0.01, 10000)
+    iva = numero(iva, 'IVA', 0, 100)
+    costo = numero(costo, 'Costo', 0, 100000)
+    if abs(prezzo * quantita) > 1000000:
+        raise Errore('Totale riga troppo elevato')
     if p.stato not in ('confermata', 'in_casa', 'partita'):
         raise Errore('Gli addebiti si registrano su prenotazioni confermate o in casa')
     if not descrizione:

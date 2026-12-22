@@ -57,3 +57,6 @@ PERCHE = [
     'Il budget collega capacità disponibile, occupazione obiettivo e prezzo medio netto.',
     'Lo scostamento con il suo segno indica se il forecast è sopra o sotto l’obiettivo.',
 ]
+
+INTRODUZIONI.append(('Chiudiamo il soggiorno e prepariamo i dati istituzionali', 'La reception ha concluso il soggiorno; ora la direzione deve controllare i dati, non inviarli. Lavoriamo su documenti di laboratorio, con ospiti fittizi.', ['Verificare le schedine Alloggiati.', 'Distinguere residenza e cittadinanza nei flussi statistici.', 'Riconciliare documento e imposta di soggiorno.'], 'Avrai completato quattro verifiche operative senza trasmettere dati agli enti.'))
+PERCHE.extend(['Le schedine descrivono gli ospiti effettivamente arrivati.', 'La statistica ricettiva usa la residenza e i pernottamenti trascorsi.', 'Il documento emesso congela gli importi riconciliati.', 'La quadratura confronta imposta, pernottamenti ed esenzioni.'])
