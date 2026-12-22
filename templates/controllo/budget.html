@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block titolo %}Budget e forecast camere — Master Hospitality{% endblock %}
+{% block corpo %}
+<h1>Budget e forecast camere</h1>
+<p>Imposta un obiettivo di occupazione e ADR netto; confrontalo con la previsione di occupazione DynaPrice del tuo hotel. L'ADR è la stessa ipotesi per entrambi, per isolare l'effetto volume. Nessuna tariffa viene modificata.</p>
+<form class="card bar" method="get">
+<label class="in">Orizzonte <select name="giorni">{% for g in [7,14,28,60] %}<option value="{{g}}" {% if g==n %}selected{% endif %}>{{g}} giorni</option>{% endfor %}</select></label>
+<label class="in">Occupazione obiettivo % <input name="occupazione" type="number" min="0" max="100" step="0.1" value="{{occ}}" required></label>
+<label class="in">ADR netto obiettivo € <input name="adr" type="number" min="0" max="10000" step="0.01" value="{{adr}}" required></label>
+<button>Confronta</button>
+</form>
+<div class="kpi">
+<div class="card"><span>Camere-notte disponibili</span><b>{{tot.cap}}</b></div>
+<div class="card"><span>Camere-notte già vendute (OTB)</span><b>{{tot.otb}}</b></div>
+<div class="card"><span>Occupazione prevista</span><b>{{(tot.previste/tot.cap if tot.cap else none)|pct(1)}}</b></div>
+<div class="card"><span>Budget ricavi camere</span><b>{{tot.budget|euro(2)}}</b></div>
+<div class="card"><span>Forecast ricavi camere</span><b>{{tot.forecast|euro(2)}}</b></div>
+<div class="card"><span>Scostamento forecast − budget</span><b class="{{ 'critico' if tot.forecast < tot.budget else 'ok' }}">{{(tot.forecast-tot.budget)|euro(2)}}</b></div>
+</div>
+<div class="card scroll"><table><thead><tr><th>Data</th><th class="num">Disponibili (capacità)</th><th class="num">OTB</th><th class="num">Notti obiettivo</th><th class="num">Notti previste</th><th class="num">Budget €</th><th class="num">Forecast €</th><th class="num">Scostamento €</th></tr></thead><tbody>
+{% for r in righe %}<tr><td>{{r.data}}</td><td class="num">{{r.cap}}</td><td class="num">{{r.otb}}</td><td class="num">{{r.budget_notti|round(1)}}</td><td class="num">{{r.previste|round(1)}}</td><td class="num">{{r.budget|euro(2)}}</td><td class="num">{{r.forecast|euro(2)}}</td><td class="num">{{(r.forecast-r.budget)|euro(2)}}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="mute">Scenario didattico solo pernottamenti, non un conto economico completo; il forecast è una stima e non un incasso garantito. Le camere-notte attese possono essere frazionarie perché rappresentano valori medi.</p>
+<p><a href="{{url_for('controllo.pagina')}}">Torna al consuntivo USALI</a> · <a href="{{url_for('revenue.pagina')}}">Apri DynaPrice</a></p>
+{% endblock %}

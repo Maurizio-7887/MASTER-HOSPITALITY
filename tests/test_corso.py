@@ -110,8 +110,45 @@ def test_corso_completo(app, client):
         revpar = r['kpi']['revpar']
         peggiore = min(r['canali'].items(), key=lambda kv: kv[1]['margine_notte'])[0]
     assert verifica(risposta=f'{revpar:.2f}'.replace('.', ','))['indice'] == 22
-    fine = verifica(risposta=peggiore)
-    assert fine['finito'] and fine['indice'] == fine['totale']
+    verifica(risposta=peggiore)
+    passo(23)
+    # Lezioni 7 e 8: invio, importazione, cancellazione e recupero OTA;
+    # le operazioni avanzano il tutor direttamente, senza dover tornare a Oggi.
+    verifica(); passo(24)
+    from models import Canale, PianoTariffario
+    with nello_spazio(_spazio(app, u)):
+        ota = Canale.query.filter_by(tipo='ota', attivo=True).first().id
+        piano = PianoTariffario.query.filter_by(attivo=True).first().id
+        tipo = TipoCamera.query.filter_by(codice='TRP').first().id
+    payload = {'canale_id': ota, 'giorni': 2, 'simula_errore': False}
+    assert s.post('/api/ota-lab/sincronizza', json=payload).status_code == 200
+    passo(25)
+    arrivo_ota = OGGI + timedelta(days=120)
+    dati = {'canale_id': ota, 'tipo_id': tipo, 'piano_id': piano,
+            'riferimento': 'OTA-CORSO-001', 'cognome': 'Collaudo',
+            'arrivo': arrivo_ota.isoformat(), 'partenza': (arrivo_ota+timedelta(days=2)).isoformat()}
+    assert s.post('/api/channel-manager/prenotazione', json=dati).status_code == 201
+    passo(26)
+    assert s.post('/api/channel-manager/cancella', json={'canale_id': ota, 'riferimento': dati['riferimento']}).status_code == 200
+    passo(27)
+    errore = s.post('/api/ota-lab/sincronizza', json={**payload, 'simula_errore': True})
+    assert errore.status_code == 503
+    passo(28)
+    assert s.post('/api/ota-lab/recupera', json={'evento_id': errore.get_json()['evento_id']}).status_code == 200
+    passo(29)
+    verifica(risposta='Disponibilità, tariffe e prenotazioni'); passo(30)
+    assert s.get('/revenue/ml').status_code == 200
+    verifica(); passo(31)
+    verifica(risposta='MAE: errore medio assoluto sullo storico di validazione'); passo(32)
+    verifica(); passo(33)
+    assert s.get('/controllo/budget?giorni=7&occupazione=75&adr=100').status_code == 200
+    verifica(); passo(34)
+    with nello_spazio(_spazio(app, u)):
+        _, budget = ctl.budget_forecast(OGGI, 7, 75.0, 100.0)
+    assert verifica(risposta='0')['indice'] == 34
+    verifica(risposta=f"{budget['budget']:.2f}"); passo(35)
+    fine = verifica(risposta=f"{budget['forecast'] - budget['budget']:.2f}")
+    assert fine['finito'] and fine['indice'] == fine['totale'] == 36
 
 
 def _spazio(app, username):

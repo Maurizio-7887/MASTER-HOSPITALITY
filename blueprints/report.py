@@ -55,3 +55,17 @@ def api_commento():
     if errore:
         return jsonify({'ok': False, 'error': errore}), 400
     return jsonify({'ok': True, 'testo': testo})
+
+
+@bp.route('/controllo/budget')
+def budget():
+    """Simulazione direzionale sui dati del PMS: non salva né cambia tariffe."""
+    import math
+    from datetime import date
+    n = request.args.get('giorni', 28, type=int)
+    occ = request.args.get('occupazione', 75.0, type=float)
+    adr = request.args.get('adr', 100.0, type=float)
+    if n not in (7, 14, 28, 60) or not math.isfinite(occ) or not math.isfinite(adr) or not 0 <= occ <= 100 or not 0 <= adr <= 10000:
+        return 'Parametri non validi: occupazione 0-100%, ADR 0-10000 euro, orizzonte 7/14/28/60 giorni.', 400
+    righe, tot = ctl.budget_forecast(date.today(), n, occ, adr)
+    return render_template('controllo/budget.html', righe=righe, tot=tot, n=n, occ=occ, adr=adr)

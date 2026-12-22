@@ -130,3 +130,21 @@ body.con-tutor #tutor{display:block}
 .tu-indice{padding:0 12px 12px;font-size:13px}.tu-indice summary{cursor:pointer;color:var(--mute);padding:6px 0}
 .tu-l{font-weight:700;margin-top:8px}.tu-p{padding:2px 0 2px 8px;color:var(--mute)}.tu-p.fatto{color:var(--ok)}.tu-p.cor{color:var(--ink);font-weight:700}.tu-p.vai{cursor:pointer}.tu-p.vai:hover{text-decoration:underline}
 @media (max-width:700px){main{padding:10px}nav a{padding:12px 7px}.form-griglia{grid-template-columns:1fr 1fr}}
+
+/* Accesso Academy: fotografia locale, leggibile anche senza immagini. */
+.academy-access{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:stretch;background:#f5f7fa;color:#17283b}
+.academy-hero{position:relative;display:flex;align-items:center;min-height:550px;padding:clamp(28px,5vw,84px);background:#102336 url('accesso-hospitality.webp') center center/cover no-repeat;color:#fff}
+.academy-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,19,34,.97) 0%,rgba(8,19,34,.87) 32%,rgba(8,19,34,.12) 100%)}
+.academy-intro{position:relative;max-width:530px}
+.academy-brand{font-size:12px;letter-spacing:.13em;font-weight:800;color:#e8a317}
+.academy-intro h1{font-size:clamp(34px,4vw,60px);line-height:1.04;margin:16px 0}
+.academy-intro h1 span{display:block;color:#ffca66}
+.academy-intro p:not(.academy-brand){font-size:18px;max-width:400px;line-height:1.55}
+.academy-intro ul{padding-left:20px;line-height:1.9;font-weight:600;max-width:410px}
+.academy-login.card{align-self:center;justify-self:center;width:calc(100% - 48px);max-width:420px;padding:32px;margin:24px;background:#fff;color:#17283b;border-color:#dde4ec;box-shadow:0 12px 40px #10233612}
+.academy-login h2{font-size:25px;margin-bottom:22px}
+.academy-login input{background:#fff;color:#17283b;border-color:#c5cfdb;min-height:42px}
+.academy-login label,.academy-login .mute{color:#536476}
+.academy-login button{background:#123d53;padding:13px}
+.academy-login button:hover{background:#0b7285}
+@media(max-width:800px){.academy-access{grid-template-columns:1fr;min-height:100vh}.academy-hero{min-height:390px;padding:28px;background-position:65% center}.academy-intro{max-width:420px}.academy-login.card{margin:22px auto 36px}.academy-intro p:not(.academy-brand){font-size:15px}.academy-intro ul{font-size:13px}}

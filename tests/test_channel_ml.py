@@ -70,3 +70,39 @@ def test_ota_lab_rejects_invalid_channel(demo,client):
     r=client.post('/api/ota-lab/sincronizza',json={'canale_id':diretto.id})
     assert r.status_code==400
     assert client.post('/api/ota-lab/sincronizza',json={'canale_id':'nope'}).status_code==400
+
+
+def test_snapshot_invia_restrizioni(demo, client):
+    from models import Restrizione
+    tipo = TipoCamera.query.first()
+    d = date.today() + timedelta(days=120)
+    db.session.add(Restrizione(data=d, tipo_id=tipo.id, chiuso=True, chiuso_arrivo=True, min_notti=3))
+    db.session.commit()
+    righe = client.get(f'/api/channel-manager/inventario?da={d.isoformat()}&giorni=1').get_json()['righe']
+    riga = next(r for r in righe if r['tipo_id'] == tipo.id)
+    assert riga['disponibili'] > 0
+    assert riga['stop_sell'] is True and riga['chiuso_arrivo'] is True and riga['min_notti'] == 3
+
+
+def test_ml_baseline_non_vede_il_futuro(monkeypatch):
+    import ml_hotel as ml
+    # Training completamente a zero, ultimi 20% tutti pieni.
+    # La baseline stimata solo sul training deve sbagliare di 1.
+    inizio = date(2026, 1, 1)
+    values = [(inizio + timedelta(days=i), 0. if i < 80 else 1.) for i in range(100)]
+    monkeypatch.setattr(ml, '_fit', lambda rows: [0.] * len(rows[0][0]))
+    cut, mae, baseline_mae = ml._valida_temporalmente(values)
+    assert cut == 80 and mae == 1. and baseline_mae == 1.
+
+
+def test_login_academy(app):
+    c = app.test_client()
+    r = c.get('/login')
+    assert r.status_code == 200 and b'Hotel Management' in r.data
+    assert c.get('/static/accesso-hospitality.webp').status_code == 200
+
+
+def test_ripristino_non_azienda(demo, client):
+    prima = Prenotazione.query.count()
+    assert client.post('/api/tutor/ricomincia', json={'conferma': 'RIPRISTINA'}).status_code == 403
+    assert Prenotazione.query.count() == prima

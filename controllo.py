@@ -174,3 +174,18 @@ def periodo(args, oggi=None):
     if (a - da).days > 731:
         a = da + timedelta(days=731)
     return da, a
+
+
+def budget_forecast(da, n, occ, adr):
+    """Scenario dei ricavi netti camere, ADR ipotizzato uguale; nessuna modifica al PMS."""
+    from dynaprice import griglia
+    righe = []
+    for r in griglia(da, n)['righe']:
+        cap = r['camere']
+        previste = min(cap, max(r['venduto'], 0, r['previsione'] * cap))
+        budget_notti = cap * occ / 100
+        righe.append({'data': r['data'], 'cap': cap, 'otb': r['venduto'], 'previste': previste,
+                      'budget_notti': budget_notti, 'budget': budget_notti * adr,
+                      'forecast': previste * adr})
+    tot = {k: sum(r[k] for r in righe) for k in ('cap', 'otb', 'previste', 'budget_notti', 'budget', 'forecast')}
+    return righe, tot

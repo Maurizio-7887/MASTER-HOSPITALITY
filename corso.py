@@ -6,7 +6,7 @@ fatto. Le domande di controllo di gestione si verificano sul valore calcolato da
 """
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from models import (Addebito, Camera, Evento, Impostazione, PianoTariffario, Prenotazione, Restrizione, TariffaGiorno,
                     TipoCamera, db)
@@ -190,7 +190,7 @@ def d_revpar(risposta):
 def d_canale(risposta):
     canali = _mese_scorso()['canali']
     peggiore = min(canali.items(), key=lambda kv: kv[1]['margine_notte'] if kv[1]['margine_notte'] is not None else 1e9)[0] if canali else ''
-    t = (risposta or '').strip().lower()
+    t = str(risposta or '').strip().lower()
     return _ok(t and (t in peggiore.lower() or peggiore.lower().split(' ')[0] in t),
                'Non è quello: in Controllo, mese scorso, guarda la colonna «Margine per notte» della tabella dei canali.')
 
@@ -278,12 +278,12 @@ def v_ota_recupero():
                'Nel registro OTA Lab premi Recupera sulla riga in errore.')
 
 def d_ota(risposta):
-    t = (risposta or '').lower()
+    t = str(risposta or '').lower()
     return _ok(('disponibil' in t or 'camera' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t),
                'Descrivi almeno disponibilita delle camere, tariffe e prenotazioni: sono i tre flussi ARI/booking.')
 
 def d_ml(risposta):
-    t = (risposta or '').lower().replace(',', '.')
+    t = str(risposta or '').lower().replace(',', '.')
     return _ok('mae' in t and ('stor' in t or 'valid' in t or 'error' in t),
                'Leggi /api/revenue/ml: spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
 
@@ -313,6 +313,47 @@ LEZIONI.extend([
          'testo':'<p>Confronta le previsioni ML con le stime DynaPrice. Il prezzo suggerito nel PMS continua ad adottare le regole di margine: il modello ML non cambia automaticamente i prezzi fino alla sua validazione.</p>'},
     ]},
 ])
+
+def _scenario_direzione():
+    from controllo import budget_forecast
+    return budget_forecast(_oggi(), 7, 75.0, 100.0)[1]
+
+
+def _numero_it(risposta, valore, messaggio):
+    import math
+    raw = str(risposta or '').replace('€', '').replace(' ', '').strip()
+    if ',' in raw:
+        raw = raw.replace('.', '').replace(',', '.')
+    try:
+        n = float(raw)
+    except ValueError:
+        return False, 'Inserisci un importo in euro, per esempio 1250,50.'
+    return _ok(math.isfinite(n) and abs(n - valore) <= 0.02, messaggio)
+
+
+def d_budget_camere(risposta):
+    t = _scenario_direzione()
+    if not t['cap']:
+        return False, 'Non ci sono camere attive: configura prima la struttura.'
+    return _numero_it(risposta, t['budget'], 'Controlla le 7 giornate: camere-notte disponibili × 75% × 100 €. Leggi il riquadro Budget ricavi camere.')
+
+
+def d_scostamento_camere(risposta):
+    t = _scenario_direzione()
+    if not t['cap']:
+        return False, 'Non ci sono camere attive: configura prima la struttura.'
+    return _numero_it(risposta, t['forecast'] - t['budget'], 'Calcola Forecast − Budget: se il forecast è inferiore, il risultato deve essere negativo.')
+
+
+LEZIONI.append({'titolo': '9 · Il direttore: budget, forecast e decisione finale', 'passi': [
+    {'titolo': 'Il piano della prossima settimana', 'info': True, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>La direzione ti chiede il piano per i prossimi 7 giorni. In <b>Controllo → Budget e forecast camere</b> imposta orizzonte <b>7 giorni</b>, occupazione obiettivo <b>75%</b> e ADR netto <b>100 €</b>, poi premi Confronta.</p><p>Leggi OTB (già venduto), camere-notte previste e ricavi. È una simulazione: non cambia le tariffe.</p>'},
+    {'titolo': 'Verifica il budget ricavi', 'domanda': d_budget_camere, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>Con i parametri del piano (7 giorni, 75%, 100 €), quanto vale il <b>budget ricavi camere</b>? Inserisci il valore in euro ricavato dal tuo hotel, non da un esempio.</p>'},
+    {'titolo': 'Verifica lo scostamento', 'domanda': d_scostamento_camere, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>Leggi lo <b>scostamento forecast − budget</b> e riportalo con il suo segno. Se negativo, valuta una promozione nei giorni deboli senza perdere il margine minimo; se positivo, verifica i giorni di picco. Nessun prezzo viene applicato automaticamente.</p>'},
+]})
+
 
 PASSI = [(i, p) for i, l in enumerate(LEZIONI) for p in l['passi']]
 
@@ -356,6 +397,15 @@ def controlla_in_silenzio():
         _avanza(i)
 
 
+def controlla_dopo_operazione():
+    from flask import current_app
+    try:
+        controlla_in_silenzio()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Verifica tutor dopo operazione: dato già salvato")
+
+
 @bp.route('/api/tutor')
 def api_tutor():
     if not attivo():
@@ -396,6 +446,10 @@ def api_vai():
 @bp.route('/api/tutor/ricomincia', methods=['POST'])
 def api_ricomincia():
     """Riporta l'hotel dell'allievo allo stato iniziale e il tutor al primo passo."""
+    if not attivo() or g.spazio.tipo not in ('formazione', 'demo') or g.utente.ruolo != 'admin' or g.spazio.id != g.utente.spazio_id:
+        return jsonify({'ok': False, 'error': 'Ripristino consentito solo nel proprio spazio didattico, dal suo amministratore.'}), 403
+    if (request.get_json(silent=True) or {}).get('conferma') != 'RIPRISTINA':
+        return jsonify({'ok': False, 'error': 'Scrivi RIPRISTINA per confermare la cancellazione dei dati didattici.'}), 400
     from seed_demo import svuota
     svuota()
     Impostazione.scrivi('demo_eliminati', '')

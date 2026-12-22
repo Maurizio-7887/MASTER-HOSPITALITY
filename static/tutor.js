@@ -14,12 +14,12 @@ async function apriTutor(forza) {
 function disegnaTutor(esito) {
   const el = document.getElementById('tutor');
   if (!T) return;
-  const pct = Math.round(100 * T.indice / T.totale);
+  const pct = Math.round(100 * T.massimo / T.totale);
   let h = `<div class="tu-testa"><b>🎓 Tutor del corso</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
-    <div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.indice} di ${T.totale} passi · ${pct}%</div>`;
+    <div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
   if (T.finito) {
     h += `<div class="tu-corpo tu-fine"><div style="font-size:46px">🏆</div><h3>Corso completato!</h3>
-      <p>Hai configurato la struttura, venduto, gestito arrivi e partenze, deciso i prezzi con DynaPrice e letto i numeri del controllo di gestione.</p>
+      <p>Hai configurato la struttura, gestito prenotazioni e ospiti, lavorato con DynaPrice, OTA e Machine Learning e completato il confronto budget/forecast.</p>
       <p class="tu-mute">Comunica al docente che hai finito per ricevere l'attestato.</p></div>`;
   } else {
     const p = T.passo, lez = T.lezioni[p.lezione];
@@ -33,7 +33,7 @@ function disegnaTutor(esito) {
   }
   let base = 0;
   h += `<details class="tu-indice"><summary>Indice delle lezioni</summary>${T.lezioni.map(l => {
-    const r = `<div class="tu-l">${esc(l.titolo)}</div>` + l.passi.map((t, j) => { const n = base + j, fatto = n < T.indice, cor = n === T.indice;
+    const r = `<div class="tu-l">${esc(l.titolo)}</div>` + l.passi.map((t, j) => { const n = base + j, fatto = n < T.massimo, cor = n === T.indice;
       return `<div class="tu-p${fatto ? ' fatto' : ''}${cor ? ' cor' : ''}${n <= T.massimo ? ' vai' : ''}" ${n <= T.massimo ? `onclick="vaiPasso(${n})"` : ''}>${fatto ? '✓' : cor ? '▸' : '○'} ${esc(t)}</div>`; }).join('');
     base += l.passi.length; return r; }).join('')}
     <button class="sec mini" style="margin-top:8px" onclick="ricominciaTutor()">↺ Ricomincia da capo (hotel come all'inizio)</button></details>`;
@@ -60,8 +60,9 @@ window.tutorDopoModifica = async () => {
 };
 async function vaiPasso(n) { const r = await api('POST', '/api/tutor/vai', {indice: n}); if (r.ok) { T = r.dati; disegnaTutor(); } }
 async function ricominciaTutor() {
-  if (!confirm('Ricominciare il corso? Il tuo hotel torna com\'era all\'inizio e il tutor riparte dal primo passo.')) return;
-  const r = await api('POST', '/api/tutor/ricomincia', {});
+  const conferma = prompt('ATTENZIONE: tutti i dati di esercizio verranno cancellati. Scrivi RIPRISTINA solo se vuoi ricominciare.');
+  if (conferma !== 'RIPRISTINA') return;
+  const r = await api('POST', '/api/tutor/ricomincia', {conferma});
   if (!r.ok) return toast(r.errore);
   location.href = '/oggi';
 }

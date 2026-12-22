@@ -1,10 +1,26 @@
-{% extends 'accesso/_pagina.html' %}{% block titolo %}Accesso{% endblock %}{% block corpo %}
-  {% if errore %}<div class="banner err">{{ errore }}</div>{% endif %}
-  <input type="hidden" name="next" value="{{ next or '' }}">
-  <label for="u">Nome utente</label>
-  <input id="u" name="username" autofocus autocomplete="username" autocapitalize="none" style="width:100%" required>
-  <label for="p">Password</label>
-  <input id="p" type="password" name="password" autocomplete="current-password" style="width:100%" required>
-  <p><button type="submit" style="width:100%">Entra</button></p>
-  <p class="mute">Password dimenticata? Chiedi all'amministratore del programma di impostarne una nuova.</p>
+{% extends 'accesso/_pagina.html' %}{% block titolo %}Accesso{% endblock %}
+{% block layout %}
+<section class="academy-access">
+  <div class="academy-hero">
+    <div class="academy-intro">
+      <p class="academy-brand">MASTER CAMPUS ACADEMY</p>
+      <h1>Hotel Management <span>5.0</span></h1>
+      <p>Entra nell'Hotel Le Logge e vivi il lavoro di una vera struttura alberghiera: dalla reception alla direzione.</p>
+      <ul><li>Front office, prenotazioni e housekeeping</li><li>Revenue management con DynaPrice</li><li>Channel Manager e OTA simulati</li><li>Machine Learning e controllo di gestione USALI</li></ul>
+    </div>
+  </div>
+  <form class="academy-login card" method="post">
+    <p class="academy-brand">MASTER HOSPITALITY</p>
+    <h2>Accedi al gestionale</h2>
+    {% if errore %}<div class="banner err" role="alert">{{ errore }}</div>{% endif %}
+    <input type="hidden" name="next" value="{{ next or '' }}">
+    <label for="u">Nome utente</label>
+    <input id="u" name="username" autofocus autocomplete="username" autocapitalize="none" style="width:100%" required>
+    <label for="p">Password</label>
+    <input id="p" type="password" name="password" autocomplete="current-password" style="width:100%" required>
+    <p><button type="submit" style="width:100%">Entra nel gestionale</button></p>
+    <p class="mute">Password dimenticata? Chiedi all'amministratore del programma di impostarne una nuova.</p>
+    <p class="mute">Area formativa: i portali OTA sono simulati.</p>
+  </form>
+</section>
 {% endblock %}

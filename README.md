@@ -22,7 +22,7 @@ Ruoli: direzione (tutto), revenue manager, reception (senza DynaPrice, controllo
 
 ## Corso con tutor
 
-Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 33 passi in 8 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA e Machine Learning. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
+Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 36 passi in 9 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA, Machine Learning, budget e forecast camere. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
 
 ## Variabili (Railway)
 
@@ -56,3 +56,14 @@ python -m pytest -q
 **Confine sandbox**: `/ota-lab` e `/channel-manager` sono ambienti didattici proprietari, non sandbox ufficiali dei provider. I nomi commerciali identificano solo canali fittizi configurati dal docente; nessuna credenziale di provider e nessun invio esterno. Le API dei provider sono disabilitate finche non saranno disponibili autorizzazioni e specifiche ufficiali.
 
 **Database**: Railway utilizza `DATABASE_URL` PostgreSQL; una tabella `ota_eventi` viene creata con `db.create_all()`. Per il deployment in ambienti regolati adottare migrazioni versionate e backup prima del rilascio. Test in `tests/test_channel_ml.py` e workflow GitHub Actions.
+
+## Academy 5.0 — accesso e aggiornamenti didattici
+
+- Nuovo ingresso responsive con immagine originale locale e una sola azione di login.
+- Channel Manager: Tutor sempre presente e calendario ARI con stop sell, arrivi chiusi e minimo notti.
+- Il modello ML calcola anche le feature della baseline esclusivamente sul training, prima della validazione temporale; riaddestra sui dati completi solo per la previsione futura.
+- Controllo → Budget e forecast camere: scenario su 7/14/28/60 giorni, ADR netto ipotizzato uguale tra budget e forecast. Non modifica prenotazioni o prezzi.
+- Tre passi finali nel tutor, con due domande numeriche ricalcolate sullo spazio corrente. I precedenti 33 indici non cambiano.
+- Il ripristino è limitato al proprio spazio didattico amministrato e richiede la parola RIPRISTINA. Nessun reset automatico al rilascio.
+
+Restano distinti il forecast didattico e un vero budget aziendale approvato. Le OTA sono simulate; per connessioni reali occorrono accordi e test autorizzati.
