@@ -19,7 +19,8 @@ def analisi(da, a):
     """Periodo da `da` compreso ad `a` escluso."""
     giorni = (a - da).days
     iva = par('iva_alloggio')
-    disponibili = len(camere_attive()) * giorni
+    from capacita import calendario, stimata
+    disponibili = sum(calendario(da, a).values())
     prenotazioni = {}
     notti = (db.session.query(NotteVenduta, Prenotazione)
              .join(Prenotazione, Prenotazione.id == NotteVenduta.prenotazione_id)
@@ -94,7 +95,7 @@ def analisi(da, a):
     def div(x, y):
         return x / y if y else None
 
-    kpi = {'giorni': giorni, 'camere': len(camere_attive()), 'disponibili': disponibili, 'vendute': vendute,
+    kpi = {'giorni': giorni, 'camere': round(disponibili / giorni, 2) if giorni else 0, 'capacita_stimata': stimata(da), 'disponibili': disponibili, 'vendute': vendute,
            'occupazione': div(vendute, disponibili), 'adr': div(r_notti, vendute), 'revpar': div(r_notti, disponibili), 'penali': r_camere - r_notti,
            'trevpar': div(ricavi, disponibili), 'gop': gop, 'goppar': div(gop, disponibili), 'gop_pct': div(gop, ricavi),
            'cpor': div(costo_camere_var + fissi['camere'], vendute), 'ricavi': ricavi, 'commissioni': commissioni,
@@ -143,7 +144,8 @@ def _quota_fb(r_rep):
 
 def andamento(da, a):
     """Per giorno: occupazione, ADR, RevPAR (per il grafico)."""
-    cam = len(camere_attive()) or 1
+    from capacita import calendario
+    capacita = calendario(da, a)
     iva = par('iva_alloggio')
     righe = (db.session.query(NotteVenduta.data, db.func.count(NotteVenduta.id), db.func.sum(NotteVenduta.prezzo - NotteVenduta.colazione))
              .join(Prenotazione, Prenotazione.id == NotteVenduta.prenotazione_id)
@@ -154,7 +156,7 @@ def andamento(da, a):
     d = da
     while d < a:
         n, s = per.get(d, (0, 0))
-        out.append({'data': d.isoformat(), 'occ': n / cam, 'adr': s / n if n else None, 'revpar': s / cam})
+        out.append({'data': d.isoformat(), 'occ': n / capacita[d] if capacita[d] else 0, 'adr': s / n if n else None, 'revpar': s / capacita[d] if capacita[d] else 0})
         d += timedelta(days=1)
     return out
 

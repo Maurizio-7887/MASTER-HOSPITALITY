@@ -1,6 +1,9 @@
 {% extends 'base.html' %}{% block titolo %}Oggi — Master Hospitality{% endblock %}{% block corpo %}
 <div class="bar"><h1 style="margin:0">Oggi, {{ oggi_d|dt }}</h1><span class="sp"></span>
 <a class="btn" href="/prenotazioni/nuova">+ Nuova prenotazione</a><a class="btn sec" href="/planner">Planner</a></div>
+{% if caso_didattico %}<div class="banner"><b>Virgilio: manca un caso operativo di oggi.</b>
+<p>Se il calendario del corso è invecchiato, puoi aggiungere un caso fittizio senza cancellare o spostare le tue prenotazioni.</p>
+<form action="/oggi/caso-didattico" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button type="submit">Prepara il caso di {{ caso_didattico }}</button></form></div>{% endif %}
 {% if vuoto %}<div class="banner">La struttura è ancora vuota: inserisci <a href="/struttura?sez=tipo">tipologie</a> e <a href="/struttura?sez=camera">camere</a>, poi controlla piani tariffari e canali.</div>{% endif %}
 <div class="kpi">
   <div class="card"><span>Stanotte</span><b>{{ venduto }} / {{ totale }}</b><span>camere vendute · {{ (venduto / totale * 100)|round|int if totale else 0 }}%</span></div>

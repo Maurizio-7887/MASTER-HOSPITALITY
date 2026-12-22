@@ -71,3 +71,21 @@ Restano distinti il forecast didattico e un vero budget aziendale approvato. Le 
 ### Virgilio, il tutor didattico
 
 Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, risultato atteso). Al primo ingresso nel blocco si apre automaticamente nella sessione; la guida laterale permette di rivederla. Ogni passo spiega il perché, l'azione e come avviene la verifica. Le introduzioni non sono nuovi passi e non cambiano l'avanzamento del corso.
+
+### Revisione indipendente – dicembre 2026
+- Guida Virgilio laterale, campi evidenziati e navigazione corretta nelle schede;
+  collegamenti ad Alloggiati e Imposta di soggiorno.
+- Monitor docente (solo gestore): avanzamento, risposte registrate da ora e
+  tempo di attività osservato, non certificazione delle ore di presenza.
+- Capacità camera registrata per data, non retroattiva; prima registrazione
+  per gli hotel già avviati stimata e segnalata. ML esclude il periodo prima
+  della prima vendita nota. Penali non negative; check-in solo in camera
+  pronta; durata soggiorno modificabile senza riscrivere le notti trascorse.
+- Se mancano arrivi o partenze per il passo operativo odierno, il solo spazio
+  formazione può creare esplicitamente un caso fittizio aggiuntivo; non si
+  alterano i dati di esercizio esistenti. Occorre una camera disponibile.
+  Non è un meccanismo generale di riallineamento di tutto il calendario.
+- In produzione impostare una SECRET_KEY casuale e persistente. Limitazione
+  tentativi di login. Usare dati fittizi. Collegamenti OTA simulati; invii
+  istituzionali, fiscalizzazione, ISTAT e compliance non certificati.
+- I test del corso percorrono tutti i 36 passi e verificano l'accesso al monitor.

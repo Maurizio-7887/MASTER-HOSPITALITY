@@ -158,6 +158,27 @@ def test_corso_completo(app, client):
     verifica(risposta=f"{budget['budget']:.2f}"); passo(35)
     fine = verifica(risposta=f"{budget['forecast'] - budget['budget']:.2f}")
     assert fine['finito'] and fine['indice'] == fine['totale'] == 36
+    assert s.get('/docente').status_code == 403
+    monitor = client.get('/docente')
+    assert monitor.status_code == 200 and u.encode() in monitor.data and b'36' in monitor.data
+    from corso import d_ml
+    assert d_ml('MAE: non misura errore medio assoluto sul test')[0] is False
+    assert d_ml('MAE: errore medio assoluto sul campione di validazione')[0] is True
+
+    # Simula un corso in cui il calendario non offre più arrivi per oggi.
+    from models import Impostazione
+    with nello_spazio(_spazio(app, u)):
+        Impostazione.scrivi('tutor_passo', '11')
+        for p in Prenotazione.query.filter_by(arrivo=OGGI, stato='confermata').all():
+            p.stato = 'no_show'
+        db.session.commit()
+        numero_prima = Prenotazione.query.count()
+    assert b'Prepara il caso di arrivo' in s.get('/oggi').data
+    assert post('/oggi/caso-didattico').status_code == 302
+    assert post('/oggi/caso-didattico').status_code == 302
+    with nello_spazio(_spazio(app, u)):
+        assert Prenotazione.query.count() == numero_prima + 1
+        assert Prenotazione.query.filter_by(rif_canale=f'LAB-Arrivo-{OGGI.isoformat()}').one().stato == 'confermata'
 
 
 def _spazio(app, username):

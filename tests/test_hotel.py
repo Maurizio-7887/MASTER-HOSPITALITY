@@ -106,7 +106,7 @@ def test_planner_sposta_e_upgrade(hotel_base, client):
     assert len(data['camere']) == 3 and any(x['id'] == p1.id for x in data['prenotazioni'])
 
 
-def test_ciclo_ospite_dal_form(hotel_base, client):
+def test_ciclo_ospite_dal_form(hotel_base, client, monkeypatch):
     b = hotel_base
     t = tok(client, '/prenotazioni/nuova')
     r = client.post('/prenotazioni/nuova', data={'_csrf': t, 'arrivo': OGGI.isoformat(), 'partenza': (OGGI + timedelta(days=2)).isoformat(),
@@ -135,6 +135,13 @@ def test_ciclo_ospite_dal_form(hotel_base, client):
     client.post(url, data={'_csrf': t, 'azione': 'check_out'})
     assert db.session.get(Prenotazione, pid).stato == 'in_casa'   # saldo aperto
     client.post(url, data={'_csrf': t, 'azione': 'pagamento', 'importo': str(c['saldo']), 'metodo': 'carta'})
+    client.post(url, data={'_csrf': t, 'azione': 'check_out'})
+    assert db.session.get(Prenotazione, pid).stato == 'in_casa'  # partenza anticipata da regolare
+    class GiornoPartenza(date):
+        @classmethod
+        def today(cls):
+            return OGGI + timedelta(days=2)
+    monkeypatch.setattr(h, 'date', GiornoPartenza)
     client.post(url, data={'_csrf': t, 'azione': 'check_out'})
     p = db.session.get(Prenotazione, pid)
     assert p.stato == 'partita' and p.camera.stato == 'sporca'
@@ -234,3 +241,29 @@ def test_struttura_crud(app, client):
     assert h.par('nome_struttura') == 'Hotel Nuovo' and h.par('tassa_importo') == 3.5
     for sez in ['parametri', 'tipo', 'camera', 'piano', 'stagione', 'canale', 'evento', 'restrizione', 'costo']:
         assert client.get(f'/struttura?sez={sez}').status_code == 200
+
+
+def test_audit_penale_e_durata(hotel_base):
+    b = hotel_base
+    p = nuova(b, OGGI - timedelta(days=1), 3)
+    with pytest.raises(h.Errore):
+        h.cancella(p, penale=-100)
+    assert p.stato == 'confermata'
+    p.stato = 'in_casa'
+    prima = p.notti_vendute[0].prezzo
+    h.cambia_durata_in_casa(p, OGGI + timedelta(days=1))
+    assert len(p.notti_vendute) == 2 and p.notti_vendute[0].prezzo == prima
+    h.cambia_durata_in_casa(p, OGGI + timedelta(days=3))
+    assert len(p.notti_vendute) == 4 and p.notti_vendute[0].prezzo == prima
+
+
+def test_audit_capacita_non_riscrive_il_passato(hotel_base):
+    import capacita
+    ieri = OGGI - timedelta(days=1)
+    capacita.registra_demo(ieri, OGGI)
+    capacita.prima_modifica()
+    Camera.query.first().stato = 'fuori_servizio'
+    capacita.dopo_modifica()
+    db.session.flush()
+    dati = capacita.calendario(ieri, OGGI + timedelta(days=1))
+    assert dati[ieri] == 3 and dati[OGGI] == 2

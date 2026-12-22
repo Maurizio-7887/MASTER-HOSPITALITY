@@ -109,6 +109,24 @@ class Camera(PerSpazio, db.Model):
     tipo = db.relationship('TipoCamera', back_populates='camere')
 
 
+class CapacitaStorica(PerSpazio, db.Model):
+    __tablename__ = 'capacita_storica'
+    id = db.Column(db.Integer, primary_key=True)
+    dal = db.Column(db.Date, nullable=False)
+    camere = db.Column(db.Integer, nullable=False)
+    stimata = db.Column(db.Boolean, nullable=False, default=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'dal', name='uq_capacita_spazio_data'),)
+
+
+class TutorRisposta(PerSpazio, db.Model):
+    __tablename__ = 'tutor_risposte'
+    id = db.Column(db.Integer, primary_key=True)
+    passo = db.Column(db.Integer, nullable=False)
+    risposta = db.Column(db.String(500), nullable=False)
+    riuscita = db.Column(db.Boolean, nullable=False)
+    il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 class PianoTariffario(PerSpazio, db.Model):
     """Condizioni di vendita: variazione sul listino, colazione, cancellazione, caparra."""
     __tablename__ = 'piani_tariffari'
@@ -349,3 +367,11 @@ class OTAEvento(PerSpazio, db.Model):
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     risolto_il = db.Column(db.DateTime, nullable=True)
     canale = db.relationship('Canale')
+
+
+class TentativoAccesso(db.Model):
+    """Tentativi falliti: chiave pseudonimizzata, finestra breve; nessuna password o IP in chiaro."""
+    __tablename__ = "tentativi_accesso"
+    id = db.Column(db.Integer, primary_key=True)
+    chiave = db.Column(db.String(64), nullable=False, index=True)
+    il = db.Column(db.DateTime, nullable=False, index=True)

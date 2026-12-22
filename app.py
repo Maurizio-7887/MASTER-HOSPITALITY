@@ -1,6 +1,7 @@
 """MASTER HOSPITALITY — gestionale per hotel e B&B: prenotazioni e planner, front office, housekeeping,
 DynaPrice (revenue management con previsione e prezzo dinamico a margine garantito) e controllo di gestione."""
 from datetime import date, timedelta
+import os
 
 from flask import Flask, jsonify, redirect, url_for
 
@@ -12,6 +13,8 @@ TABELLE_PER_SPAZIO = ['tipi_camera', 'camere', 'piani_tariffari', 'stagioni', 'r
 
 
 def create_app(config=None):
+    if not config and (os.environ.get('DATABASE_URL') or os.environ.get('RAILWAY_ENVIRONMENT')) and not os.environ.get('SECRET_KEY'):
+        raise RuntimeError('SECRET_KEY obbligatoria nell’ambiente di produzione.')
     app = Flask(__name__)
     app.config.from_object(Config)
     if config:

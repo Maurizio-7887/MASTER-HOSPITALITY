@@ -20,11 +20,23 @@ const leggiT = k => { try { return localStorage.getItem(k); } catch (e) { return
 const scriviT = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
 async function apriTutor(forza) {
-  if (document.body.classList.contains('con-tutor') && !forza) { document.body.classList.remove('con-tutor'); scriviT('mh_tutor', '0'); return; }
+  if (document.body.classList.contains('con-tutor') && !forza) { document.body.classList.remove('con-tutor'); window.guidaOperativa?.spegni(); scriviT('mh_tutor', '0'); return; }
   const r = await api('GET', '/api/tutor');
   if (!r.ok) { toast(r.errore); return; }
   T = r.dati; document.body.classList.add('con-tutor'); scriviT('mh_tutor', '1');
   disegnaTutor();
+}
+
+function nellaPagina(p) {
+  if (!p || !p.dove) return false;
+  const u = new URL(p.dove, location.origin);
+  const path = location.pathname;
+  if (u.pathname === path) {
+    // Solo Struttura deve rispettare la scheda; gli altri filtri non cambiano l'area.
+    return u.pathname !== '/struttura' || u.searchParams.get('sez') === new URLSearchParams(location.search).get('sez');
+  }
+  const scheda = /^\/prenotazioni\/\d+$/.test(path);
+  return scheda && (u.pathname === '/prenotazioni' || u.pathname === '/oggi' || u.pathname === '/planner');
 }
 
 function disegnaTutor(esito) {
@@ -39,10 +51,11 @@ function disegnaTutor(esito) {
       <p class="tu-mute">Comunica al docente che hai finito per ricevere l'attestato.</p></div>`;
   } else {
     const p = T.passo, lez = T.lezioni[p.lezione];
-    const qui = p.dove && location.pathname + location.search === p.dove;
+    const qui = nellaPagina(p);
     h += `<div class="tu-corpo"><div class="tu-lez">Lezione ${esc(lez.titolo)}</div><button type="button" class="sec mini vi-rivedi" onclick="presentaVirgilio(true)">Rivedi introduzione della lezione</button><h3>${esc(p.titolo)}</h3>
       ${p.perche ? `<div class="tu-perche"><b>Perché lo facciamo</b><p>${esc(p.perche)}</p></div>` : ''}
       <div class="tu-istruzione"><b>Cosa fare adesso</b><div class="tu-testo">${p.testo}</div></div>
+      <div id="mh-gl-nota" class="mh-gl-nota" hidden><b>Virgilio: ora tocca a te</b><p><span></span></p><button class="sec mini" type="button" onclick="guidaOperativa.prossimo()">Campo successivo</button> <button class="sec mini" type="button" onclick="guidaOperativa.mostra()">Mostra campo</button></div>
       <p class="tu-mute"><b>Verifica:</b> ${p.info ? 'Quando hai letto e osservato la pagina, conferma.' : p.domanda ? 'Inserisci la tua risposta: Virgilio la confronterà con la verifica prevista.' : 'Esegui l’operazione: Virgilio controllerà i dati del tuo hotel.'}</p>
       ${p.domanda ? `<input id="tu-risposta" style="width:100%;margin-top:8px" placeholder="La tua risposta" onkeydown="if(event.key==='Enter')verificaTutor(true)">` : ''}
       ${esito && !esito.riuscito && esito.messaggio ? `<div class="tu-msg no">${esc(esito.messaggio)}</div>` : ''}
@@ -58,6 +71,7 @@ function disegnaTutor(esito) {
     <button class="sec mini" style="margin-top:8px" onclick="ricominciaTutor()">↺ Ricomincia da capo (hotel come all'inizio)</button></details>`;
   el.innerHTML = h;
   presentaVirgilio();
+  window.guidaOperativa?.aggiorna(T, nellaPagina(T.passo));
 }
 
 async function verificaTutor(manuale) {

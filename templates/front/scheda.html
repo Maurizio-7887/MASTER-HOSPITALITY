@@ -14,8 +14,11 @@
 </div>
 <div class="riga-az">
   {% if p.stato in ('preventivo', 'opzione') %}{{ azione('conferma', 'Conferma', 'verde') }}{% endif %}
-  {% if p.stato == 'confermata' %}<a class="btn verde" href="#alloggiati">Check-in…</a>{% endif %}
-  {% if p.stato == 'in_casa' %}<a class="btn verde" href="#conto">Conto e check-out…</a>{% endif %}
+  {% if p.stato == 'confermata' %}<a class="btn verde" href="#alloggiati">Check-in…</a>
+  {% if p.camera and (p.camera.stato in ('sporca', 'fuori_servizio') or not p.camera.attiva) %}<a class="btn sec" href="/housekeeping">Camera non pronta · vai a Housekeeping</a>{% endif %}{% endif %}
+  {% if p.stato == 'in_casa' %}<a class="btn verde" href="#conto">Conto e check-out…</a>
+  <form method="post" class="bar" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="durata">
+  <label class="in">Nuova partenza <input type="date" name="partenza" min="{{ oggi_d }}" value="{{ p.partenza }}" required></label><button class="sec">Modifica durata</button></form>{% endif %}
   {% if p.stato in ('preventivo', 'opzione', 'confermata') %}<button class="sec" onclick="document.getElementById('modifica').open=true;document.getElementById('modifica').scrollIntoView()">Modifica date e camera</button>
   <form method="post" style="display:inline" onsubmit="return confirm('Cancellare la prenotazione?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="cancella">
   {% if p.stato == 'confermata' %}<label class="in" style="margin:0">penale € <input name="penale" value="{{ '%.2f'|format(penale) }}" style="width:80px"></label>{% endif %}<button class="rosso">Cancella</button></form>{% endif %}

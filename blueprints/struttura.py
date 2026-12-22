@@ -89,6 +89,10 @@ def pagina():
             return redirect(url_for('struttura.pagina', sez=sez))
         az = request.form.get('azione')
         try:
+            from capacita import prima_modifica, dopo_modifica
+            cambia_capacita = sez in ('camera', 'tipo') and az in ('salva', 'elimina', 'camere_serie')
+            if cambia_capacita:
+                prima_modifica()
             if az == 'parametri':
                 for k, (et, default, tipo) in h.PARAMETRI.items():
                     if k in request.form:
@@ -135,6 +139,8 @@ def pagina():
                 msg = f'Create {n} camere'
             else:
                 raise h.Errore('Azione sconosciuta')
+            if cambia_capacita:
+                dopo_modifica()
             db.session.commit()
             try:
                 from corso import controlla_in_silenzio

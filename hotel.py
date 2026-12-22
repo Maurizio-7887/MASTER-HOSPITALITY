@@ -334,7 +334,11 @@ def cancella(p, penale=None, il=None):
         raise Errore('Questa prenotazione non si può cancellare')
     if p.stato in ('preventivo', 'opzione'):
         penale = 0
-    p.penale = round(penale_cancellazione(p, il) if penale is None else float(penale), 2)
+    import math
+    valore = penale_cancellazione(p, il) if penale is None else float(penale)
+    if not math.isfinite(valore) or valore < 0:
+        raise Errore('La penale deve essere un importo non negativo.')
+    p.penale = round(valore, 2)
     p.stato = 'cancellata'
     p.cancellata_il = datetime.combine(il, datetime.min.time()) if il else datetime.utcnow()
     p.camera_id = None
@@ -359,6 +363,8 @@ def check_in(p, oggi=None):
         raise Errore(f'L\'arrivo è previsto il {p.arrivo.strftime("%d/%m/%Y")}')
     if not p.camera_id:
         raise Errore('Assegna una camera prima del check-in')
+    if p.camera and (p.camera.stato in ('sporca', 'fuori_servizio') or not p.camera.attiva):
+        raise Errore('Camera non pronta: verifica Housekeeping prima del check-in.')
     if not p.alloggiati:
         raise Errore('Registra gli alloggiati (dati del documento) prima del check-in')
     if len(p.alloggiati) < p.persone:
@@ -366,9 +372,38 @@ def check_in(p, oggi=None):
     p.stato, p.checkin_il = 'in_casa', datetime.utcnow()
 
 
+def cambia_durata_in_casa(p, partenza, oggi=None):
+    """Riduce o estende solo le notti ancora da consumare; mantiene i prezzi già pattuiti."""
+    oggi = oggi or date.today()
+    nuova = _d(partenza)
+    if p.stato != 'in_casa':
+        raise Errore('La durata si cambia qui soltanto per un ospite in casa.')
+    if nuova <= p.arrivo or nuova < oggi:
+        raise Errore('La nuova partenza deve essere almeno oggi e dopo l’arrivo.')
+    if nuova == p.partenza:
+        return p
+    if nuova > p.partenza:
+        if not p.camera or p.camera not in camere_libere(p.tipo_id, p.partenza, nuova, p.id):
+            raise Errore('Camera non disponibile per l’estensione: controlla il planner.')
+        if any(n <= 0 for n in disponibili_per_notte(p.tipo_id, p.partenza, nuova, p.id).values()):
+            raise Errore('Tipologia esaurita per una notte dell’estensione.')
+        for d in giorni(p.partenza, nuova):
+            prezzo, colazione = prezzo_notte(p.tipo, p.piano, d, p.adulti, p.bambini)
+            p.notti_vendute.append(NotteVenduta(data=d, prezzo=prezzo, colazione=colazione))
+    else:
+        for notte in list(p.notti_vendute):
+            if notte.data >= nuova:
+                p.notti_vendute.remove(notte)
+    p.partenza = nuova
+    p.importo = round(sum(n.prezzo for n in p.notti_vendute), 2)
+    return p
+
+
 def check_out(p, forza=False):
     if p.stato != 'in_casa':
         raise Errore('Il check-out si fa su un ospite in casa')
+    if p.partenza > date.today():
+        raise Errore('Partenza anticipata: modifica prima la durata del soggiorno e controlla il nuovo conto.')
     c = conto(p)
     if c['saldo'] > 0.009 and not forza:
         raise Errore(f'Il conto non è saldato: restano {c["saldo"]:.2f} €')

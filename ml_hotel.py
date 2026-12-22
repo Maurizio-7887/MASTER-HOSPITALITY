@@ -61,10 +61,16 @@ def report(oggi=None, orizzonte=14):
         .filter(Prenotazione.stato.in_(OCCUPANO), NotteVenduta.data >= start,
                 NotteVenduta.data < oggi)
         .group_by(NotteVenduta.data).all())
-    per_data = {d: min(1., n / cap) for d, n in righe}
+    if not righe:
+        return {'pronto': False, 'motivo': 'Non ci sono vendite storiche osservate', 'previsioni': []}
+    # Non inventare giornate a zero precedenti all'inizio dello storico osservato.
+    start = max(start, min(d for d, _ in righe))
+    from capacita import calendario
+    capacita = calendario(start, oggi)
+    per_data = {d: min(1., n / capacita[d]) for d, n in righe if capacita.get(d, 0)}
     # Includere anche i giorni senza vendite evita la distorsione sui soli giorni occupati.
     giorni = [(start + timedelta(days=i)) for i in range((oggi - start).days)]
-    values = [(d, per_data.get(d, 0.)) for d in giorni]
+    values = [(d, per_data.get(d, 0.)) for d in giorni if capacita[d] > 0]
     # Una camera mai venduta per mesi non genera una previsione affidabile.
     if sum(v > 0 for _, v in values) < 30:
         return {'pronto': False, 'motivo': 'Servono almeno 30 giornate storiche con vendite', 'previsioni': []}

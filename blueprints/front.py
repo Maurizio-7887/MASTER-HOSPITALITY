@@ -59,9 +59,69 @@ def cruscotto():
     mese = analisi(oggi.replace(day=1), oggi + timedelta(days=1))['kpi'] if totale else None
     nuove = Prenotazione.query.filter(Prenotazione.creato_il >= datetime.combine(oggi - timedelta(days=1), datetime.min.time()),
                                       Prenotazione.stato != 'preventivo').order_by(Prenotazione.creato_il.desc()).limit(8).all()
-    return render_template('front/oggi.html', arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
+    from corso import attivo, _int
+    caso = ''
+    if g.get('spazio') and g.spazio.tipo == 'formazione' and attivo():
+        passo = _int('tutor_passo')
+        if passo == 11 and not arrivi:
+            caso = 'arrivo'
+        elif passo == 13 and not partenze:
+            caso = 'partenza'
+    return render_template('front/oggi.html', caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
                            preventivi=preventivi, sporche=sporche, venduto=venduto, totale=totale, prossimi=prossimi, mese=mese,
                            nuove=nuove, oggi_d=oggi, vuoto=not TipoCamera.query.first())
+
+
+@bp.route('/oggi/caso-didattico', methods=['POST'])
+def caso_didattico():
+    from corso import attivo, _int
+    if not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo():
+        abort(403)
+    if not _csrf():
+        return redirect(url_for('front.cruscotto'))
+    oggi = date.today()
+    passo = _int('tutor_passo')
+    if passo == 11:
+        esistono = Prenotazione.query.filter_by(arrivo=oggi, stato='confermata').first()
+        arrivo, partenza, nome = oggi, oggi + timedelta(days=1), 'Arrivo'
+    elif passo == 13:
+        esistono = Prenotazione.query.filter(Prenotazione.partenza <= oggi, Prenotazione.stato == 'in_casa').first()
+        arrivo, partenza, nome = oggi - timedelta(days=1), oggi, 'Partenza'
+    else:
+        abort(400)
+    if esistono:
+        flash('C’è già una pratica di oggi: usa quella.', 'ok')
+        return redirect(url_for('front.cruscotto'))
+    ref = f'LAB-{nome}-{oggi.isoformat()}'
+    if Prenotazione.query.filter_by(rif_canale=ref).first():
+        flash('Il caso didattico di oggi è già stato creato: cercalo nelle prenotazioni.', 'err')
+        return redirect(url_for('front.cruscotto'))
+    piano = PianoTariffario.query.filter_by(attivo=True).first()
+    canale = Canale.query.filter_by(attivo=True, tipo='diretto').first()
+    if piano and canale:
+        for cam in h.camere_libere(None, arrivo, partenza):
+            if cam.stato not in ('pulita', 'ispezionata'):
+                continue
+            q = h.preventivo(cam.tipo_id, piano.id, arrivo, partenza, adulti=1)
+            if not q['disponibile'] or q['restrizioni']:
+                continue
+            try:
+                o = Ospite(cognome='Esercitazione', nome=nome, email='laboratorio@example.invalid')
+                db.session.add(o)
+                p = h.crea_prenotazione(o, cam.tipo_id, piano.id, canale.id, arrivo, partenza, adulti=1,
+                                        camera_id=cam.id, rif_canale=ref, note='Caso didattico aggiuntivo; ospite fittizio.')
+                if passo == 13:
+                    db.session.add(h.alloggiato_da_ospite(p, o))
+                    p.stato = 'in_casa'
+                    p.checkin_il = datetime.combine(arrivo, datetime.min.time())
+                db.session.commit()
+                flash('Caso didattico creato. Ora svolgi l’operazione richiesta da Virgilio.', 'ok')
+                return redirect(url_for('front.cruscotto'))
+            except h.Errore:
+                db.session.rollback()
+                continue
+    flash('Nessuna camera pronta e disponibile per creare il caso. Controlla il planner e Housekeeping.', 'err')
+    return redirect(url_for('front.cruscotto'))
 
 
 # ---------------- planner ----------------
@@ -246,6 +306,9 @@ def scheda(pid):
                     if not h.assegna_camera(p):
                         raise h.Errore('Nessuna camera libera di questa tipologia')
                 msg = f'Camera {p.camera.numero} assegnata'
+            elif az == 'durata':
+                h.cambia_durata_in_casa(p, f['partenza'])
+                msg = f'Data di partenza aggiornata: nuovo totale {p.importo:.2f} €'
             elif az == 'modifica':
                 h.modifica(p, int(f['tipo_id']), int(f['piano_id']), f['arrivo'], f['partenza'], int(f.get('adulti') or 1), int(f.get('bambini') or 0))
                 msg = f'Prenotazione aggiornata: nuovo totale {p.importo:.2f} €'
@@ -434,7 +497,13 @@ def api_stato_camera(cid):
         return jsonify({'ok': False, 'error': 'Il fuori servizio lo decide la direzione o la reception'}), 403
     if stato == 'fuori_servizio' and Prenotazione.query.filter(Prenotazione.camera_id == c.id, Prenotazione.stato == 'in_casa').first():
         return jsonify({'ok': False, 'error': 'Camera occupata: sposta prima l\'ospite'}), 400
+    from capacita import prima_modifica, dopo_modifica
+    cambia_capacita = (c.stato == 'fuori_servizio') != (stato == 'fuori_servizio')
+    if cambia_capacita:
+        prima_modifica()
     c.stato = stato
+    if cambia_capacita:
+        dopo_modifica()
     db.session.commit()
     _tutor()
     return jsonify({'ok': True})

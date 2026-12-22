@@ -157,3 +157,10 @@ body.con-tutor #tutor{display:block}
 .vi-header .virgilio-avatar{width:3.3rem;height:3.3rem;font-size:2rem}.vi-header strong{font-size:1.3rem}.vi-header div div{font-size:.87rem;opacity:.85}
 .vi-body{padding:clamp(18px,4vw,36px)}.vi-cap{font-size:.85rem;color:#436781;font-weight:700}.vi-body h2{font-size:clamp(1.5rem,4vw,2.1rem);margin-bottom:1rem}.vi-body h3{font-size:1.05rem;margin-top:1.5rem}.vi-testo,.vi-obiettivi{line-height:1.65}.vi-obiettivi li{margin:.4rem 0}.vi-risultato{padding:14px 18px;border-left:4px solid #cfa44e;background:#f2f7fb;margin:1.2rem 0}.vi-body form{text-align:right}
 .vi-rivedi{margin:8px 0}.tu-perche{padding:10px;border-left:3px solid var(--oro);background:#f2f7fb;color:#213b4e;margin:8px 0;font-size:13px}.tu-perche p{margin:4px 0 0}.tu-istruzione{padding:6px 0}.tu-istruzione>b{font-size:13px;color:var(--acc)}
+
+/* Tutor: riserva spazio all'intera interfaccia, anche al menu; tutte le voci vanno a capo. */
+@media(min-width:1001px){body.con-tutor nav,body.con-tutor .fuori{margin-right:360px}body.con-tutor main{margin-left:0;width:calc(100% - 360px);min-width:0}}
+.mh-gl-brilla{outline:3px solid #ffb000!important;outline-offset:3px;box-shadow:0 0 0 5px #ffb00055!important}
+.mh-gl-nota{background:#fff5d5;color:#583900;border-left:4px solid #ffb000;padding:10px;border-radius:4px;margin:10px 0;font-size:13px}
+.mh-gl-nota button{margin-top:8px}.mh-gl-nota[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){.mh-gl-brilla{animation:mh-gl-pulse 1.4s infinite alternate}@keyframes mh-gl-pulse{to{box-shadow:0 0 0 9px #ffb00044}}}

@@ -39,6 +39,8 @@ def carica_base_corso():
     Impostazione.scrivi('corso', '1')
     Impostazione.scrivi('tutor_passo', '0')
     Impostazione.scrivi('tutor_max', '0')
+    Impostazione.scrivi('tutor_secondi', '0')
+    Impostazione.scrivi('tutor_ultimo_contatto', '0')
     Impostazione.scrivi('corso_canc_base', str(_cancellate_oggi()))
     Impostazione.scrivi('corso_simulazioni', '0')
     Impostazione.scrivi('corso_ota_importazioni', '0')
@@ -192,8 +194,9 @@ def d_revpar(risposta):
 def d_canale(risposta):
     canali = _mese_scorso()['canali']
     peggiore = min(canali.items(), key=lambda kv: kv[1]['margine_notte'] if kv[1]['margine_notte'] is not None else 1e9)[0] if canali else ''
-    t = str(risposta or '').strip().lower()
-    return _ok(t and (t in peggiore.lower() or peggiore.lower().split(' ')[0] in t),
+    t = ' '.join(str(risposta or '').strip().casefold().split())
+    atteso = ' '.join(peggiore.casefold().split())
+    return _ok(bool(t and atteso and t == atteso),
                'Non è quello: in Controllo, mese scorso, guarda la colonna «Margine per notte» della tabella dei canali.')
 
 
@@ -286,7 +289,9 @@ def d_ota(risposta):
 
 def d_ml(risposta):
     t = str(risposta or '').lower().replace(',', '.')
-    return _ok('mae' in t and ('stor' in t or 'valid' in t or 'error' in t),
+    corretto = ('mae' in t and 'errore' in t and 'medio' in t and 'assolut' in t
+                and ('valid' in t or 'test' in t) and 'non è' not in t and 'non e' not in t and 'non misura' not in t)
+    return _ok(corretto,
                'Leggi /api/revenue/ml: spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
 
 LEZIONI.extend([
@@ -412,6 +417,16 @@ def controlla_dopo_operazione():
 def api_tutor():
     if not attivo():
         return jsonify({'ok': False, 'error': 'Il corso non è attivo in questo spazio'}), 404
+    # Tempo di attività osservato, non tempo di presenza reale: intervalli >5 min non contati.
+    if g.get('utente') and not g.utente.gestore:
+        import time
+        ora = int(time.time())
+        prima = _int('tutor_ultimo_contatto')
+        if ora - prima >= 5:
+            delta = ora - prima if 0 < ora - prima <= 300 else 0
+            Impostazione.scrivi('tutor_secondi', str(_int('tutor_secondi') + delta))
+            Impostazione.scrivi('tutor_ultimo_contatto', str(ora))
+            db.session.commit()
     return jsonify({'ok': True, **stato()})
 
 
@@ -429,6 +444,11 @@ def api_verifica():
         ok, msg = p['domanda']((request.get_json(silent=True) or {}).get('risposta'))
     else:
         ok, msg = p['verifica']()
+    if p.get('domanda') and g.get('utente') and not g.utente.gestore:
+        from models import TutorRisposta
+        risposta = str((request.get_json(silent=True) or {}).get('risposta') or '')[:500]
+        db.session.add(TutorRisposta(passo=i, risposta=risposta, riuscita=ok))
+        db.session.commit()
     if ok:
         _avanza(i)
         controlla_in_silenzio()

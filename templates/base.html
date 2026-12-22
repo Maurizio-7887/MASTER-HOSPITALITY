@@ -17,6 +17,8 @@
   <a href="/prenotazioni" class="{{ 'on' if request.path.startswith('/prenotazioni') }}">Prenotazioni</a>
   <a href="/ospiti" class="{{ 'on' if request.path.startswith('/ospiti') }}">Ospiti</a>
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
+  <a href="/alloggiati" class="{{ 'on' if request.path.startswith('/alloggiati') }}">Alloggiati</a>
+  <a href="/imposta-soggiorno" class="{{ 'on' if request.path.startswith('/imposta-soggiorno') }}">Imposta di soggiorno</a>
   {% if utente and utente.ruolo in ('admin', 'revenue') %}
   <a href="/ota-lab" class="{{ 'on' if request.path.startswith('/ota-lab') }}">OTA Lab</a>
   <a href="/channel-manager" class="{{ 'on' if request.path.startswith('/channel-manager') }}">Channel Manager</a>
@@ -29,7 +31,7 @@
   <span class="sp"></span>
   {% if nome_struttura %}<span class="hotel" title="{{ nome_struttura }}">{{ nome_struttura }}</span>{% endif %}
   {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Virgilio, tutor del corso">Virgilio</a>{% endif %}
-  {% if utente and utente.gestore %}<a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
+  {% if utente and utente.gestore %}<a href="/docente" class="{{ 'on' if request.path.startswith('/docente') }}">Monitor docente</a><a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
   {% if utente and utente.ruolo == 'admin' %}<a href="/utenti" class="{{ 'on' if request.path.startswith('/utenti') }}">Utenti</a>{% endif %}
   {% if utente %}<a href="/password" title="Cambia password">{{ utente.nome }}</a><a href="/logout">Esci</a>{% endif %}
 </nav>
@@ -48,7 +50,7 @@
 </dialog>{% endif %}
 <div id="toast"></div>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
-{% if corso_attivo %}<script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}
+{% if corso_attivo %}<script src="{{ url_for('static', filename='guida-operativa.js') }}"></script><script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}
 {% block script %}{% endblock %}
 </body>
 </html>

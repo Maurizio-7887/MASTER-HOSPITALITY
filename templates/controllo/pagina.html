@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% block titolo %}Controllo di gestione — Master Hospitality{% endblock %}{% block corpo %}
 {% set k = r.kpi %}{% set u = r.usali %}
+{% if k.capacita_stimata %}<p class="banner">Capacità storica stimata fino alla prima registrazione: le variazioni successive sono storicizzate.</p>{% endif %}
 <div class="bar"><h1 style="margin:0">Controllo di gestione</h1><span class="sp"></span>
 <form method="get" class="bar" style="margin:0" id="per"><label class="in" style="margin:0">dal <input type="date" name="da" value="{{ da }}"></label>
 <label class="in" style="margin:0">al <input type="date" name="a" id="al"></label><button class="sec">Mostra</button>

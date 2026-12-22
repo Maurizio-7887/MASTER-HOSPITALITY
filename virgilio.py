@@ -31,7 +31,7 @@ PERCHE = [
     'La conferma rende impegnata la disponibilità della camera.',
     'I gruppi richiedono disponibilità coordinata su più camere e più notti.',
     'Il planner deve riflettere la camera effettivamente assegnata.',
-    'Il check-in collega gli ospiti al soggiorno e aggiorna lo stato della camera.',
+    'Il check-in registra lo stato in casa della prenotazione; Housekeeping mantiene lo stato di pulizia della camera.',
     'Gli extra vanno attribuiti al reparto giusto per leggere ricavi e costi.',
     'Il check-out chiude il soggiorno e verifica il saldo del conto.',
     'Lo stato di pulizia permette alla reception di sapere se può assegnare la camera.',

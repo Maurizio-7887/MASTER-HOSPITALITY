@@ -145,6 +145,25 @@ def pagina():
                            credenziali=credenziali, oggi=date.today())
 
 
+@bp.route('/docente')
+def docente():
+    """Monitor soltanto per il gestore: ogni lettura è eseguita nello spazio corretto."""
+    from corso import attivo, stato, _int, PASSI
+    from models import TutorRisposta
+    righe = []
+    for sp in Spazio.query.filter_by(tipo='formazione').order_by(Spazio.nome).all():
+        with nello_spazio(sp.id):
+            if not attivo():
+                continue
+            st = stato()
+            risposte = TutorRisposta.query.order_by(TutorRisposta.il.desc()).limit(30).all()
+            righe.append(dict(spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
+                             massimo=st['massimo'], totale=st['totale'], passo=st.get('passo', {}).get('titolo', 'Fine'),
+                             secondi=_int('tutor_secondi'), risposte=[dict(passo=PASSI[x.passo][1]['titolo'] if 0<=x.passo<len(PASSI) else str(x.passo+1),
+                             risposta=x.risposta, riuscita=x.riuscita, il=x.il) for x in risposte]))
+    return render_template('piattaforma/docente.html', righe=righe)
+
+
 @bp.route('/spazi/torna')
 def torna():
     session.pop('spazio', None)

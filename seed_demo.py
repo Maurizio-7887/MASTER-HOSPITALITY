@@ -308,6 +308,9 @@ def carica_demo(oggi=None, seme=7):
     # restrizione: soggiorno minimo 2 notti al primo giorno di Pitti
     for e in Evento.query.filter(Evento.nome.like('Pitti Uomo%'), Evento.dal >= oggi).all():
         db.session.add(Restrizione(data=e.dal, min_notti=2))
+    from capacita import registra_demo
+    prima = db.session.query(db.func.min(NotteVenduta.data)).scalar() or oggi
+    registra_demo(prima, oggi)
     _utenti_demo()
     db.session.commit()
     return True
@@ -331,7 +334,8 @@ TABELLE_DATI = [OTAEvento, Alloggiato, Pagamento, Addebito, NotteVenduta, Prenot
 
 def svuota():
     """Cancella tutti i dati alberghieri dello spazio corrente (prima i figli, poi i padri)."""
-    for m in TABELLE_DATI:
+    from models import CapacitaStorica, TutorRisposta
+    for m in [CapacitaStorica, TutorRisposta] + list(TABELLE_DATI):
         m.query.delete(synchronize_session=False)
 
 

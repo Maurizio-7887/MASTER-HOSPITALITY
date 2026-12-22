@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block titolo %}Monitor docente — Master Hospitality{% endblock %}{% block corpo %}
+<h1>Monitor docente · Hospitality</h1>
+<p class="mute">Avanzamento verificato e ultime 30 risposte per allievo. Il tempo è una stima degli intervalli tra richieste al tutor inferiori a 5 minuti, non una certificazione di presenza.</p>
+{% for r in righe %}<section class="card"><h2>{{ r.spazio }}</h2><p>{{ r.utenti|join(', ') }} · <b>{{ r.massimo }}/{{ r.totale }} passi</b> · {{ (r.secondi / 60)|round(1) }} minuti osservati</p>
+<progress max="{{ r.totale }}" value="{{ r.massimo }}" style="width:100%"></progress><p>Passo visualizzato: {{ r.passo }}</p>
+<details><summary>Risposte alle domande ({{ r.risposte|length }})</summary><div class="scroll"><table><thead><tr><th>Domanda</th><th>Risposta</th><th>Esito</th><th>Quando</th></tr></thead><tbody>
+{% for x in r.risposte %}<tr><td>{{ x.passo }}</td><td>{{ x.risposta }}</td><td>{{ 'Corretta' if x.riuscita else 'Da rivedere' }}</td><td>{{ x.il.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="4">Nessuna risposta registrata.</td></tr>{% endfor %}</tbody></table></div></details>
+</section>{% else %}<p>Non ci sono ancora spazi corso attivi.</p>{% endfor %}
+{% endblock %}
