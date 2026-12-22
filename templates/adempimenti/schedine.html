@@ -1,14 +1,18 @@
 {% extends 'base.html' %}{% block titolo %}Verifica schedine{% endblock %}{% block corpo %}
 <h1>Schedine · {{p.codice}}</h1>
-<div class="banner">Virgilio: completa i campi e riporta codici di esercizio coerenti con le tabelle Alloggiati Web. La verifica sintattica non autorizza un invio alla Questura. <a href="https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/" target="_blank" rel="noopener">Tabelle ufficiali</a>.</div>
-<details class="card"><summary>Mini repertorio LAB per i casi fittizi</summary><p>Non è la tabella ufficiale. I codici esteri 990… sono volutamente sintetici; in laboratorio il controllo accetta solo questo repertorio.</p>
-<p>Italia 100000100; Firenze 100048017 (FI); carta identità IDENT. Germania 990000001; Stati Uniti 990000002; Francia 990000003; Regno Unito 990000004; Spagna 990000005; Giappone 990000006. Passaporto LAB PASSL, stato di rilascio pari al codice estero di esercizio.</p></details>
+<div class="banner">Virgilio: scrivi il codice al posto del nome: il portale Alloggiati Web legge solo i codici. Li trovi qui sotto. È un esercizio: non inviare nulla alla Questura. <a href="https://alloggiatiweb.poliziadistato.it/PortaleAlloggiati/" target="_blank" rel="noopener">Tabelle ufficiali</a>.</div>
+<details class="card" open><summary>Codici per questo esercizio</summary>
+<p><b>Come si leggono.</b> Chi è nato in Germania ha come Stato di nascita 100000216 e nessun comune. Chi è nato a Roma ha Stato 100000100, comune 412058091 e provincia RM. Se il documento è estero, il luogo di rilascio è il codice dello Stato.</p>
+<p><b>Stati:</b> {% for n,c in rep_stati.items() %}{{n}} {{c}}{{ '; ' if not loop.last }}{% endfor %}.</p>
+<p><b>Comuni:</b> {% for n,c in rep_comuni.items() %}{{n}} {{c[0]}} ({{c[1]}}){{ '; ' if not loop.last }}{% endfor %}.</p>
+<p><b>Documenti:</b> {% for n,c in rep_documenti.items() %}{{n}} {{c}}{{ '; ' if not loop.last }}{% endfor %}.</p>
+<p class="mute">È un estratto: in un albergo vero scarichi le tabelle complete e aggiornate dal portale.</p></details>
 {% for a in p.alloggiati %}
 <form class="card" method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{a.id}}"><h3>{{a.nome}} {{a.cognome}}</h3>
 <div class="form-griglia">
 <label>Tipo alloggiato<select name="tipo">{% for k,v in [('16','Singolo'),('17','Capofamiglia'),('18','Capogruppo'),('19','Familiare'),('20','Gruppo')] %}<option value="{{k}}" {{'selected' if a.tipo==k}}>{{k}} – {{v}}</option>{% endfor %}</select></label>
 {% for k,v,m in [('cognome','Cognome',50),('nome','Nome',30),('sesso','Sesso M/F',1),('luogo_nascita','Codice comune nascita (Italia)',9),('provincia_nascita','Provincia (Italia)',2),('stato_nascita','Codice Stato nascita',9),('cittadinanza','Codice cittadinanza',9),('tipo_documento','Codice documento',5),('numero_documento','Numero documento',20),('luogo_rilascio','Codice luogo rilascio',9)] %}
-<label>{{v}}<input name="{{k}}" value="{{a|attr(k) or ''}}" maxlength="{{m}}"></label>{% endfor %}
+<label>{{v}}<input name="{{k}}" value="{{(a|attr(k) or '')|codice_attuale}}" maxlength="{{m}}"></label>{% endfor %}
 <label>Data di nascita<input type="date" name="data_nascita" value="{{a.data_nascita}}" required></label>
 </div><button>Salva schedina</button></form>
 {% else %}<p>Non ci sono schedine da completare: torna alla <a href="/prenotazioni/{{p.id}}#alloggiati">prenotazione</a>.</p>{% endfor %}

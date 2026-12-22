@@ -69,6 +69,9 @@ def create_app(config=None):
     def salute():
         return jsonify({'ok': True})
 
+    from adempimenti_lab import codice_attuale
+    app.add_template_filter(codice_attuale, 'codice_attuale')
+
     @app.template_filter('euro')
     def euro(v, dec=0):
         if v is None:

@@ -164,4 +164,6 @@ def schedine_modifica(pid):
             setattr(a,k,v)
         db.session.commit();flash("Schedina aggiornata. Ricontrolla il tracciato.","ok")
         return redirect(url_for("adempimenti.schedine_modifica",pid=pid))
-    return render_template("adempimenti/schedine.html",p=p)
+    from adempimenti_lab import CODICI_LAB_COMUNI, CODICI_LAB_DOCUMENTI, CODICI_LAB_STATI
+    return render_template("adempimenti/schedine.html", p=p, rep_stati=CODICI_LAB_STATI, rep_comuni=CODICI_LAB_COMUNI,
+                           rep_documenti=CODICI_LAB_DOCUMENTI)

@@ -9,12 +9,21 @@ import hotel as h
 from models import Prenotazione, ResidenzaLab, DocumentoLab, RettificaDocumentoLab
 
 
-# Repertorio locale MINIMO per il laboratorio. I valori esteri 990... sono
-# intenzionalmente sintetici; non sono una tabella ufficiale né utilizzabili per invii.
-CODICI_LAB_STATI = {'Italia':'100000100', 'Germania':'990000001', 'Stati Uniti':'990000002',
-    'Francia':'990000003', 'Regno Unito':'990000004', 'Spagna':'990000005', 'Giappone':'990000006'}
-CODICI_LAB_COMUNI = {'Firenze':('100048017','FI')}
-CODICI_LAB_DOCUMENTI = {'Carta di identità':'IDENT','Passaporto LAB':'PASSL'}
+# Estratto delle tabelle Alloggiati Web (Stati, Comuni, Documenti): bastano per i casi del corso.
+# Stati: 100000 + codice ISTAT dello Stato. Le tabelle complete si scaricano dal portale, senza credenziali.
+CODICI_LAB_STATI = {'Italia': '100000100', 'Germania': '100000216', 'Stati Uniti': '100000536', 'Francia': '100000215',
+    'Regno Unito': '100000219', 'Spagna': '100000239', 'Giappone': '100000326', 'Austria': '100000203',
+    'Belgio': '100000206', 'Paesi Bassi': '100000232', 'Polonia': '100000233', 'Svizzera': '100000241',
+    'Cina': '100000314', 'Canada': '100000509', 'Brasile': '100000605', 'Australia': '100000701'}
+CODICI_LAB_COMUNI = {'Firenze': ('409048017', 'FI'), 'Roma': ('412058091', 'RM')}
+CODICI_LAB_DOCUMENTI = {'Carta di identità': 'IDENT', 'Carta di identità elettronica': 'IDELE', 'Passaporto ordinario': 'PASOR'}
+# Codici inventati delle versioni precedenti: le schedine già salvate restano valide e si leggono con il codice vero.
+CODICI_PRECEDENTI = {'990000001': '100000216', '990000002': '100000536', '990000003': '100000215',
+    '990000004': '100000219', '990000005': '100000239', '990000006': '100000326', '100048017': '409048017', 'PASSL': 'PASOR'}
+
+
+def codice_attuale(v):
+    return CODICI_PRECEDENTI.get(v, v)
 
 
 def compila_codici_demo(a, paese):
@@ -24,7 +33,7 @@ def compila_codici_demo(a, paese):
     a.stato_nascita=a.cittadinanza=stato
     a.luogo_nascita, a.provincia_nascita = CODICI_LAB_COMUNI['Firenze'] if paese=='Italia' else ('','')
     if a.tipo in ('16','17','18'):
-        a.tipo_documento='IDENT' if paese=='Italia' else 'PASSL'
+        a.tipo_documento='IDENT' if paese=='Italia' else 'PASOR'
         a.luogo_rilascio=CODICI_LAB_COMUNI['Firenze'][0] if paese=='Italia' else stato
 
 
@@ -33,7 +42,7 @@ def _ascii(s):
 
 
 def schedine(pren, giorno):
-    """Tracciato 168 caratteri (DM 2021 Tabella 1), verifica sintattica, NON codici ufficiali."""
+    """Tracciato 168 caratteri (DM 2021 Tabella 1), codici controllati sul repertorio del laboratorio."""
     from flask import g, has_request_context
     lab = has_request_context() and g.get('spazio') and g.spazio.tipo in ('formazione','demo')
     righe, errori = [], []
@@ -46,6 +55,8 @@ def schedine(pren, giorno):
         tipo_capo = None
         for a in p.alloggiati:
             e=[]
+            luogo_nascita, stato_nascita, cittadinanza, tipo_documento, luogo_rilascio = (codice_attuale(v) for v in (
+                a.luogo_nascita, a.stato_nascita, a.cittadinanza, a.tipo_documento, a.luogo_rilascio))
             if a.tipo not in ('16','17','18','19','20'):
                 e.append('tipo alloggiato')
             elif a.tipo in ('16','17','18'):
@@ -56,19 +67,19 @@ def schedine(pren, giorno):
                 e.append('nome/cognome')
             if a.sesso not in ('M','F') or not a.data_nascita or a.data_nascita > giorno:
                 e.append('sesso/data nascita')
-            if not re.fullmatch(r'\d{9}',a.stato_nascita or '') or not re.fullmatch(r'\d{9}',a.cittadinanza or ''):
+            if not re.fullmatch(r'\d{9}',stato_nascita or '') or not re.fullmatch(r'\d{9}',cittadinanza or ''):
                 e.append('codici Stato nascita/cittadinanza a 9 cifre')
-            if lab and any(v not in CODICI_LAB_STATI.values() for v in (a.stato_nascita,a.cittadinanza)):
+            if lab and any(v not in CODICI_LAB_STATI.values() for v in (stato_nascita,cittadinanza)):
                 e.append('Stato fuori dal repertorio LAB')
-            if lab and a.stato_nascita == '100000100' and (a.luogo_nascita,a.provincia_nascita) not in CODICI_LAB_COMUNI.values():
+            if lab and stato_nascita == '100000100' and (luogo_nascita,a.provincia_nascita) not in CODICI_LAB_COMUNI.values():
                 e.append('Comune fuori dal repertorio LAB')
-            if lab and a.tipo in ('16','17','18') and (a.tipo_documento not in CODICI_LAB_DOCUMENTI.values() or a.luogo_rilascio not in set(CODICI_LAB_STATI.values()) | {c[0] for c in CODICI_LAB_COMUNI.values()}):
+            if lab and a.tipo in ('16','17','18') and (tipo_documento not in CODICI_LAB_DOCUMENTI.values() or luogo_rilascio not in set(CODICI_LAB_STATI.values()) | {c[0] for c in CODICI_LAB_COMUNI.values()}):
                 e.append('Documento/rilascio fuori dal repertorio LAB')
             # Stato Italia 100000100: comune e provincia obbligatori.
-            if a.stato_nascita == '100000100' and (not re.fullmatch(r'\d{9}',a.luogo_nascita or '') or not re.fullmatch(r'[A-Za-z]{2}',a.provincia_nascita or '')):
+            if stato_nascita == '100000100' and (not re.fullmatch(r'\d{9}',luogo_nascita or '') or not re.fullmatch(r'[A-Za-z]{2}',a.provincia_nascita or '')):
                 e.append('comune italiano (9 cifre) e provincia')
             if a.tipo in ('16','17','18'):
-                if not re.fullmatch(r'[A-Z0-9]{5}',_ascii(a.tipo_documento)) or not a.numero_documento or len(_ascii(a.numero_documento)) > 20 or not re.fullmatch(r'\d{9}',a.luogo_rilascio or ''):
+                if not re.fullmatch(r'[A-Z0-9]{5}',_ascii(tipo_documento)) or not a.numero_documento or len(_ascii(a.numero_documento)) > 20 or not re.fullmatch(r'\d{9}',luogo_rilascio or ''):
                     e.append('codice documento (5), numero e codice rilascio (9)')
             if any(not c.isprintable() for c in ''.join(str(v or '') for v in (a.cognome,a.nome,a.numero_documento))):
                 e.append('caratteri di controllo')
@@ -77,8 +88,8 @@ def schedine(pren, giorno):
             n = min(max((p.partenza-giorno).days,1),30)
             r=pad(a.tipo,2)+giorno.strftime('%d/%m/%Y')+str(n).zfill(2)+pad(a.cognome,50)+pad(a.nome,30)
             r+=('1' if a.sesso=='M' else '2' if a.sesso=='F' else ' ')+(a.data_nascita.strftime('%d/%m/%Y') if a.data_nascita else ' '*10)
-            r+=pad(a.luogo_nascita,9)+pad(a.provincia_nascita,2)+pad(a.stato_nascita,9)+pad(a.cittadinanza,9)
-            r+=pad(a.tipo_documento,5)+pad(a.numero_documento,20)+pad(a.luogo_rilascio,9) if a.tipo in ('16','17','18') else ' '*34
+            r+=pad(luogo_nascita,9)+pad(a.provincia_nascita,2)+pad(stato_nascita,9)+pad(cittadinanza,9)
+            r+=pad(tipo_documento,5)+pad(a.numero_documento,20)+pad(luogo_rilascio,9) if a.tipo in ('16','17','18') else ' '*34
             righe.append(r)
         if not p.alloggiati and before==len(errori):
             errori.append((p.id,p.codice,'Nessuna schedina'))

@@ -21,3 +21,7 @@ Verifica delle modifiche A1-A8 e completamento del ciclo documentale. Nessun mer
 ## Database
 All'avvio `_aggiorna_vincoli()` toglie, se esiste, il vincolo «un documento per prenotazione» da `documenti_lab`.
 Non modifica righe. La tabella non esiste ancora nella versione su main.
+
+## Completamento (22 dicembre, sera)
+- Schedine: codici veri al posto di quelli inventati (Stati, Firenze, Roma, IDENT, IDELE, PASOR). Le schedine già salvate
+  con i vecchi codici restano valide: `codice_attuale()` li converte alla lettura, senza modificare i dati.

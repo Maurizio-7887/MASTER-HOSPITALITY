@@ -93,7 +93,7 @@ Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, ri
 ### Seconda revisione – laboratorio istituzionale e fiscale (dicembre 2026)
 - Ritratto originale di Virgilio nelle slide, nel tutor e negli adempimenti.
 - Menu Adempimenti: verifica schedine Alloggiati a 168 caratteri (controllo
-  sintattico dei campi, non convalida dei repertori ufficiali); estrazione in
+  dei campi e dei codici su un estratto delle tabelle ufficiali); estrazione in
   ASCII con CRLF tra righe. Le schedine incomplete non producono un TXT.
   Correzione individuale dei campi, nessuna trasmissione.
 - ISTAT: arrivi effettivi e pernottamenti trascorsi per residenza; la regione
