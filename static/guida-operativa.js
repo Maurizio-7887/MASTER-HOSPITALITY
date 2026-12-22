@@ -50,6 +50,7 @@
     spegni();
     if(!stato || stato.finito || !qui){lista=[];return;}
     if(passo !== stato.indice){passo=stato.indice;indice=0;}
+    if(passo===40){document.querySelectorAll('main details').forEach(d=>{if(d.querySelector('form[action="/oggi/chiusura"]'))d.open=true;});}
     if(passo===37 || passo===38){
       const selector=passo===37?'a[href*="/residenze"]':'a[href*="/documento"]';
       document.querySelectorAll('main details').forEach(d=>{if(d.querySelector(selector))d.open=true;});
