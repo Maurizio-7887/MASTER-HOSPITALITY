@@ -50,12 +50,17 @@ def aggiorna_hotel():
     canale=Canale.query.filter_by(attivo=True,tipo='diretto').first()
     nuovi=0
     if piano and canale:
-        for i in range(-3,7):
+        for i in range(-30,7):
             d=oggi+timedelta(days=i)
-            rif='LAB-VITA-'+d.isoformat()
-            if Prenotazione.query.filter_by(rif_canale=rif).first():
-                continue
+            base='LAB-VITA-'+d.isoformat()
+            esistenti=Prenotazione.query.filter(Prenotazione.rif_canale.like(base+'%')).count()
+            obiettivo=3 if i < -1 else 1
             for cam in h.camere_libere(None,d,d+timedelta(days=1)):
+                if esistenti >= obiettivo:
+                    break
+                rif=base+'-'+str(cam.id)
+                if Prenotazione.query.filter_by(rif_canale=rif).first():
+                    continue
                 if i == -1 and (cam not in h.camere_libere(None,oggi,oggi+timedelta(days=1)) or cam.stato not in ('pulita','ispezionata')):
                     continue
                 q=h.preventivo(cam.tipo_id,piano.id,d,d+timedelta(days=1),1,0)
@@ -89,7 +94,7 @@ def aggiorna_hotel():
                     p.stato='in_casa';p.checkin_il=datetime.combine(d,datetime.min.time())
 
                 nuovi+=1
-                break
+                esistenti+=1
     db.session.commit()
     flash(f'{nuovi} nuovi casi fittizi aggiunti nelle camere disponibili. Nessuna prenotazione precedente modificata.', 'ok')
     return redirect(url_for('front.cruscotto'))
