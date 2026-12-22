@@ -16,6 +16,8 @@ function presentaVirgilio(forza = false) {
   if (!slide.open) slide.showModal();
   visteVirgilio.add(key); try { sessionStorage.setItem(key, '1'); } catch (e) {}
 }
+const tutorMobile = () => matchMedia('(max-width:1000px)').matches;
+function compattaTutor(){document.body.classList.toggle('tutor-compatto');}
 const leggiT = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const scriviT = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
@@ -23,7 +25,7 @@ async function apriTutor(forza) {
   if (document.body.classList.contains('con-tutor') && !forza) { document.body.classList.remove('con-tutor'); window.guidaOperativa?.spegni(); scriviT('mh_tutor', '0'); return; }
   const r = await api('GET', '/api/tutor');
   if (!r.ok) { toast(r.errore); return; }
-  T = r.dati; document.body.classList.add('con-tutor'); scriviT('mh_tutor', '1');
+  T = r.dati; document.body.classList.add('con-tutor'); if(tutorMobile()) document.body.classList.toggle('tutor-compatto', !!forza); scriviT('mh_tutor', '1');
   disegnaTutor();
 }
 
@@ -36,6 +38,7 @@ function nellaPagina(p) {
     return u.pathname !== '/struttura' || u.searchParams.get('sez') === new URLSearchParams(location.search).get('sez');
   }
   const scheda = /^\/prenotazioni\/\d+$/.test(path);
+  if (u.pathname === '/adempimenti' && /^\/adempimenti\/\d+\/(documento|residenze|schedine)$/.test(path)) return true;
   return scheda && (u.pathname === '/prenotazioni' || u.pathname === '/oggi' || u.pathname === '/planner');
 }
 
@@ -43,8 +46,8 @@ function disegnaTutor(esito) {
   const el = document.getElementById('tutor');
   if (!T) return;
   const pct = Math.round(100 * T.massimo / T.totale);
-  let h = `<div class="tu-testa"><b><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"> Virgilio · il tuo tutor</b><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
-    <div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
+  let h = `<div class="tu-testa"><b><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"> Virgilio · il tuo tutor</b><button class="tu-mobile-toggle sec mini" onclick="compattaTutor()" aria-label="Espandi o riduci Virgilio">↕</button><button class="tu-x" onclick="apriTutor()" title="Chiudi">✕</button></div>
+    <div class="tu-mobile-passo">${T.finito ? "Corso completato" : esc(T.passo.titolo)}</div><div class="tu-barra"><i style="width:${pct}%"></i></div><div class="tu-mute" style="padding:0 12px">${T.massimo} di ${T.totale} passi · ${pct}%</div>`;
   if (T.finito) {
     h += `<div class="tu-corpo tu-fine"><div style="font-size:46px">🏆</div><h3>Corso completato!</h3>
       <p>Hai configurato la struttura, gestito prenotazioni e ospiti, lavorato con DynaPrice, OTA e Machine Learning e completato il confronto budget/forecast.</p>
@@ -102,4 +105,4 @@ async function ricominciaTutor() {
   location.href = '/oggi';
 }
 
-if (!matchMedia('(max-width:1000px)').matches && leggiT('mh_tutor') !== '0') setTimeout(() => apriTutor(true), 150);
+if (tutorMobile() ? leggiT('mh_tutor') === '1' : leggiT('mh_tutor') !== '0') setTimeout(() => apriTutor(true), 150);
