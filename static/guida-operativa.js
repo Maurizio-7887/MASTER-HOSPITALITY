@@ -38,9 +38,10 @@
     34: [['#tu-risposta','Scrivi il budget ricavi del tuo hotel.']],
     35: [['#tu-risposta','Scrivi forecast meno budget con il suo segno.']],
     36: [['main h1','Seleziona una giornata con arrivi effettivi e controlla le schedine.'],['main input[type=date]','Scegli il giorno degli arrivi.'],['main a[href*="schedine"]','Controlla i dati obbligatori degli ospiti.'],['main a[href*="txt"],main button[formaction*="txt"]','Scarica il TXT di laboratorio.']],
-    37: [['main input[name=mese]','Scegli un mese di attività.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="/residenze"]','Completa le residenze mancanti.'],['main a[href*="formato=istat"]','Scarica il CSV statistico.']],
+    37: [['main input[name=mese]','Scegli un mese di attività.'],['main select[name=ambito]','Se necessario scegli il campione didattico con schedine.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="/residenze"]','Completa le residenze mancanti.'],['main a[href*="formato=istat"]','Scarica il CSV statistico.']],
     38: [['main a[href*="/documento"]','Apri una partenza da documentare.'],['main input[name=conferma]','Verifica saldo zero, IVA e schedine, poi conferma.'],['main form:has(input[name=conferma]) button','Emetti la copia LAB.']],
-    39: [['main input[name=anno]','Scegli l’anno di attività.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="formato=imposta"]','Scarica il prospetto annuale e confronta i trimestri.']]
+    39: [['main input[name=anno]','Scegli l’anno di attività.'],['main form[method=get] button','Premi Mostra.'],['main a[href*="formato=imposta"]','Scarica il prospetto annuale e confronta i trimestri.']],
+    40: [['main h1','Controlla arrivi, partenze e mancati arrivi.'],['main form[action="/oggi/chiusura"] input[name=conferma]','Conferma la quadratura.'],['main form[action="/oggi/chiusura"] button','Registra la chiusura giornaliera LAB.']]
   };
   let corrente = null, indice = 0, lista = [], passo = -1;
   function spegni(){if(corrente) corrente.classList.remove('mh-gl-brilla');corrente=null;}
