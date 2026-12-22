@@ -100,6 +100,26 @@ def aggiorna_hotel():
     return redirect(url_for('front.cruscotto'))
 
 
+@bp.route('/oggi/arretrati-lab', methods=['POST'])
+def arretrati_lab():
+    from corso import attivo
+    if not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo() or g.utente.ruolo != 'admin' or g.utente.gestore:
+        abort(403)
+    if not request.form.get('conferma'):
+        abort(400)
+    h.blocca_spazio()
+    arretrati = Prenotazione.query.filter(
+        Prenotazione.stato == 'confermata',
+        Prenotazione.partenza < date.today(),
+        Prenotazione.rif_canale.like('LAB-VITA-%')).all()
+    for p in arretrati:
+        h.no_show(p)
+    db.session.commit()
+    flash(f'{len(arretrati)} casi LAB-VITA scaduti registrati come no-show simulati. Altre prenotazioni inalterate.', 'ok')
+    _tutor()
+    return redirect(url_for('front.cruscotto'))
+
+
 @bp.route('/oggi/chiusura', methods=['POST'])
 def chiusura_giornata():
     from models import ChiusuraGiornataLab, Pagamento
@@ -120,6 +140,7 @@ def chiusura_giornata():
         db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps({'camere_vendute':venduto,'capacita':totale,'incassi':incassi})))
         db.session.commit()
         flash('Chiusura della giornata LAB registrata: nessun invio o registrazione contabile reale.', 'ok')
+        _tutor()
     return redirect(url_for('front.cruscotto'))
 
 
