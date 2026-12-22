@@ -49,8 +49,8 @@ def pagina():
         keys=("trimestre","pernottamenti","tassati","esenti","importo","stimati")
         return _csv(f"imposta_{anno}",keys,([r[k] for k in keys] for r in imp))
     if formato=="documenti":
-        return _csv(f"corrispettivi_{da:%Y_%m}",["numero_lab","data","prenotazione","servizi_iva_inclusa","imposta_soggiorno","totale","incassato"],
-                    ([d.numero,d.data,d.prenotazione_id,(s:=json.loads(d.snapshot))["servizi"],s["tassa"]["totale"],s["totale"],s["pagato"]] for d in docs))
+        return _csv(f"corrispettivi_{da:%Y_%m}",["numero_lab","data","prenotazione","servizi_iva_inclusa","imposta_soggiorno","totale","incassato","stato","motivo_annullo"],
+                    ([d.numero,d.data,d.prenotazione_id,(s:=json.loads(d.snapshot))["servizi"],s["tassa"]["totale"],s["totale"],s["pagato"],"annullato" if (r:=RettificaDocumentoLab.query.filter_by(documento_id=d.id).first()) else "emesso",r.motivo if r else ""] for d in docs))
     return render_template("adempimenti/pagina.html",da=da,anno=anno,istat=istat,mancanti=mancanti,imp=imp,docs=docs,da_emettere=da_emettere,solo_schedine=solo_schedine)
 
 
@@ -126,7 +126,8 @@ def schedine_modifica(pid):
         if not _csrf_ok(): abort(400)
         import hotel as h
         h.blocca_spazio()
-        if DocumentoLab.query.filter_by(prenotazione_id=p.id).first():
+        doc = DocumentoLab.query.filter_by(prenotazione_id=p.id).first()
+        if doc and not RettificaDocumentoLab.query.filter_by(documento_id=doc.id).first():
             flash("Documento LAB emesso: dati del soggiorno congelati.", "err")
             return redirect(url_for("adempimenti.documento",pid=p.id))
         a=Alloggiato.query.filter_by(id=request.form.get("id",type=int),prenotazione_id=p.id).first_or_404()
