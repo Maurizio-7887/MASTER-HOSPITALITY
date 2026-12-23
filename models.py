@@ -513,3 +513,23 @@ class RettificaCassaLab(PerSpazio, db.Model):
     utente_id = db.Column(db.Integer, nullable=False)
     creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     __table_args__ = (db.UniqueConstraint('spazio_id', 'token'), db.CheckConstraint('importo != 0'))
+
+
+class ContoPaganteLab(PerSpazio, db.Model):
+    """Conto pagante H3; non modifica gli addebiti originali."""
+    __tablename__ = 'conti_paganti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='RESTRICT'), nullable=False, index=True)
+    intestatario = db.Column(db.String(120), nullable=False)
+    chiuso_il = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'prenotazione_id', 'intestatario'),)
+
+
+class QuotaAddebitoLab(PerSpazio, db.Model):
+    """Allocazione in centesimi di un extra esistente; nessun nuovo ricavo."""
+    __tablename__ = 'quote_addebito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    addebito_id = db.Column(db.Integer, db.ForeignKey('addebiti.id', ondelete='RESTRICT'), nullable=False, index=True)
+    centesimi = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'conto_id', 'addebito_id'), db.CheckConstraint('centesimi >= 0'))
