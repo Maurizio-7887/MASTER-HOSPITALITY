@@ -826,3 +826,20 @@ class StornoBancaH5Lab(PerSpazio, db.Model):
     motivo = db.Column(db.String(500), nullable=False)
     utente_id = db.Column(db.Integer, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StornoIncassoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'storni_incasso_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    motivo = db.Column(db.String(500), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','incasso_id'),)
+
+class QuotaBonificoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'quote_bonifico_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','incasso_id'),)
