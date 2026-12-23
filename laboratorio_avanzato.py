@@ -69,7 +69,8 @@ def conti():
     if request.method == 'POST' and (not abilitato or not _csrf_ok()):
         abort(403)
     pid = request.values.get('prenotazione', type=int)
-    prenotazioni = [p for p in Prenotazione.query.filter(Prenotazione.stato.in_(('confermata','in_casa','partita'))).order_by(Prenotazione.id.desc()).all() if not documento_valido(p.id)]
+    archiviati = {c.prenotazione_id for c in ContoPaganteLab.query.filter(ContoPaganteLab.chiuso_il.isnot(None)).all()}
+    prenotazioni = [p for p in Prenotazione.query.filter(Prenotazione.stato.in_(('confermata','in_casa','partita'))).order_by(Prenotazione.id.desc()).all() if p.id in archiviati or not documento_valido(p.id)]
     p = next((p for p in prenotazioni if p.id == pid), None)
     if pid is not None and p is None:
         abort(404)
@@ -80,6 +81,8 @@ def conti():
             if request.method == 'POST':
                 blocca_spazio()
                 azione = request.form.get('azione')
+                if p.id in archiviati and azione not in ('verifica','chiudi'):
+                    raise ValueError('Prospetti archiviati: consultazione e verifica soltanto.')
                 if azione == 'crea':
                     crea_conto(p.id, request.form.get('nome'))
                 elif azione == 'verifica':
@@ -125,7 +128,8 @@ def conti():
                 db.session.add(TentativoH3Lab(utente_id=g.utente.id, prenotazione_id=p.id, azione=azione, riuscito=True))
                 db.session.commit()
                 return redirect(url_for('laboratorio_avanzato.conti', prenotazione=p.id))
-            r = quadratura_finale(p.id)
+            if p.id not in archiviati:
+                r = quadratura_finale(p.id)
         except ValueError as exc:
             db.session.rollback()
             errore = str(exc)
