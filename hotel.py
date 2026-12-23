@@ -294,6 +294,7 @@ def sposta(p, camera_id=None, arrivo=None):
         raise Errore(f'La camera {cam.numero} è occupata in quelle date')
     if nuovo_arrivo != p.arrivo or tipo_dest != p.tipo_id:
         blocca_spazio()
+        verifica_contratto_agenzia(p,tipo_dest,nuovo_arrivo,nuova_partenza)
         if p.stato != 'preventivo':
             verifica_vendita_diretta(p, tipo_dest, nuovo_arrivo, nuova_partenza)
         disp = disponibili_per_notte(tipo_dest, nuovo_arrivo, nuova_partenza, p.id)
@@ -454,6 +455,7 @@ def cambia_durata_in_casa(p, partenza, oggi=None):
         raise Errore('La nuova partenza deve essere almeno oggi e dopo l’arrivo.')
     if nuova == p.partenza:
         return p
+    verifica_contratto_agenzia(p,p.tipo_id,p.arrivo,nuova,oggi)
     if nuova > p.partenza:
         blocca_spazio()
         verifica_vendita_diretta(p, p.tipo_id, p.partenza, nuova, oggi)
@@ -558,6 +560,7 @@ def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=Fals
     blocca_conto_emesso(p)
     if p.stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Si modificano solo preventivi, opzioni e prenotazioni confermate (per gli ospiti in casa: cambia camera dal planner)')
+    verifica_contratto_agenzia(p,tipo_id,_d(arrivo),_d(partenza))
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id)
     if p.stato != 'preventivo' and not forza and (tipo_id != p.tipo_id or _d(arrivo) != p.arrivo or _d(partenza) != p.partenza):
         verifica_vendita_diretta(p, tipo_id, _d(arrivo), _d(partenza))
@@ -606,3 +609,11 @@ def verifica_vendita_diretta(p,tipo_id,dal,al,oggi=None):
     righe=disponibilita_diretta(tipo_id,dal,al,oggi or date.today(),p.id)
     if any(r["vendibili"]<=0 for r in righe.values()):
         raise Errore("Disponibilità commerciale esaurita: controlla contingenti e release delle agenzie.")
+
+
+def verifica_contratto_agenzia(p,tipo_id,dal,al,oggi=None):
+    from servizi_h4_h9 import verifica_modifica_agenzia
+    try:
+        verifica_modifica_agenzia(p,tipo_id,dal,al,oggi or date.today())
+    except ValueError as exc:
+        raise Errore(str(exc)) from exc
