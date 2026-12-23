@@ -192,7 +192,9 @@ def docente():
             tentativi_h6 = [dict(utente=t.utente_id, intervento=t.intervento_id, punti=t.punti, esiti=json.loads(t.esiti), quando=t.creato_il.isoformat()) for t in TentativoH6Lab.query.order_by(TentativoH6Lab.id.desc()).all()]
             from models import TentativoH7Lab
             tentativi_h7 = [dict(utente=t.utente_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH7Lab.query.order_by(TentativoH7Lab.id.desc()).all()]
-            righe.append(dict(tentativi_h7=tentativi_h7,tentativi_h6=tentativi_h6, avanzato_h1=evidenze, avanzato_h2=evidenze_h2, avanzato_h3=evidenze_h3, tentativi_h3=tentativi_h3, sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
+            from models import TentativoH4Lab
+            tentativi_h4 = [dict(utente=t.utente_id,gruppo=t.gruppo_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH4Lab.query.order_by(TentativoH4Lab.id.desc()).all()]
+            righe.append(dict(tentativi_h4=tentativi_h4,tentativi_h7=tentativi_h7,tentativi_h6=tentativi_h6, avanzato_h1=evidenze, avanzato_h2=evidenze_h2, avanzato_h3=evidenze_h3, tentativi_h3=tentativi_h3, sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
                              massimo=st['massimo'], totale=st['totale'], passo=st.get('passo', {}).get('titolo', 'Fine'),
                              secondi=_int('tutor_secondi'), risposte=[dict(passo=PASSI[x.passo][1]['titolo'] if 0<=x.passo<len(PASSI) else str(x.passo+1),
                              risposta=x.risposta, riuscita=x.riuscita, il=x.il) for x in risposte]))
