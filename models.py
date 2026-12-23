@@ -670,3 +670,15 @@ class TentativoH6Lab(PerSpazio, db.Model):
     esiti = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class MovimentoPosLab(PerSpazio, db.Model):
+    __tablename__ = 'movimenti_pos_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    comanda_id = db.Column(db.Integer, db.ForeignKey('comande_lab.id'), nullable=False)
+    giorno = db.Column(db.Date, nullable=False)
+    metodo = db.Column(db.String(20), nullable=False)
+    tipo = db.Column(db.String(10), nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','comanda_id','tipo'),
+        db.CheckConstraint("(tipo = 'incasso' AND importo > 0) OR (tipo = 'storno' AND importo < 0)"))
