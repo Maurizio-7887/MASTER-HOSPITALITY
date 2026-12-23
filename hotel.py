@@ -242,29 +242,30 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
             raise Errore('La camera scelta non è della tipologia prenotata')
         if stato != 'preventivo' and cam not in camere_libere(None, arrivo, partenza):
             raise Errore(f'La camera {cam.numero} è già occupata in quelle date')
-    p = Prenotazione(codice=nuovo_codice((creato_il or datetime.utcnow()).year), ospite=ospite, arrivo=arrivo, partenza=partenza,
-                     adulti=adulti, bambini=bambini, tipo_id=tipo_id, piano_id=piano_id, canale_id=canale_id, stato=stato,
-                     camera_id=camera_id or None, note=note[:500], gruppo=(gruppo or '')[:80], rif_canale=(rif_canale or '')[:40],
-                     importo=q['totale'], caparra=q['caparra'], creato_il=creato_il or datetime.utcnow())
-    if stato == 'opzione':
-        p.opzione_fino = (creato_il.date() if creato_il else date.today()) + timedelta(days=par('giorni_opzione'))
-    if prezzo_totale is not None:
-        prezzo_totale = numero(prezzo_totale, 'Prezzo concordato', 0.01, 1000000)
-    fattore = (prezzo_totale / q['totale']) if prezzo_totale and q['totale'] else 1
-    for n in q['notti']:
-        p.notti_vendute.append(NotteVenduta(data=_d(n['data']), prezzo=round(n['prezzo'] * fattore, 2),
-                                            colazione=round(n['colazione'] * fattore, 2)))
-    p.importo = round(sum(n.prezzo for n in p.notti_vendute), 2)
-    db.session.add(p)
-    db.session.flush()
-    if stato in ('opzione', 'confermata') and not p.camera_id:
-        assegna_camera(p)
-    if contratto_agenzia_id is not None:
-        from servizi_h4_h9 import collega_agenzia
-        try:
-            collega_agenzia(contratto_agenzia_id,p.id,date.today())
-        except ValueError as exc:
-            raise Errore(str(exc)) from exc
+    with db.session.begin_nested():
+        p = Prenotazione(codice=nuovo_codice((creato_il or datetime.utcnow()).year), ospite=ospite, arrivo=arrivo, partenza=partenza,
+                         adulti=adulti, bambini=bambini, tipo_id=tipo_id, piano_id=piano_id, canale_id=canale_id, stato=stato,
+                         camera_id=camera_id or None, note=note[:500], gruppo=(gruppo or '')[:80], rif_canale=(rif_canale or '')[:40],
+                         importo=q['totale'], caparra=q['caparra'], creato_il=creato_il or datetime.utcnow())
+        if stato == 'opzione':
+            p.opzione_fino = (creato_il.date() if creato_il else date.today()) + timedelta(days=par('giorni_opzione'))
+        if prezzo_totale is not None:
+            prezzo_totale = numero(prezzo_totale, 'Prezzo concordato', 0.01, 1000000)
+        fattore = (prezzo_totale / q['totale']) if prezzo_totale and q['totale'] else 1
+        for n in q['notti']:
+            p.notti_vendute.append(NotteVenduta(data=_d(n['data']), prezzo=round(n['prezzo'] * fattore, 2),
+                                                colazione=round(n['colazione'] * fattore, 2)))
+        p.importo = round(sum(n.prezzo for n in p.notti_vendute), 2)
+        db.session.add(p)
+        db.session.flush()
+        if stato in ('opzione', 'confermata') and not p.camera_id:
+            assegna_camera(p)
+        if contratto_agenzia_id is not None:
+            from servizi_h4_h9 import collega_agenzia
+            try:
+                collega_agenzia(contratto_agenzia_id,p.id,date.today())
+            except ValueError as exc:
+                raise Errore(str(exc)) from exc
     return p
 
 
