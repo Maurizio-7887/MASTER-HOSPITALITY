@@ -593,3 +593,42 @@ def partitario_h5(ident):
             errore=str(exc)
     return render_template('adempimenti/partitario_h5.html',c=c,righe=partitario(ident),
         prenotazioni=[p for p in prenotazioni_agenzia(ident) if p.stato=='partita'],abilitato=abilitato,errore=errore)
+
+
+@bp.route('/laboratorio-avanzato/agenzie/<int:ident>/banca',methods=['GET','POST'])
+def banca_h5(ident):
+    from datetime import date
+    from models import ContrattoAgenziaLab
+    from servizi_h4_h9 import trova
+    from partitario_h5 import registra_banca,importa_banca,abbina_banca,storna_banca,stato_banca,partitario,giornale_partita
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    try:
+        c=trova(ContrattoAgenziaLab,ident)
+    except ValueError:
+        abort(404)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            f=request.form
+            a=f.get('azione')
+            if a=='registra':
+                registra_banca(date.fromisoformat(f['data']),f['riferimento'],f['importo'])
+            elif a=='importa':
+                importa_banca(request.files['csv'].read(1000001))
+            elif a=='abbina':
+                abbina_banca(int(f['movimento']),int(f['incasso']),ident)
+            elif a=='storna':
+                storna_banca(int(f['incasso']),ident,f['motivo'],g.utente.id)
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.banca_h5',ident=ident))
+        except (ValueError,ArithmeticError,KeyError) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    return render_template('adempimenti/banca_h5.html',c=c,s=stato_banca(ident),
+        giornali=[giornale_partita(r) for r in partitario(ident)],abilitato=abilitato,errore=errore)
