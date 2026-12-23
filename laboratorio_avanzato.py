@@ -265,3 +265,75 @@ def pos():
         dettagli={c.id:json.loads(c.righe_json) for c in comande},
         prenotazioni=Prenotazione.query.filter_by(stato='in_casa').all(),
         prodotti=ProdottoPosLab.query.order_by(ProdottoPosLab.nome).all(),tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH7Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH7Lab.id.desc()).limit(20).all()],metodi=METODI,riepilogo=riepilogo_pos(),abilitato=abilitato,errore=errore)
+
+
+@bp.route('/laboratorio-avanzato/gruppi',methods=['GET','POST'])
+def gruppi():
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+    from models import GruppoLab, Prenotazione, RoomingGruppoLab, TentativoH4Lab
+    from servizi_h4_h9 import (crea_gruppo,collega_gruppo,conferma_gruppo,importa_rooming,
+        movimento_gruppo,prenotazioni_gruppo,ripartizione_gruppo,trova)
+    from hotel import Errore, blocca_spazio
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            blocca_spazio()
+            a=request.form.get('azione')
+            ident=request.form.get('id',type=int)
+            if a=='crea':
+                crea_gruppo(request.form.get('nome'),request.form.get('referente'),
+                    date.fromisoformat(request.form['arrivo']),date.fromisoformat(request.form['partenza']),date.fromisoformat(request.form['opzione']))
+            elif a=='collega':
+                collega_gruppo(ident,request.form.get('prenotazione',type=int))
+            elif a=='conferma':
+                conferma_gruppo(ident,date.today())
+            elif a=='rooming':
+                importa_rooming(ident,request.form.get('csv',''))
+            elif a in ('checkin','checkout'):
+                movimento_gruppo(ident,a)
+            elif a=='verifica':
+                gruppo=trova(GruppoLab,ident)
+                ps=prenotazioni_gruppo(ident)
+                r=ripartizione_gruppo(ident)
+                room=RoomingGruppoLab.query.filter_by(gruppo_id=ident).first()
+                esiti=[]
+                def add(n,atteso,risposta,ok):
+                    esiti.append(dict(indicatore=n,atteso=str(atteso),risposta=str(risposta),punti=25 if ok else 0))
+                def num(k):
+                    try:
+                        x=Decimal(request.form.get(k,'').replace(',','.'))
+                        return x if x.is_finite() else None
+                    except InvalidOperation:
+                        return None
+                add('Gruppo e camere','Almeno 2 camere, 2 notti, gruppo chiuso',gruppo.stato,
+                    gruppo.stato=='chiuso' and len(ps)>=2 and len({p.camera_id for p in ps})==len(ps) and (gruppo.partenza-gruppo.arrivo).days==2)
+                add('Rooming list',sum(p.persone for p in ps),len(json.loads(room.contenuto)) if room else 0,
+                    bool(room) and len(json.loads(room.contenuto))==sum(p.persone for p in ps))
+                add('Conto master',r['master'],request.form.get('master'),r['quadrato'] and r['master']>0 and num('master')==r['master'])
+                personale=sum(x['importo'] for x in r['personali'])
+                add('Conti individuali e checkout',personale,request.form.get('personali'),
+                    r['quadrato'] and personale>0 and num('personali')==personale and all(p.stato=='partita' for p in ps))
+                punti=sum(e['punti'] for e in esiti)
+                db.session.add(TentativoH4Lab(utente_id=g.utente.id,gruppo_id=ident,punti=punti,esiti=json.dumps(esiti)))
+                if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H4').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H4',evidenza=json.dumps(dict(gruppo=ident,punti=punti))))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.gruppi'))
+        except (ValueError,InvalidOperation,KeyError,Errore) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    gruppi=GruppoLab.query.order_by(GruppoLab.id.desc()).all()
+    return render_template('adempimenti/gruppi.html',gruppi=gruppi,oggi=date.today(),abilitato=abilitato,errore=errore,
+        prenotazioni=Prenotazione.query.filter_by(stato='confermata').all(),
+        membri={x.id:prenotazioni_gruppo(x.id) for x in gruppi},
+        conti={x.id:ripartizione_gruppo(x.id) for x in gruppi},
+        rooming={x.gruppo_id:json.loads(x.contenuto) for x in RoomingGruppoLab.query.all()},
+        tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti),gruppo=t.gruppo_id) for t in TentativoH4Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH4Lab.id.desc()).limit(20).all()])
