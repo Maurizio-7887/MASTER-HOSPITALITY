@@ -50,3 +50,9 @@ def pagina():
         db.session.commit()
         return redirect(url_for("laboratorio_avanzato.pagina"))
     return render_template("adempimenti/avanzato.html", documenti=documenti, completato=prova is not None)
+
+
+@bp.route('/laboratorio-avanzato/cassa', methods=['GET', 'POST'])
+def cassa():
+    from cassa_avanzata import pagina as cassa_pagina
+    return cassa_pagina()

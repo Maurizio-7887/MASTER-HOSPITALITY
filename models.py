@@ -486,3 +486,30 @@ class EvidenzaAvanzataLab(PerSpazio, db.Model):
     evidenza = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'blocco'),)
+
+
+class TurnoCassaLab(PerSpazio, db.Model):
+    """Un turno giornaliero LAB per spazio; chiusura immutabile dopo il conteggio."""
+    __tablename__ = 'turni_cassa_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    giorno = db.Column(db.Date, nullable=False)
+    fondo = db.Column(db.Numeric(12, 2), nullable=False)
+    aperto_da = db.Column(db.Integer, nullable=False)
+    aperto_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    chiuso_il = db.Column(db.DateTime)
+    snapshot = db.Column(db.Text)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'giorno'), db.CheckConstraint('fondo >= 0'))
+
+
+class RettificaCassaLab(PerSpazio, db.Model):
+    """Annotazione dopo la chiusura: non riscrive il turno né i pagamenti."""
+    __tablename__ = 'rettifiche_cassa_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    turno_id = db.Column(db.Integer, db.ForeignKey('turni_cassa_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    token = db.Column(db.String(32), nullable=False)
+    metodo = db.Column(db.String(12), nullable=False)
+    importo = db.Column(db.Numeric(12, 2), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'), db.CheckConstraint('importo != 0'))

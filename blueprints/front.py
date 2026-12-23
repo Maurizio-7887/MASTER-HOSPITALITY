@@ -93,6 +93,11 @@ def chiusura_giornata():
         abort(403)
     h.blocca_spazio()
     oggi=date.today()
+    from models import TurnoCassaLab
+    turno_cassa = TurnoCassaLab.query.filter_by(giorno=oggi).first()
+    if turno_cassa and not turno_cassa.snapshot:
+        flash('Turno cassa aperto: conta i contanti e chiudi nel laboratorio H2.', 'err')
+        return redirect(url_for('laboratorio_avanzato.cassa', giorno=oggi))
     if ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
         flash('Giornata già chiusa: i numeri fotografati non cambiano.', 'ok')
     elif any(sospese := in_sospeso(oggi, True)):
@@ -101,9 +106,9 @@ def chiusura_giornata():
     elif not request.form.get('conferma'):
         flash('Conferma la quadratura della giornata.', 'err')
     else:
-        venduto,totale=h.occupazione_notte(oggi)
-        incassi=round(sum(p.importo for p in Pagamento.query.filter_by(data=oggi)),2)
-        db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps({'camere_vendute':venduto,'capacita':totale,'incassi':incassi})))
+        from cassa_avanzata import totali_metodi
+        from fotografia_giornata import fotografia
+        db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps(fotografia(oggi, totali_metodi(oggi)))))
         db.session.commit()
         flash('Chiusura della giornata LAB registrata: nessun invio o registrazione contabile reale.', 'ok')
         _tutor()
