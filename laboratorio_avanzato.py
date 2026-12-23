@@ -574,7 +574,7 @@ def partitario_h5(ident):
     from decimal import Decimal
     from models import ContrattoAgenziaLab,PartitaAgenziaLab
     from servizi_h4_h9 import trova,prenotazioni_agenzia
-    from partitario_h5 import apri,incassa,partitario
+    from partitario_h5 import apri,incassa,partitario,storna_incasso
     if g.spazio.tipo not in ('formazione','demo'):
         abort(403)
     try:
@@ -595,6 +595,8 @@ def partitario_h5(ident):
                 if p.contratto_id!=ident:
                     raise ValueError('Partita di altro contratto.')
                 incassa(p.id,date.fromisoformat(f['data']),f['importo'],f['riferimento'])
+            elif f.get('azione')=='storna_incasso':
+                storna_incasso(int(f['incasso']),ident,f['motivo'],g.utente.id)
             else:
                 raise ValueError('Azione sconosciuta.')
             db.session.commit()
@@ -611,7 +613,7 @@ def banca_h5(ident):
     from datetime import date
     from models import ContrattoAgenziaLab
     from servizi_h4_h9 import trova
-    from partitario_h5 import registra_banca,importa_banca,abbina_banca,storna_banca,stato_banca,partitario,giornale_partita
+    from partitario_h5 import registra_banca,importa_banca,abbina_banca,storna_banca,stato_banca,partitario,giornale_partita,abbina_cumulativo
     if g.spazio.tipo not in ('formazione','demo'):
         abort(403)
     try:
@@ -632,6 +634,8 @@ def banca_h5(ident):
                 importa_banca(request.files['csv'].read(1000001))
             elif a=='abbina':
                 abbina_banca(int(f['movimento']),int(f['incasso']),ident)
+            elif a=='cumulativo':
+                abbina_cumulativo(int(f['movimento']),[int(x) for x in f.getlist('incassi')],ident)
             elif a=='storna':
                 storna_banca(int(f['incasso']),ident,f['motivo'],g.utente.id)
             else:
