@@ -19,6 +19,8 @@ def crea_conto(prenotazione_id, intestatario):
     p = _trova(Prenotazione, prenotazione_id)
     if documento_valido(p.id):
         raise ValueError('Documento originale già emesso.')
+    if ContoPaganteLab.query.filter_by(prenotazione_id=p.id).filter(ContoPaganteLab.chiuso_il.isnot(None)).first():
+        raise ValueError('Ripartizione già chiusa.')
     nome = (intestatario or '').strip()
     if not nome or len(nome) > 120:
         raise ValueError('Intestatario non valido.')
@@ -182,3 +184,47 @@ def quadratura_finale(prenotazione_id):
     r['residuo_incassi'] = r['pagato_non_attribuito'] - sum(c['incassi'] for c in r['conti'])
     r['quadrato'] = bool(r['conti']) and r['servizi_quadrati'] and r['residuo_tassa']==0 and r['residuo_incassi']==0 and sum(c['totale'] for c in r['conti'])==r['totale'] and sum(c['saldo'] for c in r['conti'])==r['saldo']
     return r
+
+
+def chiudi_conti(prenotazione_id):
+    """Emette prospetti individuali LAB, senza creare ricavi o incassi."""
+    import json
+    from datetime import datetime
+    from models import DocumentoPaganteLab, NotteVenduta, QuotaNotteLab
+    from hotel import conto
+    blocca_spazio()
+    p = _trova(Prenotazione, prenotazione_id)
+    conti = ContoPaganteLab.query.filter_by(prenotazione_id=p.id).order_by(ContoPaganteLab.id).all()
+    esistenti = [DocumentoPaganteLab.query.filter_by(conto_id=c.id).first() for c in conti]
+    if conti and all(esistenti):
+        return esistenti
+    if any(esistenti) or any(c.chiuso_il for c in conti):
+        raise ValueError('Chiusura parziale incoerente.')
+    r = quadratura_finale(p.id)
+    if len(conti) < 2 or not r['quadrato'] or any(c['saldo'] != 0 for c in r['conti']):
+        raise ValueError('Servono almeno due conti quadrati e saldati individualmente.')
+    originale = conto(p)
+    notti = NotteVenduta.query.filter_by(prenotazione_id=p.id).order_by(NotteVenduta.data, NotteVenduta.id).all()
+    righe_notti = [x for x in originale['righe'] if x['tipo']=='notte']
+    if len(notti)!=len(righe_notti):
+        raise ValueError('Dettaglio notti non riconciliato.')
+    documenti = []
+    for c, saldo in zip(conti, r['conti']):
+        righe = []
+        for n in notti:
+            q = QuotaNotteLab.query.filter_by(conto_id=c.id, notte_id=n.id).first()
+            if q and q.centesimi:
+                righe.append(dict(descrizione='Pernottamento', data=n.data.isoformat(), centesimi=q.centesimi))
+        for x in r['extra']:
+            q = QuotaAddebitoLab.query.filter_by(conto_id=c.id, addebito_id=x['id']).first()
+            if q and q.centesimi:
+                righe.append(dict(descrizione=x['descrizione'], centesimi=q.centesimi))
+        if sum(x['centesimi'] for x in righe)!=saldo['centesimi']:
+            raise ValueError('Dettaglio individuale non quadrato.')
+        snapshot = dict(saldo, righe=righe, prenotazione=p.id, avviso='SIMULAZIONE DIDATTICA - NON INVIARE')
+        d = DocumentoPaganteLab(conto_id=c.id, numero=f'LAB-H3-{p.id}-{c.id}', snapshot=json.dumps(snapshot, ensure_ascii=False))
+        c.chiuso_il = datetime.utcnow()
+        db.session.add(d)
+        documenti.append(d)
+    db.session.flush()
+    return documenti
