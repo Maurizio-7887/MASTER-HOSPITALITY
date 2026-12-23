@@ -57,3 +57,27 @@ def assegna_extra(addebito_id, conti_ids, valori, proporzionale=False):
         db.session.add(QuotaAddebitoLab(conto_id=c.id, addebito_id=extra.id, centesimi=importo))
     db.session.flush()
     return dict(zip(ids, importi))
+
+
+def riepilogo_extra(prenotazione_id):
+    """Quadratura in centesimi; segnala quote obsolete o non attribuite."""
+    p = _trova(Prenotazione, prenotazione_id)
+    conti = ContoPaganteLab.query.filter_by(prenotazione_id=p.id).order_by(ContoPaganteLab.id).all()
+    saldi = {c.id: 0 for c in conti}
+    righe = []
+    for extra in Addebito.query.filter_by(prenotazione_id=p.id).order_by(Addebito.id).all():
+        totale = int((Decimal(str(extra.totale))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+        quote = QuotaAddebitoLab.query.filter_by(addebito_id=extra.id).all()
+        assegnato = 0
+        for q in quote:
+            if q.conto_id not in saldi:
+                raise ValueError('Quota associata a un conto estraneo al soggiorno.')
+            saldi[q.conto_id] += q.centesimi
+            assegnato += q.centesimi
+        righe.append(dict(id=extra.id, descrizione=extra.descrizione, totale=totale,
+                          assegnato=assegnato, residuo=totale-assegnato,
+                          quadrato=totale==assegnato))
+    return dict(conti=[dict(id=c.id, intestatario=c.intestatario, centesimi=saldi[c.id]) for c in conti],
+                righe=righe, totale=sum(r['totale'] for r in righe),
+                assegnato=sum(saldi.values()), residuo=sum(r['residuo'] for r in righe),
+                quadrato=all(r['quadrato'] for r in righe))
