@@ -60,7 +60,7 @@ def cassa():
 
 @bp.route('/laboratorio-avanzato/conti', methods=['GET', 'POST'])
 def conti():
-    from models import Prenotazione, Addebito, NotteVenduta, ContoPaganteLab, DocumentoPaganteLab
+    from models import Prenotazione, Addebito, NotteVenduta, ContoPaganteLab, DocumentoPaganteLab, TentativoH3Lab
     from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto, assegna_saldo, quadratura_finale, chiudi_conti
     from hotel import blocca_spazio
     if g.spazio.tipo not in ('formazione', 'demo'):
@@ -122,12 +122,18 @@ def conti():
                     funzione(ident, [i for i,v in coppie], [v for i,v in coppie], modo=='quote')
                 else:
                     abort(400)
+                db.session.add(TentativoH3Lab(utente_id=g.utente.id, prenotazione_id=p.id, azione=azione, riuscito=True))
                 db.session.commit()
                 return redirect(url_for('laboratorio_avanzato.conti', prenotazione=p.id))
             r = quadratura_finale(p.id)
         except ValueError as exc:
             db.session.rollback()
             errore = str(exc)
+            if request.method == 'POST':
+                azione_log = request.form.get('azione', '')
+                if azione_log in ('crea','saldo','notti','extra','chiudi','verifica'):
+                    db.session.add(TentativoH3Lab(utente_id=g.utente.id, prenotazione_id=pid, azione=azione_log, riuscito=False, motivo='Validazione non superata'))
+                    db.session.commit()
             r = None
     elif request.method == 'POST':
         abort(400)
