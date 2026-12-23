@@ -137,12 +137,13 @@ def disponibili_per_notte(tipo_id, arrivo, partenza, escludi_id=None):
             continue
         for d in giorni(max(p.arrivo, arrivo), min(p.partenza, partenza)):
             occ[d] += 1
-    return {d: totale - n for d, n in occ.items()}
+    return {d: totale - n - len(camere_bloccate_manutenzione(d, d + timedelta(days=1), tipo_id)) for d, n in occ.items()}
 
 
 def camere_libere(tipo_id, arrivo, partenza, escludi_id=None):
     """Camere della tipologia (tutte se tipo_id è None) senza prenotazioni assegnate nel periodo."""
     prese = {p.camera_id for p in _sovrapposte(arrivo, partenza, escludi_id) if p.camera_id}
+    prese.update(camere_bloccate_manutenzione(arrivo, partenza, tipo_id))
     return [c for c in camere_attive(tipo_id) if c.id not in prese]
 
 
@@ -554,3 +555,15 @@ def occupazione_notte(d):
     n = (db.session.query(db.func.count(NotteVenduta.id)).join(Prenotazione, Prenotazione.id == NotteVenduta.prenotazione_id)
          .filter(Prenotazione.stato.in_(OCCUPANO), NotteVenduta.data == d).scalar() or 0)
     return n, tot
+
+
+def camere_bloccate_manutenzione(arrivo, partenza, tipo_id=None):
+    """Blocchi LAB attivi: nessuna modifica alle prenotazioni esistenti."""
+    from models import ManutenzioneLab
+    from spazi import spazio_corrente
+    attive={c.id for c in camere_attive(tipo_id)}
+    return {m.camera_id for m in ManutenzioneLab.query.filter(
+        ManutenzioneLab.spazio_id==spazio_corrente(),
+        ManutenzioneLab.stato=="aperto",
+        ManutenzioneLab.dal<partenza, ManutenzioneLab.al>arrivo).all()
+        if m.camera_id in attive}
