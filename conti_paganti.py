@@ -211,17 +211,28 @@ def chiudi_conti(prenotazione_id):
     documenti = []
     for c, saldo in zip(conti, r['conti']):
         righe = []
-        for n in notti:
+        for n, originale_notte in zip(notti, righe_notti):
             q = QuotaNotteLab.query.filter_by(conto_id=c.id, notte_id=n.id).first()
             if q and q.centesimi:
-                righe.append(dict(descrizione='Pernottamento', data=n.data.isoformat(), centesimi=q.centesimi))
+                righe.append(dict(descrizione='Pernottamento', data=n.data.isoformat(), centesimi=q.centesimi, aliquota=originale_notte['iva']))
         for x in r['extra']:
             q = QuotaAddebitoLab.query.filter_by(conto_id=c.id, addebito_id=x['id']).first()
             if q and q.centesimi:
-                righe.append(dict(descrizione=x['descrizione'], centesimi=q.centesimi))
+                righe.append(dict(descrizione=x['descrizione'], centesimi=q.centesimi, aliquota=_trova(Addebito, x['id']).iva_pct))
         if sum(x['centesimi'] for x in righe)!=saldo['centesimi']:
             raise ValueError('Dettaglio individuale non quadrato.')
-        snapshot = dict(saldo, righe=righe, prenotazione=p.id, avviso='SIMULAZIONE DIDATTICA - NON INVIARE')
+        gruppi = {}
+        for x in righe:
+            aliquota = Decimal(str(x['aliquota'] or 0))
+            if not aliquota.is_finite() or aliquota < 0:
+                raise ValueError('Aliquota non valida.')
+            gruppi[aliquota] = gruppi.get(aliquota, 0) + x['centesimi']
+            x['aliquota'] = str(aliquota)
+        iva = []
+        for aliquota, lordo in sorted(gruppi.items()):
+            netto = int((Decimal(lordo)/(1+aliquota/100)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+            iva.append(dict(aliquota=str(aliquota), imponibile=netto, imposta=lordo-netto, lordo=lordo))
+        snapshot = dict(saldo, righe=righe, iva=iva, prenotazione=p.id, avviso='SIMULAZIONE DIDATTICA - NON INVIARE')
         d = DocumentoPaganteLab(conto_id=c.id, numero=f'LAB-H3-{p.id}-{c.id}', snapshot=json.dumps(snapshot, ensure_ascii=False))
         c.chiuso_il = datetime.utcnow()
         db.session.add(d)
