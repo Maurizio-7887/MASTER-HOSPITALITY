@@ -380,9 +380,9 @@ def agenzie():
                     except InvalidOperation:
                         return None
                 add('Contratto','Quota 3, release 2, commissione 15%',f'{c.quota}/{c.release}/{c.commissione_pct}',c.quota==3 and c.release==2 and c.commissione_pct==15)
-                add('Prenotazioni attribuite','Almeno un soggiorno concluso',len(r['righe']),bool(r['righe']) and bool(ps))
+                add('Prenotazioni attribuite','Almeno un soggiorno concluso e base corretta',request.form.get('base'),bool(r['righe']) and bool(ps) and num('base')==r['base'])
                 add('Commissione',r['commissione'],request.form.get('commissione'),r['base']>0 and num('commissione')==r['commissione'])
-                add('Netto hotel',r['netto'],request.form.get('netto'),r['base']>0 and num('netto')==r['netto'] and r['base']==r['commissione']+r['netto'])
+                add('Netto hotel',r['netto'],request.form.get('netto'),r['base']>0 and num('netto')==r['netto'] and r['quadrato'] and num('scarto')==r['scarto_arrotondamento'])
                 punti=sum(e['punti'] for e in esiti)
                 db.session.add(TentativoH5Lab(utente_id=g.utente.id,contratto_id=ident,punti=punti,esiti=json.dumps(esiti)))
                 if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H5').first():
