@@ -35,7 +35,13 @@ def pagina():
         atteso = centesimi(json.loads(d.snapshot)["totale"]) - sum(n.importo for n in note)
         if risposta != atteso:
             abort(400, "Sottrai tutte le note di credito dal totale originale, senza sottrarre gli incassi.")
+        from datetime import datetime, timezone
+        from flask import g
         Impostazione.scrivi("avanzato_h1_completato", "1")
+        Impostazione.scrivi("avanzato_h1_evidenza", json.dumps({
+            "utente": g.utente.username, "quando": datetime.now(timezone.utc).isoformat(),
+            "documento": d.numero, "note": [n.numero for n in note], "netto": str(atteso)
+        }))
         db.session.commit()
         return redirect(url_for("laboratorio_avanzato.pagina"))
     return render_template("adempimenti/avanzato.html", documenti=documenti,
