@@ -575,3 +575,78 @@ class TentativoH3Lab(PerSpazio, db.Model):
     riuscito = db.Column(db.Boolean, nullable=False)
     motivo = db.Column(db.String(240), nullable=False, default='')
     creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+# Laboratori H4-H9: registri separati dal PMS storico.
+class GruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'gruppi_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    referente = db.Column(db.String(120), nullable=False)
+    arrivo = db.Column(db.Date, nullable=False)
+    partenza = db.Column(db.Date, nullable=False)
+    opzione_fino = db.Column(db.Date, nullable=False)
+    stato = db.Column(db.String(20), nullable=False, default='opzione')
+    __table_args__ = (db.CheckConstraint('partenza > arrivo'), db.CheckConstraint("stato IN ('opzione','confermato','annullato','chiuso')"))
+
+class GruppoPrenotazioneLab(PerSpazio, db.Model):
+    __tablename__ = 'gruppi_prenotazioni_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id', ondelete='CASCADE'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='RESTRICT'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),)
+
+class ContrattoAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'contratti_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    agenzia = db.Column(db.String(120), nullable=False)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id'), nullable=False)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    quota = db.Column(db.Integer, nullable=False)
+    release = db.Column(db.Integer, nullable=False)
+    commissione_pct = db.Column(db.Numeric(5,2), nullable=False)
+    __table_args__ = (db.CheckConstraint('al > dal'), db.CheckConstraint('quota >= 0 AND release >= 0'), db.CheckConstraint('commissione_pct BETWEEN 0 AND 100'))
+
+class ManutenzioneLab(PerSpazio, db.Model):
+    __tablename__ = 'manutenzioni_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    camera_id = db.Column(db.Integer, db.ForeignKey('camere.id'), nullable=False)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    descrizione = db.Column(db.String(500), nullable=False)
+    assegnatario = db.Column(db.String(120), nullable=False)
+    priorita = db.Column(db.String(20), nullable=False)
+    costo = db.Column(db.Numeric(12,2), nullable=False, default=0)
+    stato = db.Column(db.String(20), nullable=False, default='aperto')
+    __table_args__ = (db.CheckConstraint('al > dal AND costo >= 0'), db.CheckConstraint("priorita IN ('bassa','media','alta')"))
+
+class ComandaLab(PerSpazio, db.Model):
+    __tablename__ = 'comande_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=True)
+    righe_json = db.Column(db.Text, nullable=False)
+    totale = db.Column(db.Numeric(12,2), nullable=False)
+    modalita = db.Column(db.String(20), nullable=False)
+    stato = db.Column(db.String(20), nullable=False, default='aperta')
+    motivo_storno = db.Column(db.String(500), nullable=True)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('totale >= 0'), db.CheckConstraint("modalita IN ('immediato','camera')"))
+
+class ProfiloOspiteLab(PerSpazio, db.Model):
+    __tablename__ = 'profili_ospite_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    ospite_id = db.Column(db.Integer, db.ForeignKey('ospiti.id'), nullable=False)
+    preferenze = db.Column(db.String(500), default='', nullable=False)
+    consenso_marketing = db.Column(db.Boolean, default=False, nullable=False)
+    consenso_il = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id','ospite_id'), db.CheckConstraint('NOT consenso_marketing OR consenso_il IS NOT NULL'))
+
+class ExportIstatLab(PerSpazio, db.Model):
+    __tablename__ = 'export_istat_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    contenuto_csv = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('al > dal'),)
