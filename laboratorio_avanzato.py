@@ -340,3 +340,64 @@ def gruppi():
         documenti={x.id:[dict(numero=d.numero,dati=json.loads(d.snapshot)) for d in documenti_gruppo(x.id)] for x in gruppi},
         rooming={x.gruppo_id:json.loads(x.contenuto) for x in RoomingGruppoLab.query.all()},
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti),gruppo=t.gruppo_id) for t in TentativoH4Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH4Lab.id.desc()).limit(20).all()])
+
+
+@bp.route('/laboratorio-avanzato/agenzie',methods=['GET','POST'])
+def agenzie():
+    from datetime import date
+    from decimal import Decimal, InvalidOperation
+    from models import ContrattoAgenziaLab, TipoCamera, Prenotazione, TentativoH5Lab
+    from servizi_h4_h9 import crea_contratto,collega_agenzia,disponibilita_agenzia,rendiconto_agenzia,prenotazioni_agenzia,trova
+    from hotel import Errore,blocca_spazio
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            blocca_spazio()
+            a=request.form.get('azione')
+            ident=request.form.get('id',type=int)
+            if a=='crea':
+                crea_contratto(request.form.get('agenzia'),request.form.get('tipo',type=int),
+                    date.fromisoformat(request.form['dal']),date.fromisoformat(request.form['al']),
+                    int(request.form['quota']),int(request.form['release']),Decimal(request.form['pct']))
+            elif a=='collega':
+                collega_agenzia(ident,request.form.get('prenotazione',type=int),date.today())
+            elif a=='verifica':
+                c=trova(ContrattoAgenziaLab,ident)
+                r=rendiconto_agenzia(ident)
+                ps=prenotazioni_agenzia(ident)
+                esiti=[]
+                def add(n,atteso,risposta,ok):
+                    esiti.append(dict(indicatore=n,atteso=str(atteso),risposta=str(risposta),punti=25 if ok else 0))
+                def num(k):
+                    try:
+                        x=Decimal(request.form.get(k,'').replace(',','.'))
+                        return x if x.is_finite() else None
+                    except InvalidOperation:
+                        return None
+                add('Contratto','Quota 3, release 2, commissione 15%',f'{c.quota}/{c.release}/{c.commissione_pct}',c.quota==3 and c.release==2 and c.commissione_pct==15)
+                add('Prenotazioni attribuite','Almeno un soggiorno concluso',len(r['righe']),bool(r['righe']) and bool(ps))
+                add('Commissione',r['commissione'],request.form.get('commissione'),r['base']>0 and num('commissione')==r['commissione'])
+                add('Netto hotel',r['netto'],request.form.get('netto'),r['base']>0 and num('netto')==r['netto'] and r['base']==r['commissione']+r['netto'])
+                punti=sum(e['punti'] for e in esiti)
+                db.session.add(TentativoH5Lab(utente_id=g.utente.id,contratto_id=ident,punti=punti,esiti=json.dumps(esiti)))
+                if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H5').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H5',evidenza=json.dumps(dict(contratto=ident,punti=punti))))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.agenzie'))
+        except (ValueError,InvalidOperation,KeyError,Errore) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    contratti=ContrattoAgenziaLab.query.order_by(ContrattoAgenziaLab.id.desc()).all()
+    return render_template('adempimenti/agenzie.html',contratti=contratti,tipi=TipoCamera.query.all(),
+        prenotazioni=Prenotazione.query.filter_by(stato='confermata').all(),abilitato=abilitato,errore=errore,
+        disponibilita={c.id:disponibilita_agenzia(c.id,date.today()) for c in contratti},
+        rendiconti={c.id:rendiconto_agenzia(c.id) for c in contratti},
+        associati={c.id:prenotazioni_agenzia(c.id) for c in contratti},
+        tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH5Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH5Lab.id.desc()).limit(20).all()])
