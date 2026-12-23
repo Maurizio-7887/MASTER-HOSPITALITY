@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% block titolo %}Partitario H5{% endblock %}{% block corpo %}
-<h1>Partitario agenzia — {{c.agenzia}}</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<p><a class="btn" href="{{url_for('laboratorio_avanzato.banca_h5',ident=c.id)}}">Riconciliazione bancaria</a></p><h1>Partitario agenzia — {{c.agenzia}}</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
 {% if errore %}<p role="alert">{{errore}}</p>{% endif %}
 <p>Virgilio: apri una partita per un soggiorno concluso. Indica scadenza, aliquota IVA didattica e fonte. Registra gli incassi con riferimento bancario univoco. Le aliquote ufficiali sono DA VERIFICARE.</p>
 {% if abilitato %}<form method="post" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="apri"><label>Prenotazione<select name="prenotazione" required>{% for p in prenotazioni %}<option value="{{p.id}}">{{p.codice}}</option>{% endfor %}</select></label><label>Scadenza<input type="date" name="scadenza" required></label><label>IVA commissione %<input type="number" name="aliquota" min="0" max="100" step="0.01" required></label><label>Fonte o ipotesi didattica<input name="fonte" required maxlength="200"></label><button>Apri partita</button></form>{% endif %}
