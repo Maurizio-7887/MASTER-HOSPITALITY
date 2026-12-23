@@ -404,3 +404,26 @@ def rendiconto_agenzia(ident):
     return dict(righe=righe,base=sum((Decimal(str(r['base'])) for r in righe),Decimal(0)),
         commissione=sum((Decimal(str(r['commissione'])) for r in righe),Decimal(0)),
         netto=sum((Decimal(str(r['netto'])) for r in righe),Decimal(0)))
+
+
+def duplicati_ospite(ident):
+    from operazioni_h4_h9 import chiave_ospite
+    o=trova(Ospite,ident)
+    chiave=chiave_ospite(o.email or "",o.nome or "",o.cognome or "")
+    return [x for x in Ospite.query.filter(Ospite.id!=o.id).all()
+        if chiave_ospite(x.email or "",x.nome or "",x.cognome or "")==chiave
+        or ((o.nome or "").strip().casefold(),o.cognome.strip().casefold())==
+           ((x.nome or "").strip().casefold(),x.cognome.strip().casefold())]
+
+def consenso_ospite_lab(ident,preferenza,consenso,utente_id):
+    from models import EventoConsensoH8Lab, Utente
+    blocca_spazio()
+    trova(Utente,utente_id)
+    o=trova(Ospite,ident)
+    precedente=ProfiloOspiteLab.query.filter_by(ospite_id=ident).first()
+    cambiato=precedente is None or precedente.consenso_marketing!=consenso
+    p=aggiorna_profilo(ident,preferenza,consenso)
+    if cambiato:
+        p.consenso_il=datetime.utcnow()
+        salva(EventoConsensoH8Lab(ospite_id=ident,utente_id=utente_id,consenso=consenso))
+    return p
