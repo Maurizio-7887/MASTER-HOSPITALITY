@@ -439,3 +439,23 @@ def consenso_ospite_lab(ident,preferenza,consenso,utente_id):
         p.consenso_il=datetime.utcnow()
         salva(EventoConsensoH8Lab(ospite_id=ident,utente_id=utente_id,consenso=consenso))
     return p
+
+
+def disponibilita_diretta(tipo_id,dal,al,oggi,escludi_id=None):
+    """Disponibilità fisica al netto dei contingenti non ancora rilasciati."""
+    from hotel import disponibili_per_notte
+    from datetime import timedelta
+    fisiche=disponibili_per_notte(tipo_id,dal,al,escludi_id)
+    contratti=ContrattoAgenziaLab.query.filter(
+        ContrattoAgenziaLab.tipo_id==tipo_id,
+        ContrattoAgenziaLab.dal<al,ContrattoAgenziaLab.al>dal).all()
+    riservate={d:0 for d in fisiche}
+    for c in contratti:
+        ps=prenotazioni_agenzia(c.id)
+        for d in riservate:
+            if c.dal<=d<c.al and oggi<=d-timedelta(days=c.release):
+                vendute=sum(p.arrivo<=d<p.partenza and p.stato in ("confermata","in_casa","partita") for p in ps)
+                riservate[d]+=max(0,c.quota-vendute)
+    return {d:dict(fisiche=max(0,n),riservate=riservate[d],
+                   vendibili=max(0,n-riservate[d]),deficit=max(0,riservate[d]-n))
+            for d,n in fisiche.items()}
