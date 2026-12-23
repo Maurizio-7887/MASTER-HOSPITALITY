@@ -49,6 +49,9 @@ def create_app(config=None):
             return redirect(url_for('front.housekeeping'))
         return redirect(url_for('front.cruscotto'))
 
+    from monitoraggio import bp as monitoraggio_bp   # avanzamento per il pannello docente centrale
+    app.register_blueprint(monitoraggio_bp)
+
     @app.route('/salute')
     def salute():
         return jsonify({'ok': True})
