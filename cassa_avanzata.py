@@ -26,6 +26,9 @@ def totali_metodi(giorno):
     out = {k: Decimal('0.00') for k in METODI}
     for p in Pagamento.query.filter_by(data=giorno).all():
         out[p.metodo if p.metodo in out else 'altro'] += centesimi(p.importo)
+    from models import MovimentoPosLab
+    for p in MovimentoPosLab.query.filter_by(giorno=giorno).all():
+        out[p.metodo if p.metodo in out else 'altro'] += centesimi(p.importo)
     return out
 
 
