@@ -9,6 +9,21 @@
 {% if s.sostituisce %}<p>Sostituisce il documento annullato <b>{{ s.sostituisce }}</b>.</p>{% endif %}
 {% if d and s.tipo_documento %}<p>Tipo: {{s.tipo_documento}} · Cliente: {{s.cliente_fiscale.nome}}</p>{% if s.tipo_documento == "elettronica" %}<a class="btn sec" href="?doc={{d.id}}&amp;formato=xml">Scarica XML didattico (non FatturaPA)</a>{% endif %}{% endif %}
 {% if d %}<p>Emesso il {{d.data|dt}}. Importi congelati: non cambiano con il listino.</p><button class="sec" onclick="print()">Stampa copia NON FISCALE</button>
+{% if s.tipo_documento in ('fattura','elettronica') %}
+<section><h3>Note di credito LAB</h3><p>SIMULAZIONE DIDATTICA - NON INVIARE. La nota non modifica la fattura originale e non registra un rimborso.</p>
+{% for n in note_credito %}<p>{{n.numero}} · {{n.data|dt}} · {{n.importo|euro(2)}} · {{n.motivo}}</p>{% endfor %}
+<p>Residuo servizi accreditabile: {{(s.servizi - (note_credito|sum(attribute='importo')|float))|euro(2)}}</p>
+{% if valido and valido.id == d.id and not rettifica %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="credito">
+<label>Importo da accreditare (IVA inclusa, esclusa tassa soggiorno)</label><input name="importo" type="number" min="0.01" step="0.01" required>
+<label>Motivazione</label><input name="motivo" maxlength="240" required><button>Registra nota di credito LAB</button></form>{% endif %}</section>
+{% endif %}
+{% if s.tipo_documento == 'elettronica' %}
+<section><h3>Esiti simulati</h3><p>Virgilio: esercitati a registrare un esito. Non è una ricevuta SdI e non avviene alcuna trasmissione.</p>
+{% for e in esiti_fiscali %}<p>{{e.creato_il|dt}} · {{e.stato}} · {{e.motivo}}</p>{% endfor %}
+{% if valido and valido.id == d.id and not rettifica %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="esito">
+<label>Esito</label><select name="stato"><option value="accettato">Accettato (simulato)</option><option value="scartato">Scartato (simulato)</option></select>
+<label>Motivazione dell'esito</label><input name="motivo" maxlength="240" required><button>Registra esito LAB</button></form>{% endif %}</section>{% endif %}
 {% if rettifica %}<p class="critico">Annullo simulato il {{rettifica.data|dt}}: {{rettifica.motivo}}. Il documento originale resta archiviato e non conta nei totali.</p>
 {% else %}<details><summary>C’è un errore? Annulla e correggi</summary><p>Un documento emesso non si cancella e non si modifica: si annulla scrivendo il motivo. Poi correggi il conto, lo riporti a saldo zero ed emetti un documento sostitutivo con un numero nuovo.</p><form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="rettifica"><label>Motivo dell’annullo</label><input name="motivo" required maxlength="240" placeholder="es. manca una cena addebitata al tavolo"><button class="sec">Annulla il documento</button></form></details>{% endif %}
 {% else %}{% if p.alloggiati|length != p.persone %}<p class="critico">Mancano schedine; importo dell’imposta stimato. Documento non emettibile.</p>{% endif %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><fieldset><legend>Virgilio — scegli il documento</legend><p>Per un cliente privato puoi esercitarti con il documento commerciale; per la fattura registra anche i dati fiscali fittizi. Nessun invio esterno.</p>
