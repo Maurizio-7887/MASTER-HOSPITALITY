@@ -461,3 +461,65 @@ def ospiti():
         eventi=EventoConsensoH8Lab.query.filter_by(ospite_id=o.id).order_by(EventoConsensoH8Lab.id.desc()).all() if o else [],
         abilitato=abilitato,errore=errore,
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH8Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH8Lab.id.desc()).limit(20).all()])
+
+
+@bp.route('/laboratorio-avanzato/statistiche',methods=['GET','POST'])
+def statistiche_h9():
+    from datetime import date,timedelta
+    from decimal import Decimal,InvalidOperation,ROUND_HALF_UP
+    from flask import Response
+    import csv,io
+    from models import ExportIstatLab,TentativoH9Lab
+    from statistiche_h9 import giornaliero,esporta,CAMPI
+    from servizi_h4_h9 import trova
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    righe=[]
+    dal=date.today()-timedelta(days=7)
+    al=date.today()
+    try:
+        if request.args.get('download'):
+            x=trova(ExportIstatLab,request.args.get('download',type=int))
+            return Response(x.contenuto_csv,mimetype='text/csv',headers={'Content-Disposition':f'attachment; filename=SIMULAZIONE_H9_{x.id}.csv'})
+        if request.method=='POST':
+            if not abilitato or not _csrf_ok():
+                abort(403)
+            a=request.form.get('azione')
+            if a=='export':
+                x=esporta(date.fromisoformat(request.form['dal']),date.fromisoformat(request.form['al']))
+            elif a=='verifica':
+                x=trova(ExportIstatLab,request.form.get('id',type=int))
+                rr=list(csv.DictReader(io.StringIO(x.contenuto_csv),delimiter=';'))
+                if not rr or not set(CAMPI).issubset(rr[0]):
+                    raise ValueError('Export H9 non valido.')
+                cap=sum(int(r['disponibili']) for r in rr)
+                occ=sum(int(r['occupate']) for r in rr)
+                pct=(Decimal(occ)*100/cap).quantize(Decimal('.01'),rounding=ROUND_HALF_UP) if cap else Decimal(0)
+                esiti=[]
+                for k,atteso in [('arrivi',sum(int(r['arrivi']) for r in rr)),('italiani',sum(int(r['italiani']) for r in rr)),('stranieri',sum(int(r['stranieri']) for r in rr)),('occupazione',pct)]:
+                    risposta=request.form.get(k,'')
+                    try:
+                        n=Decimal(risposta.replace(',','.'))
+                        ok=n.is_finite() and n==atteso
+                    except InvalidOperation:
+                        ok=False
+                    esiti.append(dict(indicatore=k,atteso=str(atteso),risposta=risposta,punti=25 if ok else 0))
+                punti=sum(e['punti'] for e in esiti)
+                db.session.add(TentativoH9Lab(utente_id=g.utente.id,export_id=x.id,punti=punti,esiti=json.dumps(esiti)))
+                if punti==100 and occ>0 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H9').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H9',evidenza=json.dumps(dict(export=x.id,punti=punti))))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.statistiche_h9',dal=x.dal.isoformat(),al=x.al.isoformat()))
+        dal=date.fromisoformat(request.args.get('dal',dal.isoformat()))
+        al=date.fromisoformat(request.args.get('al',al.isoformat()))
+        righe=giornaliero(dal,al)
+    except (ValueError,InvalidOperation,KeyError) as exc:
+        db.session.rollback()
+        errore=str(exc)
+    return render_template('adempimenti/statistiche_h9.html',dal=dal,al=al,righe=righe,errore=errore,abilitato=abilitato,
+        exports=ExportIstatLab.query.order_by(ExportIstatLab.id.desc()).all(),
+        tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH9Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH9Lab.id.desc()).limit(20).all()])
