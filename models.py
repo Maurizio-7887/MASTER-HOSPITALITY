@@ -659,3 +659,14 @@ class ConsuntivoManutenzioneLab(PerSpazio, db.Model):
     costo = db.Column(db.Numeric(12,2), nullable=False)
     chiuso_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','intervento_id'), db.CheckConstraint('costo >= 0'))
+
+
+class TentativoH6Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h6_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    intervento_id = db.Column(db.Integer, db.ForeignKey('manutenzioni_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
