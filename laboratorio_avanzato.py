@@ -273,7 +273,7 @@ def gruppi():
     from decimal import Decimal, InvalidOperation
     from models import GruppoLab, Prenotazione, RoomingGruppoLab, TentativoH4Lab
     from servizi_h4_h9 import (crea_gruppo,collega_gruppo,conferma_gruppo,importa_rooming,
-        movimento_gruppo,prenotazioni_gruppo,ripartizione_gruppo,trova)
+        movimento_gruppo,prenotazioni_gruppo,ripartizione_gruppo,trova,contabilizza_gruppo,documenti_gruppo)
     from hotel import Errore, blocca_spazio
     if g.spazio.tipo not in ('formazione','demo'):
         abort(403)
@@ -297,6 +297,8 @@ def gruppi():
                 importa_rooming(ident,request.form.get('csv',''))
             elif a in ('checkin','checkout'):
                 movimento_gruppo(ident,a)
+            elif a=='contabilizza':
+                contabilizza_gruppo(ident)
             elif a=='verifica':
                 gruppo=trova(GruppoLab,ident)
                 ps=prenotazioni_gruppo(ident)
@@ -318,7 +320,7 @@ def gruppi():
                 add('Conto master',r['master'],request.form.get('master'),r['quadrato'] and r['master']>0 and num('master')==r['master'])
                 personale=sum(x['importo'] for x in r['personali'])
                 add('Conti individuali e checkout',personale,request.form.get('personali'),
-                    r['quadrato'] and personale>0 and num('personali')==personale and all(p.stato=='partita' for p in ps))
+                    bool(documenti_gruppo(ident)) and r['quadrato'] and personale>0 and num('personali')==personale and all(p.stato=='partita' for p in ps))
                 punti=sum(e['punti'] for e in esiti)
                 db.session.add(TentativoH4Lab(utente_id=g.utente.id,gruppo_id=ident,punti=punti,esiti=json.dumps(esiti)))
                 if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H4').first():
@@ -335,5 +337,6 @@ def gruppi():
         prenotazioni=Prenotazione.query.filter_by(stato='confermata').all(),
         membri={x.id:prenotazioni_gruppo(x.id) for x in gruppi},
         conti={x.id:ripartizione_gruppo(x.id) for x in gruppi},
+        documenti={x.id:[dict(numero=d.numero,dati=json.loads(d.snapshot)) for d in documenti_gruppo(x.id)] for x in gruppi},
         rooming={x.gruppo_id:json.loads(x.contenuto) for x in RoomingGruppoLab.query.all()},
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti),gruppo=t.gruppo_id) for t in TentativoH4Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH4Lab.id.desc()).limit(20).all()])
