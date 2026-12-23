@@ -61,7 +61,7 @@ def cassa():
 @bp.route('/laboratorio-avanzato/conti', methods=['GET', 'POST'])
 def conti():
     from models import Prenotazione, Addebito, NotteVenduta
-    from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto
+    from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto, assegna_saldo, quadratura_finale
     from hotel import blocca_spazio
     if g.spazio.tipo not in ('formazione', 'demo'):
         abort(403)
@@ -82,6 +82,11 @@ def conti():
                 azione = request.form.get('azione')
                 if azione == 'crea':
                     crea_conto(p.id, request.form.get('nome'))
+                elif azione == 'saldo':
+                    r = riepilogo_conto(p.id)
+                    tasse = [int(request.form.get('t_'+str(c['id']), '0')) for c in r['conti']]
+                    incassi = [int(request.form.get('i_'+str(c['id']), '0')) for c in r['conti']]
+                    assegna_saldo(p.id, tasse, incassi)
                 elif azione in ('notti','extra'):
                     modello = NotteVenduta if azione == 'notti' else Addebito
                     ident = request.form.get('riga', type=int)
@@ -102,7 +107,7 @@ def conti():
                     abort(400)
                 db.session.commit()
                 return redirect(url_for('laboratorio_avanzato.conti', prenotazione=p.id))
-            r = riepilogo_conto(p.id)
+            r = quadratura_finale(p.id)
         except ValueError as exc:
             db.session.rollback()
             errore = str(exc)
