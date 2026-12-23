@@ -46,6 +46,8 @@ def create_app(config=None):
     from blueprints import front, report, revenue, struttura, adempimenti
     for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp):
         app.register_blueprint(bp)
+    from laboratorio_avanzato import bp as avanzato_bp
+    app.register_blueprint(avanzato_bp)
     accesso.proteggi(app)
 
     import spazi  # noqa: F401  (filtro automatico per spazio di lavoro)
