@@ -59,3 +59,21 @@ def importo_credito(importo, originale, gia_accreditato):
     if valore <= 0 or valore > residuo:
         raise ValueError("La nota deve essere positiva e non superare il residuo.")
     return valore
+
+
+def ripartizione_credito(importo, aliquota, gruppi, precedenti):
+    """Calcolo per una sola aliquota originale, senza ripartizioni arbitrarie."""
+    ali = centesimi(aliquota)
+    gruppo = next((g for g in gruppi if centesimi(g["aliquota"]) == ali), None)
+    if gruppo is None or ali < 0:
+        raise ValueError("Scegli una delle aliquote della fattura originale.")
+    lordo = importo_credito(importo, gruppo["lordo"],
+                            sum((centesimi(p["lordo"]) for p in precedenti), Decimal(0)))
+    # Differenza cumulativa: anche l'ultima nota assorbe gli arrotondamenti.
+    prima = sum((centesimi(p["lordo"]) for p in precedenti), Decimal(0))
+    imponibile_prima = sum((centesimi(p["imponibile"]) for p in precedenti), Decimal(0))
+    cumulato = prima + lordo
+    imponibile_cumulato = (centesimi(gruppo["imponibile"]) if cumulato == centesimi(gruppo["lordo"])
+                           else centesimi(cumulato / (1 + ali / 100)))
+    imponibile = imponibile_cumulato - imponibile_prima
+    return dict(aliquota=ali, lordo=lordo, imponibile=imponibile, iva=lordo-imponibile)
