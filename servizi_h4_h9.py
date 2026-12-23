@@ -123,7 +123,7 @@ def archivia_statistiche(dal,al,capacita,presenze):
     return salva(ExportIstatLab(dal=dal,al=al,contenuto_csv=out.getvalue()))
 
 
-def chiudi_comanda(ident):
+def chiudi_comanda(ident,metodo=None):
     from hotel import aggiungi_addebito
     blocca_spazio()
     c=trova(ComandaLab,ident)
@@ -141,6 +141,8 @@ def chiudi_comanda(ident):
         for i,r in enumerate(righe,1):
             aggiungi_addebito(p,f"POS LAB {c.id}/{i} "+testo(r.get("descrizione"),80),
                 float(denaro(r["prezzo"])),r["quantita"],reparto="ristorante",iva=float(r["iva"]))
+    if c.modalita=="immediato":
+        registra_movimento_pos(c,metodo,"incasso")
     c.stato="chiusa"
     db.session.flush()
     return c
@@ -161,6 +163,12 @@ def storna_comanda(ident,motivo):
         for i,r in enumerate(json.loads(c.righe_json),1):
             aggiungi_addebito(p,f"STORNO POS LAB {c.id}/{i}",-float(denaro(r["prezzo"])),
                 r["quantita"],reparto="ristorante",iva=float(r["iva"]))
+    if c.modalita=="immediato":
+        from models import MovimentoPosLab
+        originale=MovimentoPosLab.query.filter_by(comanda_id=c.id,tipo="incasso").first()
+        if not originale:
+            raise ValueError("Incasso originale mancante.")
+        registra_movimento_pos(c,originale.metodo,"storno")
     c.stato="stornata"
     c.motivo_storno=motivo
     db.session.flush()
@@ -227,3 +235,16 @@ def scostamento_manutenzione(m):
     delta=c.costo-m.costo
     return dict(preventivo=m.costo,consuntivo=c.costo,delta=delta,
         percentuale=round(delta*100/m.costo,2) if m.costo else None)
+
+
+def registra_movimento_pos(c,metodo,tipo):
+    from datetime import date
+    from models import MovimentoPosLab, TurnoCassaLab, ChiusuraGiornataLab, METODI
+    oggi=date.today()
+    turno=TurnoCassaLab.query.filter_by(giorno=oggi).first()
+    if not turno or turno.snapshot or ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
+        raise ValueError("Serve un turno di cassa aperto e giornata non chiusa.")
+    if metodo not in METODI or c.totale<=0 or tipo not in ("incasso","storno"):
+        raise ValueError("Movimento POS non valido.")
+    return salva(MovimentoPosLab(comanda_id=c.id,giorno=oggi,metodo=metodo,tipo=tipo,
+        importo=c.totale if tipo=="incasso" else -c.totale))
