@@ -800,3 +800,19 @@ class IncassoAgenziaLab(PerSpazio, db.Model):
     importo = db.Column(db.Numeric(12,2), nullable=False)
     riferimento = db.Column(db.String(120), nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','riferimento'),db.CheckConstraint('importo > 0'))
+
+
+class MovimentoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'movimenti_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    data = db.Column(db.Date, nullable=False)
+    riferimento = db.Column(db.String(120), nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','riferimento'),db.CheckConstraint('importo > 0'))
+
+class AbbinamentoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'abbinamenti_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','movimento_id'),db.UniqueConstraint('spazio_id','incasso_id'))
