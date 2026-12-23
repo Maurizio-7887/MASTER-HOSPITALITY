@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block titolo %}H6 Manutenzione{% endblock %}{% block corpo %}
+{% extends 'base.html' %}{% block titolo %}H6 Manutenzione<section class="card"><h2>Virgilio — verifica e riprova</h2><p>Calcola consuntivo meno preventivo; dividi lo scostamento per il preventivo e moltiplica per 100. Quattro indicatori da 25 punti. Completi H6 solo a 100.</p>{% for t in tentativi %}<h3>Intervento {{t.intervento}} — {{t.punti}}/100</h3>{% for e in t.esiti %}<p>{{e.indicatore}}: {{e.punti}}/25 · Hai inserito {{e.risposta}} · Atteso {{e.atteso}}</p>{% endfor %}{% endfor %}</section>{% endblock %}{% block corpo %}
 <h1>H6 — Manutenzione camere</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
 <a href="{{url_for('laboratorio_avanzato.pagina')}}">Torna ai laboratori</a>
 {% if errore %}<p role="alert">{{errore}}</p>{% endif %}
@@ -15,5 +15,5 @@
 {% if scostamenti[m.id] %}{% set s=scostamenti[m.id] %}<p>Consuntivo {{s.consuntivo}} € · Scostamento {{s.delta}} € · {% if s.percentuale is not none %}{{s.percentuale}}%{% else %}percentuale non applicabile{% endif %}</p>{% endif %}{% for p in alternative[m.id] %}<p>Prenotazione {{p.prenotazione}}: alternative ID {{p.alternative|join(', ') or 'nessuna disponibile'}}</p>{% endfor %}
 {% if abilitato %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{m.id}}">
 {% if m.stato=='aperto' %}<input type="hidden" name="azione" value="chiudi"><label>Costo consuntivo<input name="costo" type="number" min="0" step="0.01" required></label><button>Chiudi intervento</button>
-{% else %}<input type="hidden" name="azione" value="verifica"><label>Costo finale in euro<input name="risposta" required></label><button>Verifica</button>{% endif %}</form>{% endif %}</section>{% endfor %}
+{% else %}<input type="hidden" name="azione" value="verifica"><label>Costo finale in euro<input name="consuntivo" required></label><label>Scostamento euro<input name="delta" required></label><label>Scostamento percentuale<input name="percentuale" required></label><button>Verifica</button>{% endif %}</form>{% endif %}</section>{% endfor %}
 {% endblock %}
