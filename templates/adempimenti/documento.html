@@ -15,6 +15,7 @@
 <p>Residuo servizi accreditabile: {{(s.servizi - (note_credito|sum(attribute='importo')|float))|euro(2)}}</p>
 {% if valido and valido.id == d.id and not rettifica %}
 <form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="credito">
+<label>Aliquota IVA originale</label><select name="aliquota" required>{% for r in s.iva %}<option value="{{r.aliquota}}">{{r.aliquota}}% — lordo originale {{r.lordo|euro(2)}}</option>{% endfor %}</select>
 <label>Importo da accreditare (IVA inclusa, esclusa tassa soggiorno)</label><input name="importo" type="number" min="0.01" step="0.01" required>
 <label>Motivazione</label><input name="motivo" maxlength="240" required><button>Registra nota di credito LAB</button></form>{% endif %}</section>
 {% endif %}
