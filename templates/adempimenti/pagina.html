@@ -14,4 +14,11 @@
 {% if docs %}<p><b>Documenti validi: {{totali.n}} · totale {{totali.totale|euro(2)}}</b>, di cui imposta di soggiorno {{totali.tassa|euro(2)}}.{% if totali.annullati %} I {{totali.annullati}} annullati restano in elenco ma non contano nel totale.{% endif %}</p>{% endif %}
 <p><a class="btn" href="?mese={{da.strftime('%Y-%m')}}&anno={{anno}}&formato=documenti">Registro documenti CSV</a></p></div>
 <div class="card"><h2>Imposta di soggiorno · prospetto annuale {{anno}}</h2><p>Riepilogo per trimestre dei check-out effettivi. La cifra per soggiorni senza documento è una stima alle tariffe correnti: verificare tariffe, esenzioni e versamenti comunali. Non inviare come dichiarazione ufficiale.</p><table><tr><th>Trimestre</th><th>Pernottamenti</th><th>Notti tassate</th><th>Persone esenti</th><th>Imposta</th><th>Soggiorni stimati</th></tr>{% for r in imp %}<tr><td>{{r.trimestre}}</td><td>{{r.pernottamenti}}</td><td>{{r.tassati}}</td><td>{{r.esenti}}</td><td>{{r.importo|euro(2)}}</td><td>{{r.stimati}}</td></tr>{% endfor %}</table><p><a class="btn" href="?mese={{da.strftime('%Y-%m')}}&anno={{anno}}&formato=imposta">Scarica prospetto annuale CSV</a> <a href="/imposta-soggiorno">Riepilogo mensile</a></p></div>
+<div class="card"><h2>Riconciliazione documentale LAB</h2>
+<p>Documenti validi del periodo: {{totali.totale|euro(2)}}.</p>
+<p>Note di credito emesse nel periodo (servizi IVA inclusa): {{totali.credito_servizi|euro(2)}}.</p>
+<p><b>Netto documentale: {{totali.netto_documentale|euro(2)}}</b></p>
+<p>Virgilio: sottrai le note di credito dai documenti validi. Il risultato non rappresenta gli incassi di cassa. La tassa di soggiorno non viene rettificata da queste note. Riepilogo lordo didattico, non liquidazione IVA.</p>
+<a class="btn sec" href="?mese={{da.strftime('%Y-%m')}}&amp;anno={{anno}}&amp;formato=note_credito">Scarica registro note di credito LAB</a>
+<p>SIMULAZIONE DIDATTICA - NON INVIARE</p></div>
 {% endblock %}
