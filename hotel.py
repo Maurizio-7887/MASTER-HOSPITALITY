@@ -52,6 +52,9 @@ def blocca_conto_emesso(p):
     blocca_spazio()
     if p.id and documento_valido(p.id):
         raise Errore('Documento LAB emesso: conto congelato. Usa la rettifica simulata.')
+    from models import ContoPaganteLab
+    if p.id and ContoPaganteLab.query.filter_by(prenotazione_id=p.id).filter(ContoPaganteLab.chiuso_il.isnot(None)).first():
+        raise Errore('Prospetti H3 emessi: conto congelato per conservare la quadratura didattica.')
 
 
 def par(chiave):
