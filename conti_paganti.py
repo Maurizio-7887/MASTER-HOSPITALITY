@@ -108,3 +108,40 @@ def assegna_notte(notte_id, conti_ids, valori, proporzionale=False):
         db.session.add(QuotaNotteLab(conto_id=c.id, notte_id=notte.id, centesimi=importo))
     db.session.flush()
     return dict(zip(ids, importi))
+
+
+def riepilogo_conto(prenotazione_id):
+    """Riconcilia notti ed extra con il conto PMS; tassa e incassi restano separati."""
+    from models import NotteVenduta, QuotaNotteLab
+    from hotel import conto
+    p = _trova(Prenotazione, prenotazione_id)
+    if p.stato in ('cancellata', 'no_show', 'preventivo') or documento_valido(p.id):
+        raise ValueError('Soggiorno non disponibile per ripartizione.')
+    def cent(v):
+        return int((Decimal(str(v))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    r = riepilogo_extra(p.id)
+    saldi = {c['id']: c for c in r['conti']}
+    notti = []
+    for n in NotteVenduta.query.filter_by(prenotazione_id=p.id).order_by(NotteVenduta.data, NotteVenduta.id).all():
+        totale = cent(n.prezzo)
+        assegnato = 0
+        for q in QuotaNotteLab.query.filter_by(notte_id=n.id).all():
+            if q.conto_id not in saldi:
+                raise ValueError('Quota notte estranea al soggiorno.')
+            saldi[q.conto_id]['centesimi'] += q.centesimi
+            assegnato += q.centesimi
+        notti.append(dict(id=n.id, data=n.data.isoformat(), totale=totale,
+                          assegnato=assegnato, residuo=totale-assegnato,
+                          quadrato=totale==assegnato))
+    originale = conto(p)
+    servizi = cent(originale['servizi'])
+    tassa = cent(originale['tassa']['totale'])
+    pagato = cent(originale['pagato'])
+    assegnato = sum(c['centesimi'] for c in saldi.values())
+    righe_totale = r['totale'] + sum(n['totale'] for n in notti)
+    return dict(conti=list(saldi.values()), extra=r['righe'], notti=notti,
+                servizi=servizi, tassa_non_attribuita=tassa, pagato_non_attribuito=pagato,
+                totale=cent(originale['totale']), saldo=cent(originale['saldo']),
+                assegnato=assegnato, residuo_servizi=servizi-assegnato,
+                servizi_quadrati=(r['quadrato'] and all(n['quadrato'] for n in notti)
+                                  and servizi==assegnato==righe_totale))
