@@ -60,8 +60,8 @@ def cassa():
 
 @bp.route('/laboratorio-avanzato/conti', methods=['GET', 'POST'])
 def conti():
-    from models import Prenotazione, Addebito, NotteVenduta
-    from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto, assegna_saldo, quadratura_finale
+    from models import Prenotazione, Addebito, NotteVenduta, ContoPaganteLab, DocumentoPaganteLab
+    from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto, assegna_saldo, quadratura_finale, chiudi_conti
     from hotel import blocca_spazio
     if g.spazio.tipo not in ('formazione', 'demo'):
         abort(403)
@@ -82,6 +82,8 @@ def conti():
                 azione = request.form.get('azione')
                 if azione == 'crea':
                     crea_conto(p.id, request.form.get('nome'))
+                elif azione == 'chiudi':
+                    chiudi_conti(p.id)
                 elif azione == 'saldo':
                     r = riepilogo_conto(p.id)
                     tasse = [int(request.form.get('t_'+str(c['id']), '0')) for c in r['conti']]
@@ -114,4 +116,10 @@ def conti():
             r = None
     elif request.method == 'POST':
         abort(400)
-    return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato)
+    documenti_h3 = []
+    if p:
+        for c in ContoPaganteLab.query.filter_by(prenotazione_id=p.id).all():
+            d = DocumentoPaganteLab.query.filter_by(conto_id=c.id).first()
+            if d:
+                documenti_h3.append(dict(numero=d.numero, dati=json.loads(d.snapshot)))
+    return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato and not documenti_h3, documenti_h3=documenti_h3)
