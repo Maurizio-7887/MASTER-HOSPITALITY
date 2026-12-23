@@ -433,3 +433,25 @@ class TentativoAccesso(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     chiave = db.Column(db.String(64), nullable=False, index=True)
     il = db.Column(db.DateTime, nullable=False, index=True)
+
+
+class NotaCreditoLab(PerSpazio, db.Model):
+    """Nota di credito didattica separata dallo snapshot originale."""
+    __tablename__ = 'note_credito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    numero = db.Column(db.String(80), nullable=False)
+    importo = db.Column(db.Numeric(12, 2), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'numero'), db.CheckConstraint('importo > 0'))
+
+
+class EsitoFiscaleLab(PerSpazio, db.Model):
+    """Registro locale degli esiti simulati: nessuna chiamata a SdI."""
+    __tablename__ = 'esiti_fiscali_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    stato = db.Column(db.String(20), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
