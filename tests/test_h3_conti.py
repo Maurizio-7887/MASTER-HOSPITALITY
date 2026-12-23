@@ -51,3 +51,37 @@ def test_h3_ciclo(allievo, hotel_base):
         dati['totale_'+str(s['id'])]=str(Decimal(s['totale'])/100)
     assert allievo.post(URL,data=dati).status_code==302
     assert EvidenzaAvanzataLab.query.filter_by(blocco='H3').count()==1
+
+
+def test_h3_isolamento(allievo, hotel_base):
+    from models import Spazio, ContoPaganteLab
+    from spazi import nello_spazio
+    p = _partita(hotel_base)
+    a = crea_conto(p.id, 'Azienda Demo')
+    pid, aid = p.id, a.id
+    altro = Spazio(nome='Altro corso H3', tipo='formazione')
+    db.session.add(altro)
+    db.session.commit()
+    with nello_spazio(altro.id):
+        assert ContoPaganteLab.query.filter_by(id=aid).first() is None
+        with pytest.raises(ValueError):
+            crea_conto(pid, 'Accesso vietato')
+        db.session.rollback()
+    assert ContoPaganteLab.query.filter_by(id=aid).one().intestatario == 'Azienda Demo'
+
+
+def test_h3_quote_errate(hotel_base):
+    p = _partita(hotel_base)
+    a = crea_conto(p.id, 'Azienda Demo')
+    b = crea_conto(p.id, 'Ospite Demo')
+    n = p.notti_vendute[0]
+    with pytest.raises(ValueError):
+        assegna_notte(n.id, [a.id,b.id], [0,0], True)
+    with pytest.raises(ValueError):
+        assegna_notte(n.id, [a.id,b.id], [-1,1], False)
+    with pytest.raises(ValueError):
+        assegna_notte(n.id, [a.id,a.id], [1,1], True)
+    assert not quadratura_finale(p.id)['quadrato']
+    with pytest.raises(ValueError):
+        chiudi_conti(p.id)
+    assert DocumentoPaganteLab.query.count()==0
