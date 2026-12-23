@@ -44,6 +44,27 @@ def pagina():
     from fiscale_avanzato import centesimi
     note_periodo = NotaCreditoLab.query.filter(NotaCreditoLab.data >= da, NotaCreditoLab.data < a).order_by(NotaCreditoLab.id).all()
     credito_periodo = sum((n.importo for n in note_periodo), centesimi(0))
+    from models import DettaglioCreditoLab
+    riepilogo_iva = {}
+    def gruppo_iva(aliquota):
+        return riepilogo_iva.setdefault(centesimi(aliquota), dict(imponibile=centesimi(0), iva=centesimi(0), lordo=centesimi(0)))
+    for snap in validi:
+        for gruppo in snap["iva"]:
+            dest = gruppo_iva(gruppo["aliquota"])
+            for k in ("imponibile", "iva", "lordo"):
+                dest[k] += centesimi(gruppo[k])
+    note_senza_dettaglio = 0
+    for nota in note_periodo:
+        det = DettaglioCreditoLab.query.filter_by(nota_id=nota.id).first()
+        if not det:
+            note_senza_dettaglio += 1
+            continue
+        dest = gruppo_iva(det.aliquota)
+        dest["imponibile"] -= det.imponibile
+        dest["iva"] -= det.iva
+        dest["lordo"] -= nota.importo
+    totali["iva_netto"] = sorted(riepilogo_iva.items())
+    totali["note_senza_dettaglio"] = note_senza_dettaglio
     totali["credito_servizi"] = float(credito_periodo)
     totali["netto_documentale"] = float(centesimi(totali["totale"]) - credito_periodo)
     if request.args.get("formato") == "note_credito":
