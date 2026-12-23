@@ -455,3 +455,13 @@ class EsitoFiscaleLab(PerSpazio, db.Model):
     stato = db.Column(db.String(20), nullable=False)
     motivo = db.Column(db.String(240), nullable=False)
     creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class DettaglioCreditoLab(PerSpazio, db.Model):
+    """Ripartizione IVA immutabile della nota didattica."""
+    __tablename__ = 'dettagli_credito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nota_id = db.Column(db.Integer, db.ForeignKey('note_credito_lab.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    aliquota = db.Column(db.Numeric(6, 2), nullable=False)
+    imponibile = db.Column(db.Numeric(12, 2), nullable=False)
+    iva = db.Column(db.Numeric(12, 2), nullable=False)
