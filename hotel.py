@@ -137,7 +137,12 @@ def disponibili_per_notte(tipo_id, arrivo, partenza, escludi_id=None):
             continue
         for d in giorni(max(p.arrivo, arrivo), min(p.partenza, partenza)):
             occ[d] += 1
-    return {d: totale - n - len(camere_bloccate_manutenzione(d, d + timedelta(days=1), tipo_id)) for d, n in occ.items()}
+    assegnate = {d: set() for d in occ}
+    for p in _sovrapposte(arrivo, partenza, escludi_id):
+        if p.tipo_id == tipo_id and p.camera_id:
+            for d in giorni(max(p.arrivo, arrivo), min(p.partenza, partenza)):
+                assegnate[d].add(p.camera_id)
+    return {d: totale - n - len(camere_bloccate_manutenzione(d, d + timedelta(days=1), tipo_id) - assegnate[d]) for d, n in occ.items()}
 
 
 def camere_libere(tipo_id, arrivo, partenza, escludi_id=None):
