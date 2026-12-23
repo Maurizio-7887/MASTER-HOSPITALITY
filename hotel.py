@@ -223,10 +223,13 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
     arrivo, partenza = _d(arrivo), _d(partenza)
     if stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Stato iniziale non valido')
-    if not db.session.get(Canale, canale_id):
+    canale = db.session.get(Canale, canale_id)
+    if not canale:
         raise Errore('Scegli il canale di vendita')
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini)
     if not forza and stato != 'preventivo':
+        if canale.tipo != 'agenzia' and q['minimo_vendibili_diretti'] <= 0:
+            raise Errore('Disponibilità commerciale esaurita: camere riservate alle agenzie fino alla release.')
         if not q['disponibile']:
             raise Errore('Nessuna camera disponibile di questa tipologia per tutte le notti')
         if q['restrizioni']:
@@ -282,6 +285,9 @@ def sposta(p, camera_id=None, arrivo=None):
     if cam and cam not in camere_libere(None, nuovo_arrivo, nuova_partenza, p.id):
         raise Errore(f'La camera {cam.numero} è occupata in quelle date')
     if nuovo_arrivo != p.arrivo or tipo_dest != p.tipo_id:
+        blocca_spazio()
+        if p.stato != 'preventivo':
+            verifica_vendita_diretta(p, tipo_dest, nuovo_arrivo, nuova_partenza)
         disp = disponibili_per_notte(tipo_dest, nuovo_arrivo, nuova_partenza, p.id)
         if min(disp.values()) <= 0:
             raise Errore('Nessuna disponibilità di quella tipologia nelle date scelte')
@@ -361,9 +367,11 @@ def conto(p):
 # ---------------- ciclo di vita ----------------
 
 def conferma(p):
+    blocca_spazio()
     if p.stato not in ('preventivo', 'opzione'):
         raise Errore('Solo preventivi e opzioni si possono confermare')
     if p.stato == 'preventivo':
+        verifica_vendita_diretta(p, p.tipo_id, p.arrivo, p.partenza)
         disp = disponibili_per_notte(p.tipo_id, p.arrivo, p.partenza, p.id)
         if min(disp.values()) <= 0:
             raise Errore('Non c\'è più disponibilità per queste date')
@@ -439,6 +447,8 @@ def cambia_durata_in_casa(p, partenza, oggi=None):
     if nuova == p.partenza:
         return p
     if nuova > p.partenza:
+        blocca_spazio()
+        verifica_vendita_diretta(p, p.tipo_id, p.partenza, nuova, oggi)
         if not p.camera or p.camera not in camere_libere(p.tipo_id, p.partenza, nuova, p.id):
             raise Errore('Camera non disponibile per l’estensione: controlla il planner.')
         if any(n <= 0 for n in disponibili_per_notte(p.tipo_id, p.partenza, nuova, p.id).values()):
@@ -541,6 +551,8 @@ def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=Fals
     if p.stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Si modificano solo preventivi, opzioni e prenotazioni confermate (per gli ospiti in casa: cambia camera dal planner)')
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id)
+    if p.stato != 'preventivo' and not forza and (tipo_id != p.tipo_id or _d(arrivo) != p.arrivo or _d(partenza) != p.partenza):
+        verifica_vendita_diretta(p, tipo_id, _d(arrivo), _d(partenza))
     if p.stato != 'preventivo' and not forza and not q['disponibile']:
         raise Errore('Nessuna disponibilità per le nuove condizioni')
     p.notti_vendute.clear()
@@ -575,3 +587,14 @@ def camere_bloccate_manutenzione(arrivo, partenza, tipo_id=None):
         ManutenzioneLab.stato=="aperto",
         ManutenzioneLab.dal<partenza, ManutenzioneLab.al>arrivo).all()
         if m.camera_id in attive}
+
+
+def verifica_vendita_diretta(p,tipo_id,dal,al,oggi=None):
+    from servizi_h4_h9 import disponibilita_diretta
+    blocca_spazio()
+    canale=db.session.get(Canale,p.canale_id)
+    if canale and canale.tipo=="agenzia":
+        return
+    righe=disponibilita_diretta(tipo_id,dal,al,oggi or date.today(),p.id)
+    if any(r["vendibili"]<=0 for r in righe.values()):
+        raise Errore("Disponibilità commerciale esaurita: controlla contingenti e release delle agenzie.")
