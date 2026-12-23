@@ -330,3 +330,34 @@ def ripartizione_gruppo(ident):
         personali.append(dict(codice=p.codice,camera=p.camera_id,importo=lordo-quota))
     return dict(intestatario=g.nome,master=master,personali=personali,totale=totale,
         quadrato=master+sum(x["importo"] for x in personali)==totale)
+
+
+def documenti_gruppo(ident):
+    from models import DocumentoGruppoLab
+    trova(GruppoLab,ident)
+    return DocumentoGruppoLab.query.filter_by(gruppo_id=ident).order_by(DocumentoGruppoLab.id).all()
+
+def contabilizza_gruppo(ident):
+    from models import DocumentoGruppoLab
+    from hotel import conto
+    from decimal import Decimal
+    blocca_spazio()
+    g=trova(GruppoLab,ident)
+    vecchi=documenti_gruppo(ident)
+    if vecchi:
+        return vecchi
+    ps=prenotazioni_gruppo(ident)
+    if g.stato!="chiuso" or not ps or any(p.stato!="partita" or Decimal(str(conto(p)["saldo"]))!=0 for p in ps):
+        raise ValueError("Occorre chiudere e saldare tutte le prenotazioni.")
+    r=ripartizione_gruppo(ident)
+    if not r["quadrato"] or any(x["importo"]<0 for x in r["personali"]):
+        raise ValueError("Ripartizione non quadrata.")
+    avviso="SIMULAZIONE DIDATTICA - NON INVIARE"
+    master=dict(intestatario=g.nome,totale=str(r["master"]),tipo="master",
+        prenotazioni=[p.codice for p in ps],avviso=avviso)
+    docs=[salva(DocumentoGruppoLab(gruppo_id=ident,numero=f"LAB-H4-{ident}-M",snapshot=json.dumps(master)))]
+    for p,x in zip(ps,r["personali"]):
+        snap=dict(intestatario=f"Ospite prenotazione {p.codice}",totale=str(x["importo"]),
+            tipo="personale",prenotazione=p.codice,avviso=avviso)
+        docs.append(salva(DocumentoGruppoLab(gruppo_id=ident,numero=f"LAB-H4-{ident}-P{p.id}",snapshot=json.dumps(snap))))
+    return docs
