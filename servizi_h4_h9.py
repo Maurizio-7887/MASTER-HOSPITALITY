@@ -121,3 +121,76 @@ def archivia_statistiche(dal,al,capacita,presenze):
     w.writeheader()
     w.writerows(righe)
     return salva(ExportIstatLab(dal=dal,al=al,contenuto_csv=out.getvalue()))
+
+
+def chiudi_comanda(ident):
+    from hotel import aggiungi_addebito
+    blocca_spazio()
+    c=trova(ComandaLab,ident)
+    if c.stato=="chiusa":
+        return c
+    if c.stato!="aperta":
+        raise ValueError("Comanda non aperta.")
+    righe=json.loads(c.righe_json)
+    if totale_pos(righe)["lordo"]!=c.totale:
+        raise ValueError("Comanda non quadrata.")
+    if c.modalita=="camera":
+        p=trova(Prenotazione,c.prenotazione_id)
+        if p.stato!="in_casa":
+            raise ValueError("Ospite non presente.")
+        for i,r in enumerate(righe,1):
+            aggiungi_addebito(p,f"POS LAB {c.id}/{i} "+testo(r.get("descrizione"),80),
+                float(denaro(r["prezzo"])),r["quantita"],reparto="ristorante",iva=float(r["iva"]))
+    c.stato="chiusa"
+    db.session.flush()
+    return c
+
+def storna_comanda(ident,motivo):
+    from hotel import aggiungi_addebito
+    blocca_spazio()
+    c=trova(ComandaLab,ident)
+    if c.stato=="stornata":
+        return c
+    if c.stato!="chiusa":
+        raise ValueError("Chiudere prima la comanda.")
+    motivo=testo(motivo,500)
+    if c.modalita=="camera":
+        p=trova(Prenotazione,c.prenotazione_id)
+        if p.stato!="in_casa":
+            raise ValueError("Storno camera consentito soltanto durante il soggiorno.")
+        for i,r in enumerate(json.loads(c.righe_json),1):
+            aggiungi_addebito(p,f"STORNO POS LAB {c.id}/{i}",-float(denaro(r["prezzo"])),
+                r["quantita"],reparto="ristorante",iva=float(r["iva"]))
+    c.stato="stornata"
+    c.motivo_storno=motivo
+    db.session.flush()
+    return c
+
+def riepilogo_pos():
+    righe=ComandaLab.query.filter_by(stato="chiusa").all()
+    return {m:sum((c.totale for c in righe if c.modalita==m),denaro(0))
+            for m in ("camera","immediato")}
+
+def storico_ospite(ospite_id):
+    from hotel import conto
+    trova(Ospite,ospite_id)
+    ps=Prenotazione.query.filter_by(ospite_id=ospite_id,stato="partita").order_by(Prenotazione.arrivo).all()
+    return dict(soggiorni=len(ps),notti=sum(p.notti for p in ps),
+        spesa=sum((denaro(conto(p)["totale"]) for p in ps),denaro(0)),
+        prenotazioni=[p.codice for p in ps])
+
+def prospetto_agenzia(ident,prenotazioni_ids):
+    from hotel import conto
+    c=trova(ContrattoAgenziaLab,ident)
+    if len(set(prenotazioni_ids))!=len(prenotazioni_ids):
+        raise ValueError("Prenotazioni duplicate.")
+    righe=[]
+    for pid in prenotazioni_ids:
+        p=trova(Prenotazione,pid)
+        if p.tipo_id!=c.tipo_id or p.arrivo<c.dal or p.partenza>c.al or p.stato!="partita":
+            raise ValueError("Soggiorno non compatibile con il contratto.")
+        # Base didattica: pernottamenti lordi, esclusi extra e tassa.
+        base=sum((denaro(n.prezzo) for n in p.notti_vendute),denaro(0))
+        provv=commissione(base,c.commissione_pct)
+        righe.append(dict(codice=p.codice,base=base,commissione=provv,netto=base-provv))
+    return righe
