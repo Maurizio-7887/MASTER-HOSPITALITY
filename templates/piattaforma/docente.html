@@ -10,4 +10,7 @@
 <details><summary>Risposte alle domande ({{ r.risposte|length }})</summary><div class="scroll"><table><thead><tr><th>Domanda</th><th>Risposta</th><th>Esito</th><th>Quando</th></tr></thead><tbody>
 {% for x in r.risposte %}<tr><td>{{ x.passo }}</td><td>{{ x.risposta }}</td><td>{{ 'Corretta' if x.riuscita else 'Da rivedere' }}</td><td>{{ x.il.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% else %}<tr><td colspan="4">Nessuna risposta registrata.</td></tr>{% endfor %}</tbody></table></div></details>
 </section>{% else %}<p>Non ci sono ancora spazi corso attivi.</p>{% endfor %}
+<h2>Laboratorio front office avanzato</h2>
+{% for r in righe %}<div class="card"><strong>{{r.spazio}}</strong>
+{% if r.avanzato_h1 %}<p>H1 — confermato</p><p style="overflow-wrap:anywhere">{{r.avanzato_h1}}</p>{% else %}<p>H1 — non ancora confermato</p>{% endif %}</div>{% endfor %}
 {% endblock %}
