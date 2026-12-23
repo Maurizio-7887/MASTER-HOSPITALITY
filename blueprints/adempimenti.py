@@ -99,7 +99,21 @@ def documento(pid):
                     raise ValueError("La nota di credito LAB richiede una fattura.")
                 note = NotaCreditoLab.query.filter_by(documento_id=valido.id).all()
                 importo = importo_credito(request.form.get("importo"), snap["servizi"], sum(n.importo for n in note))
-                db.session.add(NotaCreditoLab(documento_id=valido.id, numero=f"{valido.numero}-NC{len(note)+1}", importo=importo, motivo=motivo))
+                from models import DettaglioCreditoLab
+                from fiscale_avanzato import ripartizione_credito, centesimi
+                aliquota = centesimi(request.form.get("aliquota"))
+                precedenti = []
+                for n in note:
+                    det = DettaglioCreditoLab.query.filter_by(nota_id=n.id).first()
+                    if not det:
+                        raise ValueError("Nota precedente senza dettaglio IVA: verifica docente necessaria.")
+                    if det.aliquota == aliquota:
+                        precedenti.append(dict(lordo=n.importo, imponibile=det.imponibile))
+                rip = ripartizione_credito(importo, aliquota, snap["iva"], precedenti)
+                nota = NotaCreditoLab(documento_id=valido.id, numero=f"{valido.numero}-NC{len(note)+1}", importo=importo, motivo=motivo)
+                db.session.add(nota)
+                db.session.flush()
+                db.session.add(DettaglioCreditoLab(nota_id=nota.id, aliquota=rip["aliquota"], imponibile=rip["imponibile"], iva=rip["iva"]))
             else:
                 stato = request.form.get("stato")
                 if snap.get("tipo_documento") != "elettronica" or stato not in ("accettato", "scartato"):
