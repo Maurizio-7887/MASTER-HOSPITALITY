@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block titolo %}Rendiconto H5{% endblock %}{% block corpo %}
+<style>@media print{.h5-no-print{display:none!important}.card{break-inside:avoid;box-shadow:none}}</style>
+<h1>Rendiconto agenzia — {{c.agenzia}}</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<p>{{c.dal}} — {{c.al}} · Commissione {{c.commissione_pct}}%</p>
+<table><thead><tr><th>Prenotazione</th><th>Base</th><th>Commissione</th><th>Netto</th></tr></thead><tbody>{% for x in r.righe %}<tr><td>{{x.codice}}</td><td>{{x.base}}</td><td>{{x.commissione}}</td><td>{{x.netto}}</td></tr>{% endfor %}<tr><th>Totale</th><th>{{r.base}}</th><th>{{r.commissione}}</th><th>{{r.netto}}</th></tr></tbody></table>
+<div class="h5-no-print"><button type="button" onclick="window.print()">Stampa rendiconto</button> <a href="{{url_for('laboratorio_avanzato.rendiconto_h5',ident=c.id,formato='csv')}}">Esporta CSV</a></div>
+<h2>Riconciliazione didattica</h2><p>Virgilio: inserisci l'incasso netto simulato dell'agenzia. Il residuo è il netto atteso meno l'incasso. Non è un movimento bancario reale; non sommare queste scritture al giornale fiscale. IVA e fattura commissioni escluse dal raccordo.</p>
+<form method="get" class="h5-no-print"><label>Incasso simulato € <input name="incasso" type="number" min="0" step="0.01" value="{{p.incasso if p else 0}}" required></label><button>Riconcilia</button></form>
+{% if errore %}<p role="alert">{{errore}}</p>{% endif %}
+{% if p %}<p>Netto {{p.netto}} € · Incasso {{p.incasso}} € · Residuo {{p.residuo}} €</p><table><thead><tr><th>Conto</th><th>Dare</th><th>Avere</th></tr></thead><tbody>{% for x in p.righe %}<tr><td>{{x.conto}}</td><td>{{x.dare}}</td><td>{{x.avere}}</td></tr>{% endfor %}<tr><th>Totale</th><th>{{p.dare}}</th><th>{{p.avere}}</th></tr></tbody></table><p>Quadratura: {{'OK' if p.quadrato else 'ERRORE'}}</p>{% endif %}
+{% endblock %}
