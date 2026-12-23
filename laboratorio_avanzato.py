@@ -157,7 +157,8 @@ def conti():
 def manutenzione():
     from datetime import date
     from decimal import InvalidOperation
-    from models import Camera, ManutenzioneLab
+    from models import Camera, ManutenzioneLab, TentativoH6Lab
+    from correttore_h6 import valuta
     from servizi_h4_h9 import crea_manutenzione, chiudi_manutenzione, alternative_manutenzione, trova, scostamento_manutenzione
     from hotel import blocca_spazio
     if g.spazio.tipo not in ('formazione','demo'):
@@ -180,13 +181,13 @@ def manutenzione():
                 m=trova(ManutenzioneLab,request.form.get('id',type=int))
                 if m.stato!='chiuso':
                     raise ValueError('Chiudi prima l’intervento.')
-                risposta=centesimi(request.form.get('risposta','').replace(',','.'))
                 s=scostamento_manutenzione(m)
-                if not s or risposta!=centesimi(s['consuntivo']):
-                    raise ValueError('Ricalcola il costo consuntivo.')
-                if not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H6').first():
+                risultato=valuta(m,s,request.form)
+                db.session.add(TentativoH6Lab(utente_id=g.utente.id,intervento_id=m.id,
+                    punti=risultato['punti'],esiti=json.dumps(risultato['esiti'])))
+                if risultato['punti']==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H6').first():
                     db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H6',
-                        evidenza=json.dumps(dict(intervento=m.id,costo=str(s['consuntivo']),preventivo=str(s['preventivo']),delta=str(s['delta'])))))
+                        evidenza=json.dumps(dict(intervento=m.id,punti=100))))
             else:
                 raise ValueError('Azione sconosciuta.')
             db.session.commit()
@@ -197,4 +198,4 @@ def manutenzione():
     interventi=ManutenzioneLab.query.order_by(ManutenzioneLab.id.desc()).all()
     return render_template('adempimenti/manutenzione.html',camere=Camera.query.order_by(Camera.id).all(),
         interventi=interventi,alternative={m.id:alternative_manutenzione(m.id) for m in interventi},
-        errore=errore,abilitato=abilitato,scostamenti={m.id:scostamento_manutenzione(m) for m in interventi})
+        errore=errore,abilitato=abilitato,tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti),intervento=t.intervento_id) for t in TentativoH6Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH6Lab.id.desc()).limit(20).all()],scostamenti={m.id:scostamento_manutenzione(m) for m in interventi})
