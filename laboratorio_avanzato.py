@@ -56,3 +56,57 @@ def pagina():
 def cassa():
     from cassa_avanzata import pagina as cassa_pagina
     return cassa_pagina()
+
+
+@bp.route('/laboratorio-avanzato/conti', methods=['GET', 'POST'])
+def conti():
+    from models import Prenotazione, Addebito, NotteVenduta
+    from conti_paganti import crea_conto, assegna_extra, assegna_notte, riepilogo_conto
+    from hotel import blocca_spazio
+    if g.spazio.tipo not in ('formazione', 'demo'):
+        abort(403)
+    abilitato = not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    if request.method == 'POST' and (not abilitato or not _csrf_ok()):
+        abort(403)
+    pid = request.values.get('prenotazione', type=int)
+    prenotazioni = [p for p in Prenotazione.query.filter(Prenotazione.stato.in_(('confermata','in_casa','partita'))).order_by(Prenotazione.id.desc()).all() if not documento_valido(p.id)]
+    p = next((p for p in prenotazioni if p.id == pid), None)
+    if pid is not None and p is None:
+        abort(404)
+    errore = None
+    r = None
+    if p:
+        try:
+            if request.method == 'POST':
+                blocca_spazio()
+                azione = request.form.get('azione')
+                if azione == 'crea':
+                    crea_conto(p.id, request.form.get('nome'))
+                elif azione in ('notti','extra'):
+                    modello = NotteVenduta if azione == 'notti' else Addebito
+                    ident = request.form.get('riga', type=int)
+                    if not modello.query.filter_by(id=ident, prenotazione_id=p.id).first():
+                        abort(404)
+                    r = riepilogo_conto(p.id)
+                    modo = request.form.get('modo')
+                    if modo not in ('manuale','quote'):
+                        raise ValueError('Modalità non valida.')
+                    coppie = [(c['id'], int(request.form.get('q_'+str(c['id']), '0'))) for c in r['conti']]
+                    if any(v < 0 for _,v in coppie):
+                        raise ValueError('Quote negative non ammesse.')
+                    if modo == 'quote':
+                        coppie = [(i,v) for i,v in coppie if v > 0]
+                    funzione = assegna_notte if azione == 'notti' else assegna_extra
+                    funzione(ident, [i for i,v in coppie], [v for i,v in coppie], modo=='quote')
+                else:
+                    abort(400)
+                db.session.commit()
+                return redirect(url_for('laboratorio_avanzato.conti', prenotazione=p.id))
+            r = riepilogo_conto(p.id)
+        except ValueError as exc:
+            db.session.rollback()
+            errore = str(exc)
+            r = None
+    elif request.method == 'POST':
+        abort(400)
+    return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato)
