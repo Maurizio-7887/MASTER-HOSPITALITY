@@ -217,7 +217,7 @@ def nuovo_codice(anno=None):
 
 
 def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, adulti=2, bambini=0, stato='confermata',
-                      camera_id=None, note='', gruppo='', rif_canale='', creato_il=None, forza=False, prezzo_totale=None):
+                      camera_id=None, note='', gruppo='', rif_canale='', creato_il=None, forza=False, prezzo_totale=None, contratto_agenzia_id=None):
     """Crea la prenotazione con le notti vendute. Senza `forza` controlla disponibilità e restrizioni."""
     blocca_spazio()
     arrivo, partenza = _d(arrivo), _d(partenza)
@@ -226,6 +226,8 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
     canale = db.session.get(Canale, canale_id)
     if not canale:
         raise Errore('Scegli il canale di vendita')
+    if contratto_agenzia_id is not None and (canale.tipo != 'agenzia' or stato != 'confermata'):
+        raise Errore('Il contratto agenzia richiede una prenotazione confermata sul canale agenzia.')
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini)
     if not forza and stato != 'preventivo':
         if canale.tipo != 'agenzia' and q['minimo_vendibili_diretti'] <= 0:
@@ -257,6 +259,12 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
     db.session.flush()
     if stato in ('opzione', 'confermata') and not p.camera_id:
         assegna_camera(p)
+    if contratto_agenzia_id is not None:
+        from servizi_h4_h9 import collega_agenzia
+        try:
+            collega_agenzia(contratto_agenzia_id,p.id,date.today())
+        except ValueError as exc:
+            raise Errore(str(exc)) from exc
     return p
 
 
