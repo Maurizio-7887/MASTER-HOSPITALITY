@@ -36,6 +36,19 @@ def test_h3_ciclo(allievo, hotel_base):
     snapshots = [json.loads(d.snapshot) for d in docs]
     assert sum(s['totale'] for s in snapshots)==cent(originale['totale'])
     assert hotel.conto(p)==originale
+    from adempimenti_lab import riepilogo_fiscale
+    attesi = {}
+    for v in riepilogo_fiscale(p)['iva']:
+        k = Decimal(str(v['aliquota']))
+        a,b = attesi.get(k,(0,0))
+        attesi[k] = (a+cent(v['imponibile']),b+cent(v['iva']))
+    ottenuti = {}
+    for s in snapshots:
+        for v in s['iva']:
+            k = Decimal(v['aliquota'])
+            a,b = ottenuti.get(k,(0,0))
+            ottenuti[k] = (a+v['imponibile'],b+v['imposta'])
+    assert ottenuti == attesi
     assert all(v['imponibile']+v['imposta']==v['lordo'] for s in snapshots for v in s['iva'])
     with pytest.raises(hotel.Errore):
         hotel.aggiungi_addebito(p,'Extra non consentito',10)
