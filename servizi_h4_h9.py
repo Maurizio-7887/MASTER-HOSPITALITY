@@ -312,3 +312,21 @@ def conto_gruppo(ident):
             totale=denaro(c["totale"]),pagato=Decimal(str(c["pagato"])),saldo=Decimal(str(c["saldo"]))))
     return dict(righe=righe,totale=sum(r["totale"] for r in righe),
         pagato=sum(r["pagato"] for r in righe),saldo=sum(r["saldo"] for r in righe))
+
+
+def ripartizione_gruppo(ident):
+    from hotel import conto
+    from decimal import Decimal
+    g=trova(GruppoLab,ident)
+    master=Decimal("0.00")
+    personali=[]
+    totale=Decimal("0.00")
+    for p in prenotazioni_gruppo(ident):
+        c=conto(p)
+        lordo=denaro(c["totale"])
+        quota= sum((denaro(r["totale"]) for r in c["righe"] if r["tipo"]=="notte"),Decimal("0.00"))
+        master+=quota
+        totale+=lordo
+        personali.append(dict(codice=p.codice,camera=p.camera_id,importo=lordo-quota))
+    return dict(intestatario=g.nome,master=master,personali=personali,totale=totale,
+        quadrato=master+sum(x["importo"] for x in personali)==totale)
