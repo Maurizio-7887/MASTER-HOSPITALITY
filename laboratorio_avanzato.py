@@ -199,3 +199,48 @@ def manutenzione():
     return render_template('adempimenti/manutenzione.html',camere=Camera.query.order_by(Camera.id).all(),
         interventi=interventi,alternative={m.id:alternative_manutenzione(m.id) for m in interventi},
         errore=errore,abilitato=abilitato,tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti),intervento=t.intervento_id) for t in TentativoH6Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH6Lab.id.desc()).limit(20).all()],scostamenti={m.id:scostamento_manutenzione(m) for m in interventi})
+
+
+@bp.route('/laboratorio-avanzato/pos', methods=['GET','POST'])
+def pos():
+    from decimal import InvalidOperation
+    from models import ComandaLab, Prenotazione, METODI
+    from servizi_h4_h9 import crea_comanda, chiudi_comanda, storna_comanda, riepilogo_pos
+    from hotel import Errore
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            azione=request.form.get('azione')
+            if azione=='crea':
+                righe=[]
+                for i in range(1,6):
+                    descrizione=request.form.get(f'descrizione_{i}','').strip()
+                    if not descrizione:
+                        continue
+                    if len(descrizione)>80:
+                        raise ValueError('Descrizione troppo lunga.')
+                    righe.append(dict(descrizione=descrizione,quantita=int(request.form[f'quantita_{i}']),
+                        prezzo=request.form[f'prezzo_{i}'],iva=request.form[f'iva_{i}']))
+                modalita=request.form.get('modalita')
+                crea_comanda(righe,modalita,request.form.get('prenotazione',type=int) if modalita=='camera' else None)
+            elif azione=='chiudi':
+                chiudi_comanda(request.form.get('id',type=int),request.form.get('metodo'))
+            elif azione=='storna':
+                storna_comanda(request.form.get('id',type=int),request.form.get('motivo'))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.pos'))
+        except (ValueError,InvalidOperation,KeyError,Errore) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    comande=ComandaLab.query.order_by(ComandaLab.id.desc()).all()
+    return render_template('adempimenti/pos.html',comande=comande,
+        dettagli={c.id:json.loads(c.righe_json) for c in comande},
+        prenotazioni=Prenotazione.query.filter_by(stato='in_casa').all(),
+        metodi=METODI,riepilogo=riepilogo_pos(),abilitato=abilitato,errore=errore)
