@@ -178,8 +178,10 @@ def docente():
                 continue
             st = stato()
             risposte = TutorRisposta.query.order_by(TutorRisposta.il.desc()).limit(30).all()
-            from models import Impostazione
-            righe.append(dict(avanzato_h1=Impostazione.leggi('avanzato_h1_evidenza') or '', sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
+            from models import EvidenzaAvanzataLab
+            import json
+            evidenze = [dict(json.loads(e.evidenza), quando=e.creato_il.isoformat()) for e in EvidenzaAvanzataLab.query.filter_by(blocco='H1').order_by(EvidenzaAvanzataLab.id).all()]
+            righe.append(dict(avanzato_h1=evidenze, sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
                              massimo=st['massimo'], totale=st['totale'], passo=st.get('passo', {}).get('titolo', 'Fine'),
                              secondi=_int('tutor_secondi'), risposte=[dict(passo=PASSI[x.passo][1]['titolo'] if 0<=x.passo<len(PASSI) else str(x.passo+1),
                              risposta=x.risposta, riuscita=x.riuscita, il=x.il) for x in risposte]))

@@ -12,5 +12,5 @@
 </section>{% else %}<p>Non ci sono ancora spazi corso attivi.</p>{% endfor %}
 <h2>Laboratorio front office avanzato</h2>
 {% for r in righe %}<div class="card"><strong>{{r.spazio}}</strong>
-{% if r.avanzato_h1 %}<p>H1 — confermato</p><p style="overflow-wrap:anywhere">{{r.avanzato_h1}}</p>{% else %}<p>H1 — non ancora confermato</p>{% endif %}</div>{% endfor %}
+{% if r.avanzato_h1 %}{% for e in r.avanzato_h1 %}<p>H1 — confermato da {{e.utente}} il {{e.quando}}: {{e.documento}}, netto {{e.netto}} €, note {{e.note|join(", ")}}</p>{% endfor %}{% else %}<p>H1 — non ancora confermato</p>{% endif %}</div>{% endfor %}
 {% endblock %}

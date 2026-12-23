@@ -31,6 +31,10 @@ def dati_cliente(tipo, campi):
         # Identificativi volutamente fittizi: non sono CF/P.IVA validati.
         if not re.fullmatch(r"LAB-[A-Z0-9]{3,30}", dati["identificativo"]):
             raise ValueError("Usa un identificativo inventato LAB- seguito da lettere o cifre.")
+        if (categoria == "estero") == (dati["paese"] == "IT"):
+            raise ValueError("Il cliente estero richiede un paese diverso da IT; privato e azienda si riferiscono al caso italiano.")
+    if any(any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF or ord(c) in (0xFFFE, 0xFFFF) for c in v) for v in dati.values()):
+        raise ValueError("Caratteri non validi nei dati del cliente.")
     if any(len(v) > 200 for v in dati.values()):
         raise ValueError("Campo troppo lungo.")
     return dict(dati, categoria=categoria)

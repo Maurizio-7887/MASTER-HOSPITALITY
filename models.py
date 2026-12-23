@@ -465,3 +465,24 @@ class DettaglioCreditoLab(PerSpazio, db.Model):
     aliquota = db.Column(db.Numeric(6, 2), nullable=False)
     imponibile = db.Column(db.Numeric(12, 2), nullable=False)
     iva = db.Column(db.Numeric(12, 2), nullable=False)
+
+
+class OperazioneFiscaleLab(PerSpazio, db.Model):
+    """Registro anti-doppio invio, aggiuntivo: nessuna colonna sulle tabelle preesistenti."""
+    __tablename__ = 'operazioni_fiscali_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    token = db.Column(db.String(32), nullable=False)
+    azione = db.Column(db.String(12), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'),)
+
+
+class EvidenzaAvanzataLab(PerSpazio, db.Model):
+    """Conferme verificate per allievo e blocco, separate dai 41 passi storici."""
+    __tablename__ = 'evidenze_avanzate_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, nullable=False, index=True)
+    blocco = db.Column(db.String(8), nullable=False)
+    evidenza = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'blocco'),)

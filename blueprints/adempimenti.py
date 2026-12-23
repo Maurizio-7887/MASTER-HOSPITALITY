@@ -4,7 +4,9 @@ import csv
 import io
 import json
 import math
-from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
+import re
+from uuid import uuid4
+from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
 from models import Alloggiato, DocumentoLab, Prenotazione, ResidenzaLab, RettificaDocumentoLab, db
@@ -106,18 +108,30 @@ def documento(pid):
         db.session.refresh(p)
     catena=documenti_di(pid)
     valido=documento_valido(pid)
-    from models import NotaCreditoLab, EsitoFiscaleLab
+    from models import NotaCreditoLab, EsitoFiscaleLab, OperazioneFiscaleLab
+    lab = g.spazio.tipo in ("formazione", "demo")
     if request.method == "POST" and request.form.get("azione") in ("credito", "esito"):
+        if not lab:
+            abort(403)
         from fiscale_avanzato import importo_credito
         azione = request.form["azione"]
         motivo = (request.form.get("motivo") or "").strip()[:240]
         try:
-            if not valido or not motivo:
+            token = request.form.get("token_operazione", "")
+            if not re.fullmatch(r"[a-f0-9]{32}", token):
+                raise ValueError("Modulo scaduto: ricarica la pagina.")
+            if OperazioneFiscaleLab.query.filter_by(token=token).first():
+                return redirect(url_for("adempimenti.documento", pid=pid))
+            if not valido or request.form.get("documento_id", type=int) != valido.id or not motivo:
                 raise ValueError("Serve un documento valido e una motivazione.")
             snap = json.loads(valido.snapshot)
             if azione == "credito":
                 if snap.get("tipo_documento") not in ("fattura", "elettronica"):
                     raise ValueError("La nota di credito LAB richiede una fattura.")
+                if snap.get("tipo_documento") == "elettronica":
+                    ultimo = EsitoFiscaleLab.query.filter_by(documento_id=valido.id).order_by(EsitoFiscaleLab.id.desc()).first()
+                    if not ultimo or ultimo.stato != "accettato":
+                        raise ValueError("Prima registra un esito accettato simulato.")
                 note = NotaCreditoLab.query.filter_by(documento_id=valido.id).all()
                 importo = importo_credito(request.form.get("importo"), snap["servizi"], sum(n.importo for n in note))
                 from models import DettaglioCreditoLab
@@ -139,7 +153,11 @@ def documento(pid):
                 stato = request.form.get("stato")
                 if snap.get("tipo_documento") != "elettronica" or stato not in ("accettato", "scartato"):
                     raise ValueError("Seleziona un esito valido per una fattura elettronica LAB.")
+                ultimo = EsitoFiscaleLab.query.filter_by(documento_id=valido.id).order_by(EsitoFiscaleLab.id.desc()).first()
+                if ultimo and ultimo.stato == "accettato":
+                    raise ValueError("Esito accettato definitivo: non registrare ulteriori esiti per questa copia LAB.")
                 db.session.add(EsitoFiscaleLab(documento_id=valido.id, stato=stato, motivo=motivo))
+            db.session.add(OperazioneFiscaleLab(documento_id=valido.id, token=token, azione=azione))
             db.session.commit()
             flash("Operazione didattica registrata. Nessun invio o rimborso reale.", "ok")
         except (ValueError, IntegrityError) as exc:
@@ -150,6 +168,8 @@ def documento(pid):
         motivo=(request.form.get("motivo") or "").strip()[:240]
         if not valido:
             flash("Non c'è un documento in vigore da annullare.", "err")
+        elif (json.loads(valido.snapshot).get("tipo_documento") and request.form.get("documento_id", type=int) != valido.id):
+            flash("Documento cambiato: ricarica la pagina.", "err")
         elif NotaCreditoLab.query.filter_by(documento_id=valido.id).first():
             flash("Documento con note di credito: annullo bloccato per conservare la catena.", "err")
         elif not motivo:
@@ -172,7 +192,7 @@ def documento(pid):
                 abort(400, "XML disponibile solo per fatture elettroniche didattiche.")
             return Response(xml_didattico(scelto.numero, snapshot), mimetype="application/xml", headers={"Content-Disposition": "attachment; filename=fattura_LAB.xml"})
         return render_template("adempimenti/documento.html",p=p,d=scelto,s=json.loads(scelto.snapshot),catena=catena,valido=valido,
-                               rettifica=next(r for d,r in catena if d.id==scelto.id),
+                               rettifica=next(r for d,r in catena if d.id==scelto.id), lab=lab, token_credito=uuid4().hex, token_esito=uuid4().hex,
                                note_credito=NotaCreditoLab.query.filter_by(documento_id=scelto.id).order_by(NotaCreditoLab.id).all(),
                                esiti_fiscali=EsitoFiscaleLab.query.filter_by(documento_id=scelto.id).order_by(EsitoFiscaleLab.id).all())
     if p.stato!="partita":
@@ -181,6 +201,8 @@ def documento(pid):
     s["sostituisce"]=catena[-1][0].numero if catena else None
     # H1: i vecchi documenti e le vecchie richieste restano compatibili.
     if request.method == "POST" and request.form.get("tipo_documento"):
+        if not lab:
+            abort(403)
         from fiscale_avanzato import dati_cliente, AVVISO
         try:
             tipo = request.form["tipo_documento"]
@@ -205,7 +227,7 @@ def documento(pid):
             from corso import evento_lab
             evento_lab("lab_documento")
             return redirect(url_for("adempimenti.documento",pid=pid))
-    return render_template("adempimenti/documento.html",p=p,d=None,s=s,catena=catena,valido=None)
+    return render_template("adempimenti/documento.html",p=p,d=None,s=s,catena=catena,valido=None,lab=lab)
 
 
 @bp.route("/adempimenti/<int:pid>/residenze",methods=["GET","POST"])

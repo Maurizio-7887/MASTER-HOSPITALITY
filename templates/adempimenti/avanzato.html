@@ -8,5 +8,5 @@
 <h3>3. Risultato atteso</h3><p>Calcola manualmente il totale originale meno tutte le note di credito. Non sottrarre gli incassi.</p>
 {% if completato %}<p>H1 confermato.</p>{% endif %}
 <form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label>Fattura elettronica LAB</label><select name="documento" required>{% for d in documenti %}<option value="{{d.id}}">{{d.numero}}</option>{% endfor %}</select>
-<label>Netto documentale in euro</label><input name="risposta" required inputmode="decimal"><button {% if not documenti %}disabled{% endif %}>Verifica e conferma</button></form></div>
+<label>Netto documentale in euro</label><input name="risposta" required inputmode="decimal"><button {% if not documenti or g.utente.gestore %}disabled{% endif %}>Verifica e conferma</button></form></div>
 {% endblock %}
