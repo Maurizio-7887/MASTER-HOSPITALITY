@@ -650,3 +650,12 @@ class ExportIstatLab(PerSpazio, db.Model):
     contenuto_csv = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint('al > dal'),)
+
+
+class ConsuntivoManutenzioneLab(PerSpazio, db.Model):
+    __tablename__ = 'consuntivi_manutenzione_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    intervento_id = db.Column(db.Integer, db.ForeignKey('manutenzioni_lab.id', ondelete='RESTRICT'), nullable=False)
+    costo = db.Column(db.Numeric(12,2), nullable=False)
+    chiuso_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','intervento_id'), db.CheckConstraint('costo >= 0'))
