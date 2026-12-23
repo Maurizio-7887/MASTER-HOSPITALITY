@@ -204,7 +204,11 @@ def manutenzione():
 @bp.route('/laboratorio-avanzato/pos', methods=['GET','POST'])
 def pos():
     from decimal import InvalidOperation
-    from models import ComandaLab, Prenotazione, METODI
+    from models import ComandaLab, Prenotazione, METODI, ProdottoPosLab, TentativoH7Lab
+    from servizi_h4_h9 import trova, salva
+    from operazioni_h4_h9 import denaro, commissione
+    from hotel import blocca_spazio
+    from correttore_h7 import valuta
     from servizi_h4_h9 import crea_comanda, chiudi_comanda, storna_comanda, riepilogo_pos
     from hotel import Errore
     if g.spazio.tipo not in ('formazione','demo'):
@@ -216,10 +220,27 @@ def pos():
             abort(403)
         try:
             azione=request.form.get('azione')
-            if azione=='crea':
+            blocca_spazio()
+            if azione=='listino':
+                for nome,prezzo in [('Menu ristorante',22),('Bevanda',5.50)]:
+                    if not ProdottoPosLab.query.filter_by(nome=nome).first():
+                        salva(ProdottoPosLab(nome=nome,prezzo=prezzo,iva=10))
+            elif azione=='verifica':
+                a=trova(ComandaLab,request.form.get('immediata',type=int))
+                b=trova(ComandaLab,request.form.get('camera',type=int))
+                r=valuta(a,b,request.form)
+                db.session.add(TentativoH7Lab(utente_id=g.utente.id,punti=r['punti'],esiti=json.dumps(r['esiti'])))
+                if r['punti']==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H7').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H7',evidenza=json.dumps(dict(immediata=a.id,camera=b.id,punti=100))))
+            elif azione=='crea':
                 righe=[]
                 for i in range(1,6):
                     descrizione=request.form.get(f'descrizione_{i}','').strip()
+                    prodotto=request.form.get(f'prodotto_{i}',type=int)
+                    if prodotto:
+                        pr=trova(ProdottoPosLab,prodotto)
+                        righe.append(dict(descrizione=pr.nome,quantita=int(request.form[f'quantita_{i}']),prezzo=str(pr.prezzo),iva=str(pr.iva)))
+                        continue
                     if not descrizione:
                         continue
                     if len(descrizione)>80:
@@ -243,4 +264,4 @@ def pos():
     return render_template('adempimenti/pos.html',comande=comande,
         dettagli={c.id:json.loads(c.righe_json) for c in comande},
         prenotazioni=Prenotazione.query.filter_by(stato='in_casa').all(),
-        metodi=METODI,riepilogo=riepilogo_pos(),abilitato=abilitato,errore=errore)
+        prodotti=ProdottoPosLab.query.order_by(ProdottoPosLab.nome).all(),tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH7Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH7Lab.id.desc()).limit(20).all()],metodi=METODI,riepilogo=riepilogo_pos(),abilitato=abilitato,errore=errore)
