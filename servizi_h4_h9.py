@@ -361,3 +361,46 @@ def contabilizza_gruppo(ident):
             tipo="personale",prenotazione=p.codice,avviso=avviso)
         docs.append(salva(DocumentoGruppoLab(gruppo_id=ident,numero=f"LAB-H4-{ident}-P{p.id}",snapshot=json.dumps(snap))))
     return docs
+
+
+def prenotazioni_agenzia(ident):
+    from models import PrenotazioneAgenziaLab
+    trova(ContrattoAgenziaLab,ident)
+    return [trova(Prenotazione,x.prenotazione_id) for x in PrenotazioneAgenziaLab.query.filter_by(contratto_id=ident).all()]
+
+def disponibilita_agenzia(ident,oggi):
+    from hotel import disponibili_per_notte
+    from operazioni_h4_h9 import allotment
+    c=trova(ContrattoAgenziaLab,ident)
+    ps=prenotazioni_agenzia(ident)
+    giorni=intervallo(c.dal,c.al)
+    vendute={d:sum(p.arrivo<=d<p.partenza and p.stato in ('confermata','in_casa','partita') for p in ps) for d in giorni}
+    disponibili=disponibili_per_notte(c.tipo_id,c.dal,c.al)
+    return allotment(arrivo=c.dal,partenza=c.al,oggi=oggi,release=c.release,quota=c.quota,vendute=vendute,disponibili=disponibili)
+
+def collega_agenzia(ident,prenotazione_id,oggi):
+    from models import PrenotazioneAgenziaLab
+    from datetime import timedelta
+    blocca_spazio()
+    c=trova(ContrattoAgenziaLab,ident)
+    p=trova(Prenotazione,prenotazione_id)
+    old=PrenotazioneAgenziaLab.query.filter_by(prenotazione_id=p.id).first()
+    if old:
+        if old.contratto_id!=ident:
+            raise ValueError("Prenotazione già attribuita ad altra agenzia.")
+        return old
+    if p.tipo_id!=c.tipo_id or p.arrivo<c.dal or p.partenza>c.al or p.stato!="confermata":
+        raise ValueError("Prenotazione incompatibile con il contratto.")
+    ps=prenotazioni_agenzia(ident)
+    for d in intervallo(p.arrivo,p.partenza):
+        if oggi>d-timedelta(days=c.release) or sum(x.arrivo<=d<x.partenza and x.stato in ('confermata','in_casa','partita') for x in ps)>=c.quota:
+            raise ValueError("Release scaduta o contingente esaurito.")
+    return salva(PrenotazioneAgenziaLab(contratto_id=ident,prenotazione_id=p.id))
+
+def rendiconto_agenzia(ident):
+    from decimal import Decimal
+    c=trova(ContrattoAgenziaLab,ident)
+    righe=prospetto_agenzia(ident,[p.id for p in prenotazioni_agenzia(ident) if p.stato=='partita'])
+    return dict(righe=righe,base=sum((Decimal(str(r['base'])) for r in righe),Decimal(0)),
+        commissione=sum((Decimal(str(r['commissione'])) for r in righe),Decimal(0)),
+        netto=sum((Decimal(str(r['netto'])) for r in righe),Decimal(0)))
