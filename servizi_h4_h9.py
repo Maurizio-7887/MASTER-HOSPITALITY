@@ -1,0 +1,123 @@
+"""Servizi dei laboratori: il chiamante gestisce commit e rollback."""
+import json
+from datetime import datetime
+from models import (db, GruppoLab, GruppoPrenotazioneLab, ContrattoAgenziaLab,
+    ManutenzioneLab, ComandaLab, ProfiloOspiteLab, ExportIstatLab,
+    Prenotazione, Camera, TipoCamera, Ospite)
+from spazi import spazio_corrente
+from hotel import blocca_spazio
+from operazioni_h4_h9 import (intervallo, denaro, commissione, totale_pos,
+    conflitti_manutenzione, statistiche_giornaliere)
+import csv
+import io
+
+def trova(modello, ident):
+    x=modello.query.filter_by(id=ident,spazio_id=spazio_corrente()).first()
+    if x is None:
+        raise ValueError("Record non disponibile nello spazio corrente.")
+    return x
+
+def salva(x):
+    db.session.add(x)
+    db.session.flush()
+    return x
+
+def testo(v, limite=120):
+    v=(v or "").strip()
+    if not v or len(v)>limite:
+        raise ValueError("Testo obbligatorio o troppo lungo.")
+    return v
+
+def crea_gruppo(nome,referente,arrivo,partenza,opzione):
+    blocca_spazio()
+    intervallo(arrivo,partenza)
+    if opzione is None or opzione>arrivo:
+        raise ValueError("Scadenza opzione non valida.")
+    return salva(GruppoLab(nome=testo(nome),referente=testo(referente),
+        arrivo=arrivo,partenza=partenza,opzione_fino=opzione))
+
+def collega_gruppo(gruppo_id,prenotazione_id):
+    blocca_spazio()
+    g=trova(GruppoLab,gruppo_id)
+    p=trova(Prenotazione,prenotazione_id)
+    if g.stato!="opzione" or p.stato!="confermata" or p.arrivo!=g.arrivo or p.partenza!=g.partenza or not p.camera_id:
+        raise ValueError("Serve una prenotazione confermata, con camera e date coincidenti.")
+    old=GruppoPrenotazioneLab.query.filter_by(prenotazione_id=p.id).first()
+    if old:
+        if old.gruppo_id!=g.id:
+            raise ValueError("Prenotazione già collegata a un altro gruppo.")
+        return old
+    return salva(GruppoPrenotazioneLab(gruppo_id=g.id,prenotazione_id=p.id))
+
+def conferma_gruppo(gruppo_id,oggi):
+    blocca_spazio()
+    g=trova(GruppoLab,gruppo_id)
+    if g.stato=="confermato":
+        return g
+    links=GruppoPrenotazioneLab.query.filter_by(gruppo_id=g.id).all()
+    if g.stato!="opzione" or oggi>g.opzione_fino or not links:
+        raise ValueError("Opzione scaduta o gruppo senza prenotazioni.")
+    ps=[trova(Prenotazione,l.prenotazione_id) for l in links]
+    if any(p.stato!="confermata" or not p.camera_id or p.arrivo!=g.arrivo or p.partenza!=g.partenza for p in ps) or len({p.camera_id for p in ps})!=len(ps):
+        raise ValueError("Prenotazioni del gruppo incoerenti.")
+    g.stato="confermato"
+    return g
+
+def crea_contratto(agenzia,tipo_id,dal,al,quota,release,pct):
+    blocca_spazio()
+    trova(TipoCamera,tipo_id)
+    intervallo(dal,al)
+    if type(quota) is not int or quota<1 or type(release) is not int or not 0<=release<=365:
+        raise ValueError("Quota o release non valida.")
+    commissione(100,pct)
+    return salva(ContrattoAgenziaLab(agenzia=testo(agenzia),tipo_id=tipo_id,
+        dal=dal,al=al,quota=quota,release=release,commissione_pct=pct))
+
+def crea_manutenzione(camera_id,dal,al,descrizione,assegnatario,priorita,costo):
+    blocca_spazio()
+    trova(Camera,camera_id)
+    intervallo(dal,al)
+    if priorita not in ("bassa","media","alta"):
+        raise ValueError("Priorità non valida.")
+    ps=Prenotazione.query.filter_by(camera_id=camera_id).all()
+    conflitti=conflitti_manutenzione(dal,al,[dict(id=p.id,stato=p.stato,arrivo=p.arrivo,partenza=p.partenza) for p in ps])
+    m=salva(ManutenzioneLab(camera_id=camera_id,dal=dal,al=al,
+        descrizione=testo(descrizione,500),assegnatario=testo(assegnatario),priorita=priorita,costo=denaro(costo)))
+    return m,conflitti
+
+def crea_comanda(righe,modalita,prenotazione_id=None):
+    blocca_spazio()
+    if modalita=="camera":
+        p=trova(Prenotazione,prenotazione_id)
+        if p.stato!="in_casa":
+            raise ValueError("Ospite non presente.")
+    elif modalita!="immediato" or prenotazione_id is not None:
+        raise ValueError("Modalità incoerente.")
+    r=totale_pos(righe)
+    return salva(ComandaLab(righe_json=json.dumps(righe,default=str),totale=r["lordo"],
+        modalita=modalita,prenotazione_id=prenotazione_id))
+
+def aggiorna_profilo(ospite_id,preferenze,consenso):
+    blocca_spazio()
+    trova(Ospite,ospite_id)
+    if type(consenso) is not bool or preferenze not in ("","camera silenziosa","piano alto","letto matrimoniale","letti separati"):
+        raise ValueError("Preferenza o consenso non valido.")
+    p=ProfiloOspiteLab.query.filter_by(ospite_id=ospite_id).first()
+    if not p:
+        p=ProfiloOspiteLab(ospite_id=ospite_id)
+        db.session.add(p)
+    if p.consenso_marketing!=consenso:
+        p.consenso_il=datetime.utcnow()
+    p.consenso_marketing=consenso
+    p.preferenze=preferenze
+    db.session.flush()
+    return p
+
+def archivia_statistiche(dal,al,capacita,presenze):
+    blocca_spazio()
+    righe=statistiche_giornaliere(dal,al,capacita,presenze)
+    out=io.StringIO()
+    w=csv.DictWriter(out,fieldnames=["giorno","disponibili","occupate","italiani","stranieri"],delimiter=";")
+    w.writeheader()
+    w.writerows(righe)
+    return salva(ExportIstatLab(dal=dal,al=al,contenuto_csv=out.getvalue()))
