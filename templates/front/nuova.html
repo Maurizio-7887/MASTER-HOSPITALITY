@@ -68,13 +68,14 @@ function filtraContratti() {
 async function preventivo() {
   aggiornaNotti();
   filtraContratti();
-  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini')});
+  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini'), contratto_agenzia_id: val('contratto_agenzia_id')});
   const r = await api('GET', '/api/preventivo?' + q);
   const el = document.getElementById('prev');
   if (!r.ok) { el.innerHTML = `<h3>Preventivo</h3><div class="banner err">${esc(r.errore)}</div>`; return; }
   const p = r.dati;
   el.innerHTML = `<h3>Preventivo</h3><div class="prezzo-big">${euro(p.totale)}</div><div class="mute">${p.n_notti} notti · ${esc(p.tipo)} · ${esc(p.piano)}${p.caparra ? ' · caparra ' + euro(p.caparra) : ''}</div>
     ${!p.disponibile ? '<div class="banner err" style="margin-top:8px">Nessuna camera libera di questa tipologia per tutte le notti</div>' : `<div class="ok" style="margin-top:6px">✓ Disponibile (${p.minimo_disponibili} camere libere nella notte più piena)</div>`}
+    ${p.residuo_agenzia != null ? `<p class="${p.residuo_agenzia < Number(val('quante') || 1) ? 'critico' : 'ok'}">Contingente agenzia residuo: <b>${p.residuo_agenzia}</b> camere</p>` : ''}
     <p>Vendibili direttamente nella notte più piena: <b>${p.minimo_vendibili_diretti}</b></p>
     ${p.restrizioni.length ? `<div class="banner err" style="margin-top:8px">${p.restrizioni.map(esc).join('<br>')}</div>` : ''}
     <table style="margin-top:8px">${p.notti.map(n => `<tr><td>${dataIt(n.data)} ${giornoSett(n.data)}</td><td class="num">${euro(n.prezzo)}</td><td class="mute num">${n.colazione ? 'di cui colazione ' + euro(n.colazione) : ''}</td></tr>`).join('')}</table>
