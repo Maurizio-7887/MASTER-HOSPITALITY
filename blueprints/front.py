@@ -302,7 +302,8 @@ def nuova():
                     ospite, int(f.get('tipo_id') or 0), int(f.get('piano_id') or 0), int(f.get('canale_id') or 0), f.get('arrivo'),
                     f.get('partenza'), int(f.get('adulti') or 1), int(f.get('bambini') or 0), f.get('stato') or 'confermata',
                     camera_id=(int(f['camera_id']) if f.get('camera_id') and i == 0 else None), note=f.get('note') or '',
-                    gruppo=f.get('gruppo') or '', rif_canale=f.get('rif_canale') or ''))
+                    gruppo=f.get('gruppo') or '', rif_canale=f.get('rif_canale') or '',
+                    contratto_agenzia_id=int(f['contratto_agenzia_id']) if f.get('contratto_agenzia_id') else None))
             if f.get('caparra_incassata') and creati[0].caparra:
                 for p in creati:
                     h.registra_pagamento(p, p.caparra, f.get('metodo') or 'carta', 'Caparra')
@@ -327,7 +328,10 @@ def nuova():
         c = db.session.get(Camera, dati['camera_id'])
         dati['tipo_id'] = c.tipo_id if c else None
     ospite = db.session.get(Ospite, f.get('ospite_id', type=int)) if f.get('ospite_id') else None
-    return render_template('front/nuova.html', d=dati, ospite=ospite, **_opzioni_form())
+    from models import ContrattoAgenziaLab
+    dati['contratto_agenzia_id']=f.get('contratto_agenzia_id',type=int)
+    contratti=ContrattoAgenziaLab.query.order_by(ContrattoAgenziaLab.agenzia,ContrattoAgenziaLab.dal).all()
+    return render_template('front/nuova.html', d=dati, ospite=ospite, contratti=contratti, **_opzioni_form())
 
 
 @bp.route('/api/preventivo')
