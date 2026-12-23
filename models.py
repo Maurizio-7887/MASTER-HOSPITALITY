@@ -533,3 +533,13 @@ class QuotaAddebitoLab(PerSpazio, db.Model):
     addebito_id = db.Column(db.Integer, db.ForeignKey('addebiti.id', ondelete='RESTRICT'), nullable=False, index=True)
     centesimi = db.Column(db.Integer, nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id', 'conto_id', 'addebito_id'), db.CheckConstraint('centesimi >= 0'))
+
+
+class QuotaNotteLab(PerSpazio, db.Model):
+    """Ripartizione del prezzo di una notte senza duplicare il ricavo."""
+    __tablename__ = 'quote_notti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    notte_id = db.Column(db.Integer, db.ForeignKey('notti_vendute.id', ondelete='RESTRICT'), nullable=False, index=True)
+    centesimi = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'conto_id', 'notte_id'), db.CheckConstraint('centesimi >= 0'))
