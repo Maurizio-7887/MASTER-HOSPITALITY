@@ -248,3 +248,67 @@ def registra_movimento_pos(c,metodo,tipo):
         raise ValueError("Movimento POS non valido.")
     return salva(MovimentoPosLab(comanda_id=c.id,giorno=oggi,metodo=metodo,tipo=tipo,
         importo=c.totale if tipo=="incasso" else -c.totale))
+
+
+def prenotazioni_gruppo(ident):
+    trova(GruppoLab,ident)
+    return [trova(Prenotazione,l.prenotazione_id) for l in GruppoPrenotazioneLab.query.filter_by(gruppo_id=ident).all()]
+
+def importa_rooming(ident,csv_testo):
+    from models import RoomingGruppoLab
+    from operazioni_h4_h9 import rooming_list
+    blocca_spazio()
+    g=trova(GruppoLab,ident)
+    if g.stato not in ("opzione","confermato") or len(csv_testo or "")>50000:
+        raise ValueError("Rooming list non modificabile o troppo grande.")
+    ps=prenotazioni_gruppo(ident)
+    if any(p.stato!="confermata" or not p.camera_id for p in ps):
+        raise ValueError("Importare prima del check-in, con camere assegnate.")
+    camere={str(p.camera_id):p.persone for p in ps}
+    righe=rooming_list(csv_testo,camere)
+    if any(sum(r["camera"]==c for r in righe)!=n for c,n in camere.items()):
+        raise ValueError("La lista deve coprire tutti gli ospiti prenotati.")
+    r=RoomingGruppoLab.query.filter_by(gruppo_id=ident).first()
+    if not r:
+        r=RoomingGruppoLab(gruppo_id=ident)
+        db.session.add(r)
+    r.contenuto=json.dumps(righe,ensure_ascii=False)
+    db.session.flush()
+    return r
+
+def movimento_gruppo(ident,azione):
+    from models import RoomingGruppoLab
+    from hotel import check_in,check_out
+    blocca_spazio()
+    g=trova(GruppoLab,ident)
+    if azione=="checkout" and g.stato=="chiuso":
+        return g
+    if g.stato!="confermato":
+        raise ValueError("Confermare il gruppo prima delle operazioni.")
+    ps=prenotazioni_gruppo(ident)
+    if not ps or not RoomingGruppoLab.query.filter_by(gruppo_id=ident).first():
+        raise ValueError("Rooming list obbligatoria.")
+    if azione=="checkin":
+        for p in ps:
+            if p.stato!="in_casa":
+                check_in(p)
+    elif azione=="checkout":
+        for p in ps:
+            if p.stato!="partita":
+                check_out(p)
+        g.stato="chiuso"
+    else:
+        raise ValueError("Operazione sconosciuta.")
+    db.session.flush()
+    return g
+
+def conto_gruppo(ident):
+    from decimal import Decimal
+    from hotel import conto
+    righe=[]
+    for p in prenotazioni_gruppo(ident):
+        c=conto(p)
+        righe.append(dict(prenotazione=p.codice,camera=p.camera_id,
+            totale=denaro(c["totale"]),pagato=Decimal(str(c["pagato"])),saldo=Decimal(str(c["saldo"]))))
+    return dict(righe=righe,totale=sum(r["totale"] for r in righe),
+        pagato=sum(r["pagato"] for r in righe),saldo=sum(r["saldo"] for r in righe))
