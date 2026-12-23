@@ -553,3 +553,14 @@ class QuotaSaldoLab(PerSpazio, db.Model):
     tassa = db.Column(db.Integer, nullable=False, default=0)
     incassi = db.Column(db.Integer, nullable=False, default=0)
     __table_args__ = (db.CheckConstraint('tassa >= 0'),)
+
+
+class DocumentoPaganteLab(PerSpazio, db.Model):
+    """Fotografia individuale LAB, non inviata a sistemi fiscali."""
+    __tablename__ = 'documenti_paganti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    numero = db.Column(db.String(80), nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'numero'),)
