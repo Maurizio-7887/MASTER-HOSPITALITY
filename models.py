@@ -564,3 +564,14 @@ class DocumentoPaganteLab(PerSpazio, db.Model):
     snapshot = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     __table_args__ = (db.UniqueConstraint('spazio_id', 'numero'),)
+
+
+class TentativoH3Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h3_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, nullable=False, index=True)
+    prenotazione_id = db.Column(db.Integer, nullable=False)
+    azione = db.Column(db.String(20), nullable=False)
+    riuscito = db.Column(db.Boolean, nullable=False)
+    motivo = db.Column(db.String(240), nullable=False, default='')
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
