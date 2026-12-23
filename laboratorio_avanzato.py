@@ -82,6 +82,21 @@ def conti():
                 azione = request.form.get('azione')
                 if azione == 'crea':
                     crea_conto(p.id, request.form.get('nome'))
+                elif azione == 'verifica':
+                    documenti = []
+                    for cp in ContoPaganteLab.query.filter_by(prenotazione_id=p.id).order_by(ContoPaganteLab.id).all():
+                        d = DocumentoPaganteLab.query.filter_by(conto_id=cp.id).first()
+                        if not d or not cp.chiuso_il:
+                            raise ValueError('Chiudi prima tutti i conti.')
+                        dati = json.loads(d.snapshot)
+                        risposta = centesimi(request.form.get('totale_'+str(cp.id), '').replace(',', '.'))
+                        if risposta != dati['totale']:
+                            raise ValueError('Ricalcola servizi più imposta per ciascun pagante.')
+                        documenti.append(dict(numero=d.numero, totale=dati['totale'], conto=cp.id))
+                    if len(documenti)<2:
+                        raise ValueError('Servono almeno due prospetti.')
+                    if not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id, blocco='H3').first():
+                        db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id, blocco='H3', evidenza=json.dumps(dict(prenotazione=p.id, documenti=documenti))))
                 elif azione == 'chiudi':
                     chiudi_conti(p.id)
                 elif azione == 'saldo':
@@ -122,4 +137,4 @@ def conti():
             d = DocumentoPaganteLab.query.filter_by(conto_id=c.id).first()
             if d:
                 documenti_h3.append(dict(numero=d.numero, dati=json.loads(d.snapshot)))
-    return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato and not documenti_h3, documenti_h3=documenti_h3)
+    return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato and not documenti_h3, documenti_h3=documenti_h3, verifica_abilitata=abilitato, completato=EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id, blocco='H3').first() is not None)
