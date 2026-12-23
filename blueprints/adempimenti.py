@@ -73,10 +73,38 @@ def documento(pid):
         db.session.refresh(p)
     catena=documenti_di(pid)
     valido=documento_valido(pid)
+    from models import NotaCreditoLab, EsitoFiscaleLab
+    if request.method == "POST" and request.form.get("azione") in ("credito", "esito"):
+        from fiscale_avanzato import importo_credito
+        azione = request.form["azione"]
+        motivo = (request.form.get("motivo") or "").strip()[:240]
+        try:
+            if not valido or not motivo:
+                raise ValueError("Serve un documento valido e una motivazione.")
+            snap = json.loads(valido.snapshot)
+            if azione == "credito":
+                if snap.get("tipo_documento") not in ("fattura", "elettronica"):
+                    raise ValueError("La nota di credito LAB richiede una fattura.")
+                note = NotaCreditoLab.query.filter_by(documento_id=valido.id).all()
+                importo = importo_credito(request.form.get("importo"), snap["servizi"], sum(n.importo for n in note))
+                db.session.add(NotaCreditoLab(documento_id=valido.id, numero=f"{valido.numero}-NC{len(note)+1}", importo=importo, motivo=motivo))
+            else:
+                stato = request.form.get("stato")
+                if snap.get("tipo_documento") != "elettronica" or stato not in ("accettato", "scartato"):
+                    raise ValueError("Seleziona un esito valido per una fattura elettronica LAB.")
+                db.session.add(EsitoFiscaleLab(documento_id=valido.id, stato=stato, motivo=motivo))
+            db.session.commit()
+            flash("Operazione didattica registrata. Nessun invio o rimborso reale.", "ok")
+        except (ValueError, IntegrityError) as exc:
+            db.session.rollback()
+            flash(str(exc) if isinstance(exc, ValueError) else "Operazione concorrente: riprova.", "err")
+        return redirect(url_for("adempimenti.documento", pid=pid))
     if request.method=="POST" and request.form.get("azione")=="rettifica":
         motivo=(request.form.get("motivo") or "").strip()[:240]
         if not valido:
             flash("Non c'è un documento in vigore da annullare.", "err")
+        elif NotaCreditoLab.query.filter_by(documento_id=valido.id).first():
+            flash("Documento con note di credito: annullo bloccato per conservare la catena.", "err")
         elif not motivo:
             flash("Indica il motivo dell’annullo: chi controlla deve capire perché il documento non vale più.", "err")
         else:
@@ -97,7 +125,9 @@ def documento(pid):
                 abort(400, "XML disponibile solo per fatture elettroniche didattiche.")
             return Response(xml_didattico(scelto.numero, snapshot), mimetype="application/xml", headers={"Content-Disposition": "attachment; filename=fattura_LAB.xml"})
         return render_template("adempimenti/documento.html",p=p,d=scelto,s=json.loads(scelto.snapshot),catena=catena,valido=valido,
-                               rettifica=next(r for d,r in catena if d.id==scelto.id))
+                               rettifica=next(r for d,r in catena if d.id==scelto.id),
+                               note_credito=NotaCreditoLab.query.filter_by(documento_id=scelto.id).order_by(NotaCreditoLab.id).all(),
+                               esiti_fiscali=EsitoFiscaleLab.query.filter_by(documento_id=scelto.id).order_by(EsitoFiscaleLab.id).all())
     if p.stato!="partita":
         abort(400,"Chiudi il soggiorno prima di emettere un documento di laboratorio.")
     s=riepilogo_fiscale(p)
