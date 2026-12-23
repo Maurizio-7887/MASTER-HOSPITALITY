@@ -151,3 +151,49 @@ def conti():
             if d:
                 documenti_h3.append(dict(numero=d.numero, dati=json.loads(d.snapshot)))
     return render_template('adempimenti/conti.html', prenotazioni=prenotazioni, pid=pid, r=r, errore=errore, abilitato=abilitato and not documenti_h3, documenti_h3=documenti_h3, verifica_abilitata=abilitato, completato=EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id, blocco='H3').first() is not None)
+
+
+@bp.route('/laboratorio-avanzato/manutenzione', methods=['GET','POST'])
+def manutenzione():
+    from datetime import date
+    from decimal import InvalidOperation
+    from models import Camera, ManutenzioneLab
+    from servizi_h4_h9 import crea_manutenzione, chiudi_manutenzione, alternative_manutenzione, trova
+    from hotel import blocca_spazio
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            blocca_spazio()
+            azione=request.form.get('azione')
+            if azione=='crea':
+                crea_manutenzione(request.form.get('camera',type=int),date.fromisoformat(request.form['dal']),
+                    date.fromisoformat(request.form['al']),request.form.get('descrizione'),request.form.get('assegnatario'),
+                    request.form.get('priorita'),request.form.get('costo'))
+            elif azione=='chiudi':
+                chiudi_manutenzione(request.form.get('id',type=int),request.form.get('costo'))
+            elif azione=='verifica':
+                m=trova(ManutenzioneLab,request.form.get('id',type=int))
+                if m.stato!='chiuso':
+                    raise ValueError('Chiudi prima l’intervento.')
+                risposta=centesimi(request.form.get('risposta','').replace(',','.'))
+                if risposta!=centesimi(m.costo):
+                    raise ValueError('Ricalcola il costo consuntivo.')
+                if not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H6').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H6',
+                        evidenza=json.dumps(dict(intervento=m.id,costo=str(m.costo)))))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.manutenzione'))
+        except (ValueError,InvalidOperation,KeyError) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    interventi=ManutenzioneLab.query.order_by(ManutenzioneLab.id.desc()).all()
+    return render_template('adempimenti/manutenzione.html',camere=Camera.query.order_by(Camera.id).all(),
+        interventi=interventi,alternative={m.id:alternative_manutenzione(m.id) for m in interventi},
+        errore=errore,abilitato=abilitato)
