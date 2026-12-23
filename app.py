@@ -1,6 +1,7 @@
 """MASTER HOSPITALITY — gestionale per hotel e B&B: prenotazioni e planner, front office, housekeeping,
 DynaPrice (revenue management con previsione e prezzo dinamico a margine garantito) e controllo di gestione."""
 from datetime import date, timedelta
+import os
 
 from flask import Flask, jsonify, redirect, url_for
 
@@ -11,7 +12,21 @@ TABELLE_PER_SPAZIO = ['tipi_camera', 'camere', 'piani_tariffari', 'stagioni', 'r
                       'costi_fissi', 'ota_eventi', 'ospiti', 'prenotazioni', 'notti_vendute', 'addebiti', 'pagamenti', 'alloggiati']
 
 
+def _aggiorna_vincoli():
+    """Database creati prima della riemissione: si toglie il vincolo «un solo documento per prenotazione».
+    Non cancella né modifica righe; su un database nuovo non trova nulla e non fa nulla."""
+    if db.engine.dialect.name != 'postgresql':
+        return
+    from sqlalchemy import inspect, text
+    for v in inspect(db.engine).get_unique_constraints('documenti_lab'):
+        if sorted(v['column_names']) == ['prenotazione_id', 'spazio_id']:
+            db.session.execute(text(f'ALTER TABLE documenti_lab DROP CONSTRAINT IF EXISTS "{v["name"]}"'))
+    db.session.commit()
+
+
 def create_app(config=None):
+    if not config and (os.environ.get('DATABASE_URL') or os.environ.get('RAILWAY_ENVIRONMENT')) and not os.environ.get('SECRET_KEY'):
+        raise RuntimeError('SECRET_KEY obbligatoria nell’ambiente di produzione.')
     app = Flask(__name__)
     app.config.from_object(Config)
     if config:
@@ -28,14 +43,17 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp):
         app.register_blueprint(bp)
+    from laboratorio_avanzato import bp as avanzato_bp
+    app.register_blueprint(avanzato_bp)
     accesso.proteggi(app)
 
     import spazi  # noqa: F401  (filtro automatico per spazio di lavoro)
     with app.app_context():
         db.create_all()
+        _aggiorna_vincoli()
         _spazio_principale()
         accesso.crea_admin_da_ambiente(app)
         if app.config.get('DEMO_DATA') and not app.config.get('TESTING'):
@@ -52,6 +70,9 @@ def create_app(config=None):
     @app.route('/salute')
     def salute():
         return jsonify({'ok': True})
+
+    from adempimenti_lab import codice_attuale
+    app.add_template_filter(codice_attuale, 'codice_attuale')
 
     @app.template_filter('euro')
     def euro(v, dec=0):

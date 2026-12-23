@@ -1,4 +1,5 @@
 import os
+import secrets
 
 from sqlalchemy.pool import NullPool
 
@@ -11,7 +12,7 @@ def _database_url():
 
 
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-masterhospitality-cambiami-in-produzione')
+    SECRET_KEY = os.environ.get('SECRET_KEY') or secrets.token_urlsafe(32)
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     # Railway mette in sospensione il servizio solo se per 10 minuti non esce traffico: con il pool le connessioni

@@ -122,8 +122,13 @@ def login():
         return redirect(url_for('accesso.primo_avvio'))
     errore = ''
     if request.method == 'POST':
-        u = Utente.query.filter(db.func.lower(Utente.username) == (request.form.get('username') or '').strip().lower()).first()
+        from limite_accessi import bloccato, fallito, riuscito
+        username = (request.form.get('username') or '').strip().lower()
+        if bloccato(username):
+            return render_template('accesso/login.html', errore='Troppi tentativi. Riprova fra 10 minuti.', next=None), 429
+        u = Utente.query.filter(db.func.lower(Utente.username) == username).first()
         if u and u.attivo and check_password_hash(u.password_hash, request.form.get('password') or ''):
+            riuscito(username)
             session.clear()
             session['uid'] = u.id
             session.permanent = True
@@ -132,6 +137,7 @@ def login():
             if u.ruolo == 'piani':
                 return redirect(url_for('front.housekeeping'))
             return redirect(_sicuro(request.form.get('next')) or url_for('index'))
+        fallito(username)
         time.sleep(0.6)  # rallenta i tentativi a raffica
         errore = 'Nome utente o password non corretti'
     return render_template('accesso/login.html', errore=errore, next=_sicuro(request.args.get('next') or request.form.get('next')))

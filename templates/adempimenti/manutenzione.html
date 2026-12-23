@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block titolo %}H6 Manutenzione<section class="card"><h2>Virgilio — verifica e riprova</h2><p>Calcola consuntivo meno preventivo; dividi lo scostamento per il preventivo e moltiplica per 100. Quattro indicatori da 25 punti. Completi H6 solo a 100.</p>{% for t in tentativi %}<h3>Intervento {{t.intervento}} — {{t.punti}}/100</h3>{% for e in t.esiti %}<p>{{e.indicatore}}: {{e.punti}}/25 · Hai inserito {{e.risposta}} · Atteso {{e.atteso}}</p>{% endfor %}{% endfor %}</section>{% endblock %}{% block corpo %}
+<h1>H6 — Manutenzione camere</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<a href="{{url_for('laboratorio_avanzato.pagina')}}">Torna ai laboratori</a>
+{% if errore %}<p role="alert">{{errore}}</p>{% endif %}
+<div class="card"><h2>Virgilio — Il tuo maestro</h2>
+<p>Una camera presenta un guasto. Seleziona una camera, inserisci un periodo di due notti, descrivi il guasto, assegna Tecnico Demo, priorità alta e preventivo 120 euro. Controlla le prenotazioni coinvolte e le alternative senza spostare gli ospiti automaticamente. A intervento terminato registra 135 euro di costo consuntivo. Verifica il costo finale.</p></div>
+{% if abilitato %}<form method="post" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="crea">
+<h2>Nuovo intervento</h2>
+<label>Camera<select name="camera" required>{% for c in camere %}<option value="{{c.id}}">Camera ID {{c.id}}</option>{% endfor %}</select></label>
+<label>Dal<input type="date" name="dal" required></label><label>Al (escluso)<input type="date" name="al" required></label>
+<label>Guasto<input name="descrizione" maxlength="500" required></label><label>Assegnatario<input name="assegnatario" maxlength="120" required></label>
+<label>Priorità<select name="priorita"><option>bassa</option><option>media</option><option>alta</option></select></label>
+<label>Preventivo euro<input name="costo" type="number" min="0" step="0.01" required></label><button>Apri intervento</button></form>{% endif %}
+{% for m in interventi %}<section class="card"><h2>Intervento {{m.id}} — {{m.stato}}</h2><p>Camera ID {{m.camera_id}} · {{m.dal}} / {{m.al}} · {{m.priorita}} · Preventivo {{m.costo}} €</p><p>{{m.descrizione}} — {{m.assegnatario}}</p>
+{% if scostamenti[m.id] %}{% set s=scostamenti[m.id] %}<p>Consuntivo {{s.consuntivo}} € · Scostamento {{s.delta}} € · {% if s.percentuale is not none %}{{s.percentuale}}%{% else %}percentuale non applicabile{% endif %}</p>{% endif %}{% for p in alternative[m.id] %}<p>Prenotazione {{p.prenotazione}}: alternative ID {{p.alternative|join(', ') or 'nessuna disponibile'}}</p>{% endfor %}
+{% if abilitato %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{m.id}}">
+{% if m.stato=='aperto' %}<input type="hidden" name="azione" value="chiudi"><label>Costo consuntivo<input name="costo" type="number" min="0" step="0.01" required></label><button>Chiudi intervento</button>
+{% else %}<input type="hidden" name="azione" value="verifica"><label>Costo finale in euro<input name="consuntivo" required></label><label>Scostamento euro<input name="delta" required></label><label>Scostamento percentuale<input name="percentuale" required></label><button>Verifica</button>{% endif %}</form>{% endif %}</section>{% endfor %}
+{% endblock %}

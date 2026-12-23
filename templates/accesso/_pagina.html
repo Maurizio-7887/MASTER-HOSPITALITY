@@ -3,8 +3,10 @@
 <title>{% block titolo %}Accesso{% endblock %} — Master Hospitality</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
 <body class="pag-accesso">
+{% block layout %}
 <form class="login card" method="post">
   <h1>MASTER<span style="color:#e8a317">HOSPITALITY</span></h1>
   {% block corpo %}{% endblock %}
 </form>
+{% endblock %}
 </body></html>

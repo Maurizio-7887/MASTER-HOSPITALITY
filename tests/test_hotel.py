@@ -106,7 +106,7 @@ def test_planner_sposta_e_upgrade(hotel_base, client):
     assert len(data['camere']) == 3 and any(x['id'] == p1.id for x in data['prenotazioni'])
 
 
-def test_ciclo_ospite_dal_form(hotel_base, client):
+def test_ciclo_ospite_dal_form(hotel_base, client, monkeypatch):
     b = hotel_base
     t = tok(client, '/prenotazioni/nuova')
     r = client.post('/prenotazioni/nuova', data={'_csrf': t, 'arrivo': OGGI.isoformat(), 'partenza': (OGGI + timedelta(days=2)).isoformat(),
@@ -134,7 +134,14 @@ def test_ciclo_ospite_dal_form(hotel_base, client):
     assert c['totale'] == 2 * 166 + 16 + 20
     client.post(url, data={'_csrf': t, 'azione': 'check_out'})
     assert db.session.get(Prenotazione, pid).stato == 'in_casa'   # saldo aperto
-    client.post(url, data={'_csrf': t, 'azione': 'pagamento', 'importo': str(c['saldo']), 'metodo': 'carta'})
+    client.post(url, data={'_csrf': t, 'azione': 'pagamento', 'token_pagamento': re.search(r'name="token_pagamento" value="([^"]+)"', client.get(url).data.decode()).group(1), 'importo': str(c['saldo']), 'metodo': 'carta'})
+    client.post(url, data={'_csrf': t, 'azione': 'check_out'})
+    assert db.session.get(Prenotazione, pid).stato == 'in_casa'  # partenza anticipata da regolare
+    class GiornoPartenza(date):
+        @classmethod
+        def today(cls):
+            return OGGI + timedelta(days=2)
+    monkeypatch.setattr(h, 'date', GiornoPartenza)
     client.post(url, data={'_csrf': t, 'azione': 'check_out'})
     p = db.session.get(Prenotazione, pid)
     assert p.stato == 'partita' and p.camera.stato == 'sporca'
@@ -204,8 +211,14 @@ def test_alloggiati_tracciato(hotel_base, client):
     db.session.commit()
     h.check_in(p)
     db.session.commit()
+    assert client.get(f'/alloggiati?data={OGGI.isoformat()}&formato=txt').status_code == 400
+    a, f = p.alloggiati
+    a.luogo_nascita = a.luogo_rilascio = '100048017'
+    f.stato_nascita = f.cittadinanza = '100000100'
+    f.luogo_nascita, f.provincia_nascita = '100048017','FI'
+    db.session.commit()
     txt = client.get(f'/alloggiati?data={OGGI.isoformat()}&formato=txt').data.decode()
-    righe = txt.split('\r\n')[:-1]
+    righe = txt.split('\r\n')
     assert len(righe) == 2 and all(len(r) == 168 for r in righe)
     assert righe[0].startswith('17' + OGGI.strftime('%d/%m/%Y') + '02ROSSI')
     assert client.get('/imposta-soggiorno').status_code == 200
@@ -234,3 +247,130 @@ def test_struttura_crud(app, client):
     assert h.par('nome_struttura') == 'Hotel Nuovo' and h.par('tassa_importo') == 3.5
     for sez in ['parametri', 'tipo', 'camera', 'piano', 'stagione', 'canale', 'evento', 'restrizione', 'costo']:
         assert client.get(f'/struttura?sez={sez}').status_code == 200
+
+
+def test_audit_penale_e_durata(hotel_base):
+    b = hotel_base
+    p = nuova(b, OGGI - timedelta(days=1), 3)
+    with pytest.raises(h.Errore):
+        h.cancella(p, penale=-100)
+    assert p.stato == 'confermata'
+    p.stato = 'in_casa'
+    prima = p.notti_vendute[0].prezzo
+    h.cambia_durata_in_casa(p, OGGI + timedelta(days=1))
+    assert len(p.notti_vendute) == 2 and p.notti_vendute[0].prezzo == prima
+    h.cambia_durata_in_casa(p, OGGI + timedelta(days=3))
+    assert len(p.notti_vendute) == 4 and p.notti_vendute[0].prezzo == prima
+
+
+def test_audit_capacita_non_riscrive_il_passato(hotel_base):
+    import capacita
+    ieri = OGGI - timedelta(days=1)
+    capacita.registra_demo(ieri, OGGI)
+    capacita.prima_modifica()
+    Camera.query.first().stato = 'fuori_servizio'
+    capacita.dopo_modifica()
+    db.session.flush()
+    dati = capacita.calendario(ieri, OGGI + timedelta(days=1))
+    assert dati[ieri] == 3 and dati[OGGI] == 2
+
+
+def test_laboratorio_documenti_istat_imposta(hotel_base, client):
+    from datetime import datetime
+    from models import Alloggiato, DocumentoLab, Impostazione
+    import json
+    p=nuova(hotel_base, OGGI-timedelta(days=1), 1, adulti=1)
+    p.alloggiati.append(Alloggiato(tipo="16",cognome="Test",nome="Ospite",data_nascita=date(1990,1,1)))
+    p.stato="partita"
+    p.checkin_il=datetime.combine(OGGI-timedelta(days=1),datetime.min.time())
+    p.checkout_il=datetime.combine(OGGI,datetime.min.time())
+    h.aggiungi_addebito(p,"Bar",12,iva=22)
+    h.registra_pagamento(p,h.conto(p)["saldo"])
+    db.session.commit()
+    assert client.get("/static/virgilio.webp").status_code==200
+    assert client.get("/adempimenti").status_code==200
+    url=f"/adempimenti/{p.id}/residenze"
+    t=tok(client,url)
+    a=p.alloggiati[0]
+    assert client.post(url,data={"_csrf":t,f"paese_{a.id}":"Italia",f"regione_{a.id}":"Abruzzo"}).status_code==302
+    da=(OGGI-timedelta(days=1)).replace(day=1)
+    from adempimenti_lab import statistiche
+    stats,missing=statistiche(da,OGGI+timedelta(days=1))
+    assert ("Italia","Abruzzo",1,1) in stats and not missing
+    url=f"/adempimenti/{p.id}/documento"
+    assert client.get(url).status_code==200
+    assert client.post(url,data={"_csrf":t,"conferma":"on"}).status_code==302
+    assert client.post(url,data={"_csrf":t,"conferma":"on"}).status_code==200
+    d=DocumentoLab.query.filter_by(prenotazione_id=p.id).one()
+    s=json.loads(d.snapshot)
+    assert s["saldo"]==0 and s["tassa"]["totale"]>0
+    assert len(s["iva"])==2 and sum(x["lordo"] for x in s["iva"])==pytest.approx(s["servizi"])
+    Impostazione.scrivi("tassa_importo","9");db.session.commit()
+    assert json.loads(DocumentoLab.query.filter_by(prenotazione_id=p.id).one().snapshot)["tassa"]==s["tassa"]
+    for k in ("istat","imposta","documenti"):
+        r=client.get(f"/adempimenti?mese={OGGI:%Y-%m}&anno={OGGI.year}&formato={k}")
+        assert r.status_code==200 and "_LAB.csv" in r.headers["Content-Disposition"]
+
+
+def test_moduli_struttura_completi_e_non_distruttivi(hotel_base, client):
+    from html.parser import HTMLParser
+    from blueprints.struttura import ENTITA
+    from models import Canale
+    class Moduli(HTMLParser):
+        def __init__(self, source):
+            super().__init__();self.ids=set();self.controls=[];self.form=None;self.select=None;self.feed(source)
+        def handle_starttag(self,tag,attrs):
+            a=dict(attrs)
+            if tag=='form':
+                self.form=a.get('id')
+                if self.form:self.ids.add(self.form)
+            if tag in ('input','select','button') and 'name' in a:
+                self.controls.append((a.get('form',self.form),tag,a))
+                if tag=='select': self.select=a
+            if tag=='option' and self.select is not None and ('selected' in a or 'value' not in self.select):
+                self.select['value']=a.get('value','')
+        def handle_endtag(self,tag):
+            if tag=='form':self.form=None
+            if tag=='select':self.select=None
+    for sez,(modello,_,campi) in ENTITA.items():
+        html=Moduli(client.get('/struttura?sez='+sez).data.decode())
+        assert 'fnuovo' in html.ids
+        for nome,et,tipo,opz in campi:
+            assert any(f=='fnuovo' and a['name']==nome for f,tag,a in html.controls)
+        for f,tag,a in html.controls:
+            if 'form' in a: assert f in html.ids
+        if sez=='canale':
+            c=Canale.query.filter_by(attivo=True).first()
+            fid=f'f{c.id}'
+            dati={a['name']:a.get('value','') for f,tag,a in html.controls if f==fid and tag!='button' and (a.get('type')!='checkbox' or 'checked' in a)}
+            dati['azione']='salva'; dati['nome']='Canale modificato dal form'
+            assert client.post('/struttura',data=dati).status_code==302
+            db.session.refresh(c)
+            assert c.nome=='Canale modificato dal form' and c.attivo
+            client.post('/struttura',data={'_csrf':dati['_csrf'],'sez':'canale','id':c.id,'azione':'salva','nome':'Errore'})
+            db.session.refresh(c)
+            assert c.nome=='Canale modificato dal form' and c.attivo
+
+
+def test_pagamento_idempotente_non_finito_e_conto_congelato(hotel_base,client):
+    from models import DocumentoLab
+    from adempimenti_lab import riepilogo_fiscale
+    import json
+    p=nuova(hotel_base,OGGI+timedelta(days=5))
+    url=f'/prenotazioni/{p.id}'
+    html=client.get(url).data.decode()
+    data={'_csrf':tok(client,url),'azione':'pagamento','token_pagamento':re.search(r'name="token_pagamento" value="([^"]+)"',html).group(1),'importo':'12','metodo':'carta'}
+    client.post(url,data=data);client.post(url,data=data)
+    db.session.refresh(p)
+    assert len(p.pagamenti)==1 and p.pagamenti[0].importo==12
+    for v in ('nan','inf','-2','1e20'):
+        client.post(url,data={**data,'token_pagamento':'x'*25,'importo':v})
+    db.session.refresh(p);assert len(p.pagamenti)==1
+    with pytest.raises(h.Errore): h.aggiungi_addebito(p,'Prova',float('nan'))
+    with pytest.raises(h.Errore): h.aggiungi_addebito(p,'Prova',10,float('inf'))
+    db.session.add(DocumentoLab(prenotazione_id=p.id,numero='LAB-TEST',snapshot=json.dumps(riepilogo_fiscale(p))))
+    db.session.commit()
+    with pytest.raises(h.Errore): h.registra_pagamento(p,10)
+    with pytest.raises(h.Errore): h.aggiungi_addebito(p,'Prova',10)
+    assert client.post(f'/adempimenti/{p.id}/documento',data={'_csrf':data['_csrf'],'azione':'rettifica','motivo':'Errore di esercizio'}).status_code==302
+    assert b'annullo' in client.get(f'/adempimenti/{p.id}/documento').data.lower()

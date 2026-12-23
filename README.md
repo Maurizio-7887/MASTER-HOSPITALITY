@@ -22,7 +22,7 @@ Ruoli: direzione (tutto), revenue manager, reception (senza DynaPrice, controllo
 
 ## Corso con tutor
 
-Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 33 passi in 8 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA e Machine Learning. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
+Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni future) e un tutor laterale con 41 passi in 10 lezioni: struttura, tariffe e regole di vendita, prenotazioni e planner, front office, DynaPrice, controllo di gestione, Channel Manager OTA, Machine Learning, budget e forecast camere. Il tutor verifica da solo i dati dell'allievo; le domande finali si controllano sui numeri calcolati nel suo spazio.
 
 ## Variabili (Railway)
 
@@ -56,3 +56,61 @@ python -m pytest -q
 **Confine sandbox**: `/ota-lab` e `/channel-manager` sono ambienti didattici proprietari, non sandbox ufficiali dei provider. I nomi commerciali identificano solo canali fittizi configurati dal docente; nessuna credenziale di provider e nessun invio esterno. Le API dei provider sono disabilitate finche non saranno disponibili autorizzazioni e specifiche ufficiali.
 
 **Database**: Railway utilizza `DATABASE_URL` PostgreSQL; una tabella `ota_eventi` viene creata con `db.create_all()`. Per il deployment in ambienti regolati adottare migrazioni versionate e backup prima del rilascio. Test in `tests/test_channel_ml.py` e workflow GitHub Actions.
+
+## Academy 5.0 — accesso e aggiornamenti didattici
+
+- Nuovo ingresso responsive con immagine originale locale e una sola azione di login.
+- Channel Manager: Tutor sempre presente e calendario ARI con stop sell, arrivi chiusi e minimo notti.
+- Il modello ML calcola anche le feature della baseline esclusivamente sul training, prima della validazione temporale; riaddestra sui dati completi solo per la previsione futura.
+- Controllo → Budget e forecast camere: scenario su 7/14/28/60 giorni, ADR netto ipotizzato uguale tra budget e forecast. Non modifica prenotazioni o prezzi.
+- Tre passi finali nel tutor, con due domande numeriche ricalcolate sullo spazio corrente. I precedenti 33 indici non cambiano.
+- Il ripristino è limitato al proprio spazio didattico amministrato e richiede la parola RIPRISTINA. Nessun reset automatico al rilascio.
+
+Restano distinti il forecast didattico e un vero budget aziendale approvato. Le OTA sono simulate; per connessioni reali occorrono accordi e test autorizzati.
+
+### Virgilio, il tutor didattico
+
+Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, risultato atteso). Al primo ingresso nel blocco si apre automaticamente nella sessione; la guida laterale permette di rivederla. Ogni passo spiega il perché, l'azione e come avviene la verifica. Le introduzioni non sono nuovi passi e non cambiano l'avanzamento del corso.
+
+### Revisione indipendente – dicembre 2026
+- Guida Virgilio laterale, campi evidenziati e navigazione corretta nelle schede;
+  collegamenti ad Alloggiati e Imposta di soggiorno.
+- Monitor docente (solo gestore): avanzamento, risposte registrate da ora e
+  tempo di attività osservato, non certificazione delle ore di presenza.
+- Capacità camera registrata per data, non retroattiva; prima registrazione
+  per gli hotel già avviati stimata e segnalata. ML esclude il periodo prima
+  della prima vendita nota. Penali non negative; check-in solo in camera
+  pronta; durata soggiorno modificabile senza riscrivere le notti trascorse.
+- Se mancano arrivi o partenze per il passo operativo odierno, il solo spazio
+  formazione può creare esplicitamente un caso fittizio aggiuntivo; non si
+  alterano i dati di esercizio esistenti. Occorre una camera disponibile.
+  Non è un meccanismo generale di riallineamento di tutto il calendario.
+- In produzione impostare una SECRET_KEY casuale e persistente. Limitazione
+  tentativi di login. Usare dati fittizi. Collegamenti OTA simulati; invii
+  istituzionali, fiscalizzazione, ISTAT e compliance non certificati.
+- I test del corso percorrono tutti i 41 passi e verificano l'accesso al monitor.
+
+### Seconda revisione – laboratorio istituzionale e fiscale (dicembre 2026)
+- Ritratto originale di Virgilio nelle slide, nel tutor e negli adempimenti.
+- Menu Adempimenti: verifica schedine Alloggiati a 168 caratteri (controllo
+  dei campi e dei codici su un estratto delle tabelle ufficiali); estrazione in
+  ASCII con CRLF tra righe. Le schedine incomplete non producono un TXT.
+  Correzione individuale dei campi, nessuna trasmissione.
+- ISTAT: arrivi effettivi e pernottamenti trascorsi per residenza; la regione
+  italiana si registra esplicitamente, non si inferisce dalla cittadinanza.
+  Dati storici mancanti restano dichiarati NON RILEVATI. CSV di lavoro, non
+  formato di inoltro regionale MOV/C.
+- Conti chiusi e saldati: documento LAB con IVA per aliquota, tassa separata e
+  incassi, numerazione univoca per prenotazione, snapshot immutabile e registro
+  CSV. Non è fattura elettronica o documento commerciale, non trasmette a SdI;
+  note di credito, split payment e casistiche fiscali reali non sono implementati.
+- Imposta annuale per trimestre sui check-out effettivi: stime alle tariffe
+  correnti quando manca un documento; nessuna quietanza o dichiarazione ufficiale.
+- Accesso al laboratorio anche dal tutor al termine dei 36 passi, senza modificare
+  il progresso già conseguito dagli allievi. Le sole tabelle nuove sono create
+  dall'applicazione; nessun reset automatizzato.
+
+### Quarta revisione
+- Corso di 41 passi: l'ultimo è la chiusura della giornata. Chi aveva finito riprende dal passo nuovo, senza perdere nulla.
+- Documento LAB annullabile e riemettibile con un numero nuovo; vedi `REVISIONE_4.md`.
+- «Aggiorna l'hotel a oggi» (`vita_hotel.py`) riporta in vita uno spazio fermo da settimane.

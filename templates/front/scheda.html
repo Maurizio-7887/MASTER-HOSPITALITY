@@ -14,8 +14,11 @@
 </div>
 <div class="riga-az">
   {% if p.stato in ('preventivo', 'opzione') %}{{ azione('conferma', 'Conferma', 'verde') }}{% endif %}
-  {% if p.stato == 'confermata' %}<a class="btn verde" href="#alloggiati">Check-in…</a>{% endif %}
-  {% if p.stato == 'in_casa' %}<a class="btn verde" href="#conto">Conto e check-out…</a>{% endif %}
+  {% if p.stato == 'confermata' %}<a class="btn verde" href="#alloggiati">Check-in…</a>
+  {% if p.camera and (p.camera.stato in ('sporca', 'fuori_servizio') or not p.camera.attiva) %}<a class="btn sec" href="/housekeeping">Camera non pronta · vai a Housekeeping</a>{% endif %}{% endif %}
+  {% if p.stato == 'in_casa' %}<a class="btn verde" href="#conto">Conto e check-out…</a>
+  <form method="post" class="bar" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="durata">
+  <label class="in">Nuova partenza <input type="date" name="partenza" min="{{ oggi_d }}" value="{{ p.partenza }}" required></label><button class="sec">Modifica durata</button></form>{% endif %}
   {% if p.stato in ('preventivo', 'opzione', 'confermata') %}<button class="sec" onclick="document.getElementById('modifica').open=true;document.getElementById('modifica').scrollIntoView()">Modifica date e camera</button>
   <form method="post" style="display:inline" onsubmit="return confirm('Cancellare la prenotazione?')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="cancella">
   {% if p.stato == 'confermata' %}<label class="in" style="margin:0">penale € <input name="penale" value="{{ '%.2f'|format(penale) }}" style="width:80px"></label>{% endif %}<button class="rosso">Cancella</button></form>{% endif %}
@@ -32,13 +35,14 @@
 <div class="card" id="conto"><h3>Conto</h3>
 <table><tr><th>Data</th><th>Descrizione</th><th class="num">Q.tà</th><th class="num">Prezzo</th><th class="num">Totale</th><th class="num">IVA</th><th></th></tr>
 {% for r in c.righe %}<tr><td>{{ r.data[8:10] }}/{{ r.data[5:7] }}</td><td>{{ r.descrizione }}</td><td class="num">{{ r.quantita|round(1) }}</td><td class="num">{{ r.prezzo|euro(2) }}</td><td class="num">{{ r.totale|euro(2) }}</td><td class="num mute">{{ r.iva|round|int }}%</td>
-<td>{% if r.id %}<form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_addebito"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="ancora" value="#conto"><button class="sec mini" title="Elimina">✕</button></form>{% endif %}</td></tr>{% endfor %}
+<td>{% if r.id and not documento_emesso %}<form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_addebito"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="ancora" value="#conto"><button class="sec mini" title="Elimina">✕</button></form>{% endif %}</td></tr>{% endfor %}
 {% if c.tassa.totale %}<tr><td></td><td>Imposta di soggiorno: {{ c.tassa.persone }} pers. × {{ c.tassa.notti }} notti × {{ c.tassa.importo|euro(2) }} <span class="mute">(fuori campo IVA)</span></td><td></td><td></td><td class="num">{{ c.tassa.totale|euro(2) }}</td><td></td><td></td></tr>{% endif %}
 <tr class="tot"><td></td><td>Totale</td><td></td><td></td><td class="num">{{ c.totale|euro(2) }}</td><td class="num mute" title="IVA compresa">{{ c.iva|euro(2) }}</td><td></td></tr>
 {% for x in p.pagamenti %}<tr><td>{{ x.data.strftime('%d/%m') }}</td><td>{{ 'Rimborso' if x.importo < 0 else 'Pagamento' }} · {{ METODI.get(x.metodo, x.metodo) }}{% if x.nota %} · {{ x.nota }}{% endif %}</td><td></td><td></td><td class="num">{{ (-x.importo)|euro(2) }}</td><td></td><td></td></tr>{% endfor %}
 <tr class="tot"><td></td><td>{{ 'Da saldare' if c.saldo > 0.009 else 'Da rimborsare' if c.saldo < -0.009 else 'Saldato' }}</td><td></td><td></td><td class="num {{ 'critico' if c.saldo > 0.009 else 'ok' }}">{{ c.saldo|euro(2) }}</td><td></td><td></td></tr>
 </table>
-{% if p.stato in ('confermata', 'in_casa', 'partita') %}
+{% if documento_emesso %}<p class="mute">Conto congelato: documento {{documento_emesso.numero}} emesso. <a href="/adempimenti/{{p.id}}/documento">Apri il documento</a> per annullarlo se c’è un errore.</p>{% elif documenti %}<p class="banner">Il documento {{documenti[-1][0].numero}} è annullato: il conto è di nuovo modificabile. Correggilo, riporta il saldo a zero e poi <a href="/adempimenti/{{p.id}}/documento">emetti il documento sostitutivo</a>.</p>{% endif %}
+{% if not documento_emesso and p.stato in ('confermata', 'in_casa', 'partita') %}
 <details style="margin-top:10px"><summary><b>+ Addebita un extra</b></summary>
 <form method="post" class="form-griglia"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="addebito"><input type="hidden" name="ancora" value="#conto">
 <div><label>Reparto</label><select name="reparto">{% for k, v in REP_ADDEBITO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
@@ -48,11 +52,11 @@
 <div><label>Costo unitario €</label><input name="costo" value="0" style="width:80px" title="Serve per il margine nel controllo di gestione"></div>
 <div><button>Addebita</button></div></form></details>
 <details style="margin-top:6px" {{ 'open' if p.stato == 'in_casa' and c.saldo > 0.009 }}><summary><b>+ Registra un pagamento</b></summary>
-<form method="post" class="form-griglia"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="pagamento"><input type="hidden" name="ancora" value="#conto">
+<form method="post" class="form-griglia"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="pagamento"><input type="hidden" name="token_pagamento" value="{{ token_pagamento }}"><input type="hidden" name="ancora" value="#conto">
 <div><label>Importo €</label><input name="importo" value="{{ '%.2f'|format(c.saldo) if c.saldo > 0 else '' }}" required style="width:100px"></div>
 <div><label>Metodo</label><select name="metodo">{% for k, v in METODI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-<div class="largo"><label>Nota</label><input name="nota" style="width:100%"></div><label class="in"><input type="checkbox" name="rimborso" value="1"> è un rimborso</label>
-<div><button>Registra</button></div></form></details>
+<div class="largo"><label>Nota (obbligatoria per il rimborso)</label><input name="nota" style="width:100%"></div><label class="in"><input type="checkbox" name="rimborso" value="1"> è un rimborso</label>
+<div><button onclick="const b=this; setTimeout(()=>b.disabled=true,0)">Registra</button></div></form></details>
 {% endif %}
 {% if p.stato == 'in_casa' %}<div class="riga-az">
 <form method="post" style="display:inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="check_out"><button class="verde">Check-out</button>
@@ -61,10 +65,11 @@
 
 <div class="card" id="alloggiati"><h3>Alloggiati ({{ p.alloggiati|length }} di {{ p.persone }})</h3>
 <p class="mute">Dati per la comunicazione alla Questura (Alloggiati Web, entro 24 ore dall'arrivo) e per l'imposta di soggiorno. Comune, Stato e documento si indicano con i codici delle tabelle ufficiali al momento dell'invio.</p>
+<div class="bar"><a class="btn sec mini" href="/adempimenti/{{p.id}}/residenze">Residenze ISTAT</a>{% if p.stato == 'partita' %}<a class="btn mini" href="/adempimenti/{{p.id}}/documento">Documento fiscale LAB</a>{% endif %}</div>
 {% if p.alloggiati %}<table><tr><th>Tipo</th><th>Cognome e nome</th><th>Nascita</th><th>Cittadinanza</th><th>Documento</th><th></th></tr>
 {% for a in p.alloggiati %}<tr><td class="mute">{{ {'16':'Ospite singolo','17':'Capofamiglia','18':'Capogruppo','19':'Familiare','20':'Membro gruppo'}.get(a.tipo, a.tipo) }}</td>
 <td><b>{{ a.cognome }} {{ a.nome }}</b>{% if a.esente_tassa %} <span class="chip">esente imposta</span>{% endif %}</td><td>{{ a.data_nascita|dt }} {{ a.luogo_nascita }}</td><td>{{ a.cittadinanza }}</td>
-<td>{{ a.tipo_documento }} {{ a.numero_documento }}</td><td><form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_alloggiato"><input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="ancora" value="#alloggiati"><button class="sec mini">✕</button></form></td></tr>{% endfor %}</table>{% endif %}
+<td>{{ a.tipo_documento }} {{ a.numero_documento }}</td><td>{% if not documento_emesso %}<form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_alloggiato"><input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="ancora" value="#alloggiati"><button class="sec mini">✕</button></form>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
 {% if p.stato in ('confermata', 'in_casa') and p.alloggiati|length < p.persone %}
 {% if not p.alloggiati %}<form method="post" style="margin:8px 0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="alloggiato_da_ospite"><input type="hidden" name="ancora" value="#alloggiati"><button class="sec mini">Copia i dati dell'intestatario</button></form>{% endif %}
 <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="alloggiato"><input type="hidden" name="ancora" value="#alloggiati">

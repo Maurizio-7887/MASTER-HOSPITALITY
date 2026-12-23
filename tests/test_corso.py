@@ -32,6 +32,15 @@ def test_corso_completo(app, client):
     def post(url, **dati):
         return s.post(url, data={'_csrf': tk, **dati})
 
+    from corso import LEZIONI, PASSI
+    from virgilio import INTRODUZIONI, PERCHE
+    assert len(LEZIONI) == len(INTRODUZIONI) == 10
+    assert len(PASSI) == len(PERCHE) == 41
+    lezioni = stato()['lezioni']
+    assert all(l['introduzione']['titolo'] and l['introduzione']['obiettivi'] and l['introduzione']['risultato'] for l in lezioni)
+    assert stato()['passo']['perche'] == PERCHE[0]
+    h = s.get('/oggi').data.decode()
+    assert 'id="virgilio-slide"' in h and 'Virgilio' in h and 'tutor.js' in h
     passo(0); verifica()
     post('/struttura', sez='parametri', azione='parametri', nome_struttura='Hotel Le Logge – Anna Bianchi'); passo(2)
     post('/struttura', sez='tipo', azione='salva', codice='TRP', nome='Tripla', posti_base='2', posti_max='3', prezzo_base='175',
@@ -85,7 +94,7 @@ def test_corso_completo(app, client):
     partenza = re.search(r'href="/prenotazioni/(\d+)#conto">Conto e check-out', s.get('/oggi').data.decode()).group(1)
     saldo = re.search(r'name="importo" value="([\d.]+)"', s.get(f'/prenotazioni/{partenza}').data.decode())
     if saldo:
-        post(f'/prenotazioni/{partenza}', azione='pagamento', importo=saldo.group(1), metodo='carta')
+        post(f'/prenotazioni/{partenza}', azione='pagamento', token_pagamento=re.search(r'name="token_pagamento" value="([^"]+)"', s.get(f'/prenotazioni/{partenza}').data.decode()).group(1), importo=saldo.group(1), metodo='carta')
     post(f'/prenotazioni/{partenza}', azione='check_out'); passo(14)
     hk = s.get('/housekeeping').data.decode()
     num = re.search(r'Camera (\d+)', s.get(f'/prenotazioni/{partenza}/conto').data.decode()).group(1)
@@ -110,8 +119,84 @@ def test_corso_completo(app, client):
         revpar = r['kpi']['revpar']
         peggiore = min(r['canali'].items(), key=lambda kv: kv[1]['margine_notte'])[0]
     assert verifica(risposta=f'{revpar:.2f}'.replace('.', ','))['indice'] == 22
-    fine = verifica(risposta=peggiore)
-    assert fine['finito'] and fine['indice'] == fine['totale']
+    verifica(risposta=peggiore)
+    passo(23)
+    # Lezioni 7 e 8: invio, importazione, cancellazione e recupero OTA;
+    # le operazioni avanzano il tutor direttamente, senza dover tornare a Oggi.
+    verifica(); passo(24)
+    from models import Canale, PianoTariffario
+    with nello_spazio(_spazio(app, u)):
+        ota = Canale.query.filter_by(tipo='ota', attivo=True).first().id
+        piano = PianoTariffario.query.filter_by(attivo=True).first().id
+        tipo = TipoCamera.query.filter_by(codice='TRP').first().id
+    payload = {'canale_id': ota, 'giorni': 2, 'simula_errore': False}
+    assert s.post('/api/ota-lab/sincronizza', json=payload).status_code == 200
+    passo(25)
+    arrivo_ota = OGGI + timedelta(days=120)
+    dati = {'canale_id': ota, 'tipo_id': tipo, 'piano_id': piano,
+            'riferimento': 'OTA-CORSO-001', 'cognome': 'Collaudo',
+            'arrivo': arrivo_ota.isoformat(), 'partenza': (arrivo_ota+timedelta(days=2)).isoformat()}
+    assert s.post('/api/channel-manager/prenotazione', json=dati).status_code == 201
+    passo(26)
+    assert s.post('/api/channel-manager/cancella', json={'canale_id': ota, 'riferimento': dati['riferimento']}).status_code == 200
+    passo(27)
+    errore = s.post('/api/ota-lab/sincronizza', json={**payload, 'simula_errore': True})
+    assert errore.status_code == 503
+    passo(28)
+    assert s.post('/api/ota-lab/recupera', json={'evento_id': errore.get_json()['evento_id']}).status_code == 200
+    passo(29)
+    verifica(risposta='Disponibilità, tariffe e prenotazioni'); passo(30)
+    assert s.get('/revenue/ml').status_code == 200
+    verifica(); passo(31)
+    verifica(risposta='MAE: errore medio assoluto sullo storico di validazione'); passo(32)
+    verifica(); passo(33)
+    assert s.get('/controllo/budget?giorni=7&occupazione=75&adr=100').status_code == 200
+    verifica(); passo(34)
+    with nello_spazio(_spazio(app, u)):
+        _, budget = ctl.budget_forecast(OGGI, 7, 75.0, 100.0)
+    assert verifica(risposta='0')['indice'] == 34
+    verifica(risposta=f"{budget['budget']:.2f}"); passo(35)
+    fine = verifica(risposta=f"{budget['forecast'] - budget['budget']:.2f}")
+    assert not fine['finito'] and fine['indice'] == 36 and fine['totale'] == 41
+    with nello_spazio(_spazio(app, u)):
+        p = Prenotazione.query.filter_by(stato='partita').filter(Prenotazione.checkin_il.is_not(None)).order_by(Prenotazione.checkin_il).first()
+        giorno = p.checkin_il.date()
+        mese = giorno.strftime('%Y-%m')
+        pid = p.id
+    assert s.get(f'/alloggiati?data={giorno.isoformat()}&formato=txt').status_code == 200
+    passo(37)
+    assert s.get(f'/adempimenti?mese={mese}&formato=istat').status_code == 200
+    passo(38)
+    assert post(f'/adempimenti/{pid}/documento', conferma='1').status_code == 302
+    passo(39)
+    assert s.get(f'/adempimenti?anno={giorno.year}&formato=imposta').status_code == 200
+    passo(40)
+    assert 'mancano' in s.post('/oggi/chiusura', data={'_csrf': tk, 'conferma': '1'}, follow_redirects=True).data.decode()
+    passo(40)
+    post('/oggi/colleghi', conferma='1'); passo(40)
+    post('/oggi/chiusura', conferma='1')
+    assert stato()['finito'] and stato()['indice'] == 41
+    assert s.get('/docente').status_code == 403
+    monitor = client.get('/docente')
+    assert monitor.status_code == 200 and u.encode() in monitor.data and b'41' in monitor.data
+    from corso import d_ml
+    assert d_ml('MAE: non misura errore medio assoluto sul test')[0] is False
+    assert d_ml('MAE: errore medio assoluto sul campione di validazione')[0] is True
+
+    # Simula un corso in cui il calendario non offre più arrivi per oggi.
+    from models import Impostazione
+    with nello_spazio(_spazio(app, u)):
+        Impostazione.scrivi('tutor_passo', '11')
+        for p in Prenotazione.query.filter_by(arrivo=OGGI, stato='confermata').all():
+            p.stato = 'no_show'
+        db.session.commit()
+        numero_prima = Prenotazione.query.count()
+    assert b'Prepara il caso di arrivo' in s.get('/oggi').data
+    assert post('/oggi/caso-didattico').status_code == 302
+    assert post('/oggi/caso-didattico').status_code == 302
+    with nello_spazio(_spazio(app, u)):
+        assert Prenotazione.query.count() == numero_prima + 1
+        assert Prenotazione.query.filter_by(rif_canale=f'LAB-Arrivo-{OGGI.isoformat()}').one().stato == 'confermata'
 
 
 def _spazio(app, username):

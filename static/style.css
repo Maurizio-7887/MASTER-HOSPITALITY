@@ -130,3 +130,83 @@ body.con-tutor #tutor{display:block}
 .tu-indice{padding:0 12px 12px;font-size:13px}.tu-indice summary{cursor:pointer;color:var(--mute);padding:6px 0}
 .tu-l{font-weight:700;margin-top:8px}.tu-p{padding:2px 0 2px 8px;color:var(--mute)}.tu-p.fatto{color:var(--ok)}.tu-p.cor{color:var(--ink);font-weight:700}.tu-p.vai{cursor:pointer}.tu-p.vai:hover{text-decoration:underline}
 @media (max-width:700px){main{padding:10px}nav a{padding:12px 7px}.form-griglia{grid-template-columns:1fr 1fr}}
+
+/* Accesso Academy: fotografia locale, leggibile anche senza immagini. */
+.academy-access{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);align-items:stretch;background:#f5f7fa;color:#17283b}
+.academy-hero{position:relative;display:flex;align-items:center;min-height:550px;padding:clamp(28px,5vw,84px);background:#102336 url('accesso-hospitality.webp') center center/cover no-repeat;color:#fff}
+.academy-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,19,34,.97) 0%,rgba(8,19,34,.87) 32%,rgba(8,19,34,.12) 100%)}
+.academy-intro{position:relative;max-width:530px}
+.academy-brand{font-size:12px;letter-spacing:.13em;font-weight:800;color:#e8a317}
+.academy-intro h1{font-size:clamp(34px,4vw,60px);line-height:1.04;margin:16px 0}
+.academy-intro h1 span{display:block;color:#ffca66}
+.academy-intro p:not(.academy-brand){font-size:18px;max-width:400px;line-height:1.55}
+.academy-intro ul{padding-left:20px;line-height:1.9;font-weight:600;max-width:410px}
+.academy-login.card{align-self:center;justify-self:center;width:calc(100% - 48px);max-width:420px;padding:32px;margin:24px;background:#fff;color:#17283b;border-color:#dde4ec;box-shadow:0 12px 40px #10233612}
+.academy-login h2{font-size:25px;margin-bottom:22px}
+.academy-login input{background:#fff;color:#17283b;border-color:#c5cfdb;min-height:42px}
+.academy-login label,.academy-login .mute{color:#536476}
+.academy-login button{background:#123d53;padding:13px}
+.academy-login button:hover{background:#0b7285}
+@media(max-width:800px){.academy-access{grid-template-columns:1fr;min-height:100vh}.academy-hero{min-height:390px;padding:28px;background-position:65% center}.academy-intro{max-width:420px}.academy-login.card{margin:22px auto 36px}.academy-intro p:not(.academy-brand){font-size:15px}.academy-intro ul{font-size:13px}}
+
+/* Virgilio: la presentazione precede il lavoro e resta rivedibile dalla guida. */
+.virgilio-avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:2rem;height:2rem;border-radius:50%;background:#e8c67a;color:#173451;font-family:Georgia,serif;font-weight:700;font-size:1.35rem}
+.virgilio-slide{width:min(740px,94vw);max-height:90vh;padding:0;border:0;border-radius:18px;background:#fff;color:#203449;box-shadow:0 24px 80px #102d4b52;overflow:auto}
+.virgilio-slide::backdrop{background:#10233abf;backdrop-filter:blur(3px)}
+.vi-header{display:flex;align-items:center;gap:14px;padding:24px 30px;background:linear-gradient(120deg,#163452,#245b7e);color:#fff}
+.vi-header .virgilio-avatar{width:3.3rem;height:3.3rem;font-size:2rem}.vi-header strong{font-size:1.3rem}.vi-header div div{font-size:.87rem;opacity:.85}
+.vi-body{padding:clamp(18px,4vw,36px)}.vi-cap{font-size:.85rem;color:#436781;font-weight:700}.vi-body h2{font-size:clamp(1.5rem,4vw,2.1rem);margin-bottom:1rem}.vi-body h3{font-size:1.05rem;margin-top:1.5rem}.vi-testo,.vi-obiettivi{line-height:1.65}.vi-obiettivi li{margin:.4rem 0}.vi-risultato{padding:14px 18px;border-left:4px solid #cfa44e;background:#f2f7fb;margin:1.2rem 0}.vi-body form{text-align:right}
+.vi-rivedi{margin:8px 0}.tu-perche{padding:10px;border-left:3px solid var(--oro);background:#f2f7fb;color:#213b4e;margin:8px 0;font-size:13px}.tu-perche p{margin:4px 0 0}.tu-istruzione{padding:6px 0}.tu-istruzione>b{font-size:13px;color:var(--acc)}
+
+/* Tutor: riserva spazio all'intera interfaccia, anche al menu; tutte le voci vanno a capo. */
+@media(min-width:1001px){body.con-tutor nav,body.con-tutor .fuori{margin-right:360px}body.con-tutor main{margin-left:0;width:calc(100% - 360px);min-width:0}}
+.mh-gl-brilla{outline:3px solid #ffb000!important;outline-offset:3px;box-shadow:0 0 0 5px #ffb00055!important}
+.mh-gl-nota{background:#fff5d5;color:#583900;border-left:4px solid #ffb000;padding:10px;border-radius:4px;margin:10px 0;font-size:13px}
+.mh-gl-nota button{margin-top:8px}.mh-gl-nota[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){.mh-gl-brilla{animation:mh-gl-pulse 1.4s infinite alternate}@keyframes mh-gl-pulse{to{box-shadow:0 0 0 9px #ffb00044}}}
+
+/* Virgilio, ritratto originale Master Academy */
+img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:center;border:2px solid #e8c67a;box-shadow:0 2px 6px #0002;vertical-align:middle}.vi-header img.virgilio-avatar{width:5rem;height:5rem;object-fit:cover}
+
+/* Navigation mobile: compact by default; horizontal scrolling stays inside tables. */
+.menu-mobile{display:none}
+@media(max-width:1000px){
+  nav{align-items:center;gap:4px}nav .menu-mobile{display:inline-block;margin:4px 8px}
+  nav:not(.menu-aperto) > a:not(.brand),nav:not(.menu-aperto) > .hotel,nav:not(.menu-aperto) > .sp{display:none}
+  nav.menu-aperto{max-height:42vh;overflow:auto}
+  body.con-tutor main{padding-bottom:42vh}
+  #tutor{height:40vh}
+  main,.card,.form-griglia,.scroll{min-width:0;max-width:100%}
+  main table{display:block;max-width:100%;overflow-x:auto}
+  .form-griglia{grid-template-columns:repeat(2,minmax(0,1fr))}
+  input,select,textarea{max-width:100%;min-width:0}
+}
+@media(max-width:480px){.form-griglia{grid-template-columns:minmax(0,1fr)}.bar{flex-wrap:wrap}}
+
+@media(min-width:1001px) and (max-width:1450px){nav a{font-size:12px;padding:9px 6px}nav .logo{font-size:13px;margin-right:6px}}
+.st-no_show{font-weight:700;border:1px solid currentColor}
+
+.nav-gruppo{position:relative;color:#d5e4ea}
+.nav-gruppo summary{cursor:pointer;white-space:nowrap;padding:10px;font-weight:600}
+.nav-gruppo[open]>div{position:absolute;left:0;top:100%;z-index:45;min-width:190px;background:#12303a;border:1px solid #41606a;border-radius:6px;box-shadow:0 6px 16px #0003}
+.nav-gruppo>div>a{display:block;padding:9px 12px}
+@media(max-width:1000px){nav:not(.menu-aperto) .nav-gruppo{display:none}.nav-gruppo[open]>div{position:static;box-shadow:none}.nav-gruppo{max-width:100%}}
+
+/* A5/A8: contenimento delle schede e tutor mobile compatto. */
+.nav-account summary{max-width:120px;overflow:hidden;text-overflow:ellipsis}.nav-account[open]>div{left:auto;right:0}
+@media(max-width:1000px){
+ main{width:100%;min-width:0}.card,.due,.grid,.kpi,.bar,.strip{min-width:0;max-width:100%}.due>* , .grid>*{min-width:0}.card{overflow-x:auto}.strip{overflow-x:auto;grid-template-columns:repeat(14,minmax(38px,1fr))}.form-griglia .largo{grid-column:1/-1}.virgilio-slide{box-sizing:border-box;max-width:calc(100vw - 24px);max-height:85dvh;margin:auto;overflow:auto}.vi-header{padding:14px}.vi-body{overflow-wrap:anywhere}.vi-header img.virgilio-avatar{width:3rem;height:3rem}
+ body.con-tutor.tutor-compatto #tutor{height:96px;overflow:hidden}body.con-tutor.tutor-compatto main{padding-bottom:112px}.tutor-compatto #tutor .tu-corpo,.tutor-compatto #tutor .tu-indice,.tutor-compatto #tutor .tu-barra,.tutor-compatto #tutor>.tu-mute{display:none}.tu-mobile-passo{display:block;padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tu-mobile-toggle{display:inline-block}
+}
+@media(min-width:1001px){.tu-mobile-passo,.tu-mobile-toggle{display:none}}
+
+/* Quarta revisione: menu su una riga anche con Virgilio aperto; menu utente sempre dentro lo schermo. */
+@media(min-width:1001px){
+ .nav-gruppo summary{font-size:13px;padding-left:6px;padding-right:6px}
+ .nav-account{margin-left:auto}.nav-account[open]>div{left:auto;right:0;min-width:170px}
+}
+@media(min-width:1001px) and (max-width:1500px){
+ body.con-tutor nav{gap:0}body.con-tutor nav>a{padding-left:7px;padding-right:7px;font-size:12.5px}
+ body.con-tutor nav .hotel{display:none}body.con-tutor .nav-account summary{max-width:92px;white-space:nowrap}
+}
+#tutor .tu-testa .tu-mobile-toggle{color:#fff;border-color:#7fa3ad;background:transparent;font-size:13px}

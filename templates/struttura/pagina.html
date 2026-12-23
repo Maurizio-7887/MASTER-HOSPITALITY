@@ -4,14 +4,14 @@
 <div class="bar">{% for k, et in SEZ %}<a class="btn {{ '' if sez == k else 'sec' }} mini" href="/struttura?sez={{ k }}">{{ et }}</a>{% endfor %}
 <span class="sp"></span><span class="mute">{{ n_camere }} camere in uso</span></div>
 
-{% macro campo(nome, et, tipo, opz, v) %}
-{% if tipo == 'bool' %}<input type="checkbox" name="{{ nome }}" value="1" {{ 'checked' if v }} title="{{ et }}">
-{% elif tipo == 'date' %}<input type="date" name="{{ nome }}" value="{{ v or '' }}" required>
-{% elif tipo in ('int', 'float', 'float?') %}<input name="{{ nome }}" value="{{ '' if v is none else ('%g'|format(v|round(2)) if tipo != 'int' else v)|replace('.', ',') }}" style="width:80px" inputmode="decimal">
-{% elif tipo in ('tipo', 'tipo?') %}<select name="{{ nome }}">{% if tipo == 'tipo?' %}<option value="">Tutte</option>{% endif %}{% for t in tipi %}<option value="{{ t.id }}" {{ 'selected' if v == t.id }}>{{ t.codice }}</option>{% endfor %}</select>
-{% elif tipo == 'scelta' %}<select name="{{ nome }}">{% for k, e in opz.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ e }}</option>{% endfor %}</select>
-{% elif tipo == 'color' %}<input type="color" name="{{ nome }}" value="{{ v or '#1971c2' }}" style="width:46px;padding:2px">
-{% else %}<input name="{{ nome }}" value="{{ v or '' }}" {{ 'required' if nome in ('codice','nome','numero','voce') }} style="width:{{ '70px' if nome in ('codice','numero','piano') else '100%' }};min-width:{{ '60px' if nome in ('codice','numero','piano') else '140px' }}">{% endif %}
+{% macro campo(nome, et, tipo, opz, v, form_id) %}
+{% if tipo == 'bool' %}<input type="hidden" form="{{ form_id }}" name="presente_{{ nome }}" value="1"><input form="{{ form_id }}" type="checkbox" name="{{ nome }}" value="1" {{ 'checked' if v }} title="{{ et }}">
+{% elif tipo == 'date' %}<input form="{{ form_id }}" type="date" name="{{ nome }}" value="{{ v or '' }}" required>
+{% elif tipo in ('int', 'float', 'float?') %}<input form="{{ form_id }}" name="{{ nome }}" value="{{ '' if v is none else ('%g'|format(v|round(2)) if tipo != 'int' else v)|replace('.', ',') }}" style="width:80px" inputmode="decimal">
+{% elif tipo in ('tipo', 'tipo?') %}<select form="{{ form_id }}" name="{{ nome }}">{% if tipo == 'tipo?' %}<option value="">Tutte</option>{% endif %}{% for t in tipi %}<option value="{{ t.id }}" {{ 'selected' if v == t.id }}>{{ t.codice }}</option>{% endfor %}</select>
+{% elif tipo == 'scelta' %}<select form="{{ form_id }}" name="{{ nome }}">{% for k, e in opz.items() %}<option value="{{ k }}" {{ 'selected' if v == k }}>{{ e }}</option>{% endfor %}</select>
+{% elif tipo == 'color' %}<input form="{{ form_id }}" type="color" name="{{ nome }}" value="{{ v or '#1971c2' }}" style="width:46px;padding:2px">
+{% else %}<input form="{{ form_id }}" name="{{ nome }}" value="{{ v or '' }}" {{ 'required' if nome in ('codice','nome','numero','voce') }} style="width:{{ '70px' if nome in ('codice','numero','piano') else '100%' }};min-width:{{ '60px' if nome in ('codice','numero','piano') else '140px' }}">{% endif %}
 {% endmacro %}
 
 {% if sez == 'parametri' %}
@@ -26,13 +26,13 @@
 {% if sez == 'stagione' %}<p class="mute">Il prezzo del giorno è listino × coefficiente della stagione (salvo prezzi decisi in DynaPrice). Senza stagione vale il listino.</p>{% endif %}
 {% if sez == 'costo' %}<p class="mute">Costi mensili per reparto secondo lo schema USALI: servono per GOP, GOPPAR e costo per camera venduta. Totale: <b>{{ totale_fissi|euro }}</b> al mese. Affitti e leasing stanno sotto il GOP.</p>{% endif %}
 {% if sez == 'restrizione' %}<p class="mute">Soggiorno minimo (sulla data di arrivo), arrivi chiusi, chiuso alla vendita. Si vedono le restrizioni da oggi in poi.</p>{% endif %}
-<div class="scroll"><table><tr>{% for nome, et, tipo, opz in campi %}<th>{{ et }}</th>{% endfor %}{% if sez == 'tipo' %}<th>Camere</th><th class="num">Soglia</th>{% endif %}<th></th></tr>
-{% for o in elenchi[sez] %}<tr><form method="post" id="f{{ o.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="sez" value="{{ sez }}"><input type="hidden" name="id" value="{{ o.id }}"></form>
-{% for nome, et, tipo, opz in campi %}<td>{{ campo(nome, et, tipo, opz, o[nome])|replace('name=', 'form="f' ~ o.id ~ '" name=')|safe }}</td>{% endfor %}
+{% for o in elenchi[sez] %}<form method="post" id="f{{ o.id }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="sez" value="{{ sez }}"><input type="hidden" name="id" value="{{ o.id }}"><input type="hidden" name="_completo" value="1"></form>{% endfor %}<form method="post" id="fnuovo"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="sez" value="{{ sez }}"></form><div class="scroll"><table><tr>{% for nome, et, tipo, opz in campi %}<th>{{ et }}</th>{% endfor %}{% if sez == 'tipo' %}<th>Camere</th><th class="num">Soglia</th>{% endif %}<th></th></tr>
+{% for o in elenchi[sez] %}<tr>
+{% for nome, et, tipo, opz in campi %}<td>{{ campo(nome, et, tipo, opz, o[nome], "f" ~ o.id) }}</td>{% endfor %}
 {% if sez == 'tipo' %}<td>{{ o.camere|length }}</td><td class="num">{{ soglie.get(o.id)|euro }}</td>{% endif %}
 <td style="white-space:nowrap"><button class="mini" form="f{{ o.id }}" name="azione" value="salva">Salva</button> <button class="sec mini" form="f{{ o.id }}" name="azione" value="elimina" onclick="return confirm('Eliminare?')">✕</button></td></tr>{% endfor %}
-<tr style="background:var(--sel)"><form method="post" id="fnuovo"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="sez" value="{{ sez }}"></form>
-{% for nome, et, tipo, opz in campi %}<td>{{ campo(nome, et, tipo, opz, {'attiva': True, 'attivo': True, 'colazione': True, 'rimborsabile': True, 'posti_base': 2, 'posti_max': 2, 'coefficiente': 1, 'min_notti': 1, 'ordine': elenchi[sez]|length, 'giorni_cancellazione': 2, 'impatto_pct': 20, 'reparto': 'camere', 'tipo': 'diretto'}.get(nome))|replace('name=', 'form="fnuovo" name=')|safe }}</td>{% endfor %}
+<tr style="background:var(--sel)">
+{% for nome, et, tipo, opz in campi %}<td>{{ campo(nome, et, tipo, opz, {'attiva': True, 'attivo': True, 'colazione': True, 'rimborsabile': True, 'posti_base': 2, 'posti_max': 2, 'coefficiente': 1, 'min_notti': 1, 'ordine': elenchi[sez]|length, 'giorni_cancellazione': 2, 'impatto_pct': 20, 'reparto': 'camere', 'tipo': 'diretto'}.get(nome), "fnuovo") }}</td>{% endfor %}
 {% if sez == 'tipo' %}<td></td><td></td>{% endif %}<td><button class="mini" form="fnuovo" name="azione" value="salva">+ Aggiungi</button></td></tr>
 </table></div>
 {% if sez == 'camera' %}<form method="post" class="bar" style="margin-top:12px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="camere_serie"><input type="hidden" name="sez" value="camera">

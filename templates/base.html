@@ -6,32 +6,42 @@
 <title>{% block titolo %}Master Hospitality{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body{% if corso_attivo %} data-tutor="1"{% endif %}>
+<body{% if corso_attivo %} data-tutor="1" data-tutor-spazio="{{ g.spazio_id }}"{% endif %}>
 <nav>
   <span class="logo">MASTER<b>HOSPITALITY</b></span>
+  <button type="button" class="menu-mobile" aria-expanded="false" onclick="const n=this.closest('nav');this.setAttribute('aria-expanded',n.classList.toggle('menu-aperto'))">☰ Menu</button>
   {% if utente and utente.ruolo == 'piani' %}
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
   {% else %}
   <a href="/oggi" class="{{ 'on' if request.path.startswith('/oggi') }}">Oggi</a>
   <a href="/planner" class="{{ 'on' if request.path.startswith('/planner') }}">Planner</a>
+  <details class="nav-gruppo"><summary>Ricevimento</summary><div>
   <a href="/prenotazioni" class="{{ 'on' if request.path.startswith('/prenotazioni') }}">Prenotazioni</a>
   <a href="/ospiti" class="{{ 'on' if request.path.startswith('/ospiti') }}">Ospiti</a>
   <a href="/housekeeping" class="{{ 'on' if request.path.startswith('/housekeeping') }}">Housekeeping</a>
+  </div></details><details class="nav-gruppo"><summary>Adempimenti</summary><div>
+  <a href="/alloggiati" class="{{ 'on' if request.path.startswith('/alloggiati') }}">Alloggiati</a>
+  <a href="/adempimenti" class="{{ 'on' if request.path.startswith('/adempimenti') }}">Adempimenti</a>
+  {% if g.spazio and g.spazio.tipo in ("formazione","demo") %}<a href="/laboratorio-avanzato" class="{{ 'on' if request.path.startswith('/laboratorio-avanzato') }}">Front office avanzato</a>{% endif %}
+  <a href="/imposta-soggiorno" class="{{ 'on' if request.path.startswith('/imposta-soggiorno') }}">Imposta di soggiorno</a>
+  </div></details>
   {% if utente and utente.ruolo in ('admin', 'revenue') %}
+  <details class="nav-gruppo"><summary>Revenue e direzione</summary><div>
   <a href="/ota-lab" class="{{ 'on' if request.path.startswith('/ota-lab') }}">OTA Lab</a>
   <a href="/channel-manager" class="{{ 'on' if request.path.startswith('/channel-manager') }}">Channel Manager</a>
   <a href="/revenue" class="{{ 'on' if request.path.startswith('/revenue') }}">DynaPrice</a>
   <a href="/revenue/ml" class="{{ 'on' if request.path.startswith('/revenue/ml') }}">Machine Learning</a>
   <a href="/controllo" class="{{ 'on' if request.path.startswith('/controllo') }}">Controllo</a>
+  </div></details>
   <a href="/struttura" class="{{ 'on' if request.path.startswith('/struttura') }}">Struttura</a>
   {% endif %}
   {% endif %}
   <span class="sp"></span>
   {% if nome_struttura %}<span class="hotel" title="{{ nome_struttura }}">{{ nome_struttura }}</span>{% endif %}
-  {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Tutor del corso">🎓 Tutor</a>{% endif %}
-  {% if utente and utente.gestore %}<a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
-  {% if utente and utente.ruolo == 'admin' %}<a href="/utenti" class="{{ 'on' if request.path.startswith('/utenti') }}">Utenti</a>{% endif %}
-  {% if utente %}<a href="/password" title="Cambia password">{{ utente.nome }}</a><a href="/logout">Esci</a>{% endif %}
+  {% if corso_attivo %}<a href="#" onclick="apriTutor();return false" title="Virgilio, tutor del corso">Virgilio</a>{% endif %}
+  {% if utente and utente.gestore %}<a href="/docente" class="{{ 'on' if request.path.startswith('/docente') }}">Monitor docente</a><a href="/spazi" class="{{ 'on' if request.path.startswith('/spazi') }}">Spazi{% if richieste_attivazione %} <span class="badge-n">{{ richieste_attivazione }}</span>{% endif %}</a>{% endif %}
+  {% if utente %}<details class="nav-gruppo nav-account"><summary>{{ utente.nome }}</summary><div>{% if utente.ruolo == 'admin' %}<a href="/utenti">Utenti</a>{% endif %}<a href="/password">Cambia password</a><a href="/logout">Esci</a></div></details>{% endif %}
+  {% if corso_attivo %}<button type="button" class="menu-mobile" onclick="apriTutor()">Virgilio</button>{% endif %}
 </nav>
 {% if fuori_spazio %}<div class="fuori">Stai lavorando nello spazio <b>{{ spazio.nome }}</b> per assistenza · <a href="/spazi/torna">torna al tuo spazio</a></div>{% endif %}
 <main>
@@ -39,10 +49,16 @@
 {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="banner {{ 'err' if cat == 'err' else 'ok' if cat == 'ok' else '' }}">{{ m }}</div>{% endfor %}{% endwith %}
 {% block corpo %}{% endblock %}
 </main>
-<aside id="tutor"></aside>
+<aside id="tutor" aria-label="Virgilio, tutor del corso"></aside>
+{% if corso_attivo %}<dialog id="virgilio-slide" class="virgilio-slide" aria-labelledby="virgilio-slide-titolo">
+  <div class="vi-header"><img class="virgilio-avatar" src="/static/virgilio.webp" alt="" width="40" height="40"><div><strong>Virgilio</strong><div>Prima di iniziare</div></div></div>
+  <div class="vi-body"><p class="vi-cap"></p><h2 id="virgilio-slide-titolo"></h2><p class="vi-testo"></p>
+    <h3>Cosa faremo insieme</h3><ul class="vi-obiettivi"></ul><p class="vi-risultato"></p>
+    <form method="dialog"><button type="submit">Iniziamo la lezione</button></form></div>
+</dialog>{% endif %}
 <div id="toast"></div>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
-{% if corso_attivo %}<script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}
+{% if corso_attivo %}<script src="{{ url_for('static', filename='guida-operativa.js') }}"></script><script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}
 {% block script %}{% endblock %}
 </body>
 </html>

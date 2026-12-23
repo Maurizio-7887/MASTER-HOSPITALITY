@@ -6,7 +6,7 @@ vendute, conto (addebiti e pagamenti) e alloggiati. Tutte le tabelle operative s
 
 Prezzi: si registrano IVA inclusa, come li vede l'ospite; ricavi e margini si calcolano al netto dell'IVA.
 """
-from datetime import datetime
+from datetime import date, datetime
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import declared_attr
@@ -107,6 +107,24 @@ class Camera(PerSpazio, db.Model):
     note = db.Column(db.String(200), default='')
     __table_args__ = (db.UniqueConstraint('spazio_id', 'numero', name='uq_camera_spazio_numero'),)
     tipo = db.relationship('TipoCamera', back_populates='camere')
+
+
+class CapacitaStorica(PerSpazio, db.Model):
+    __tablename__ = 'capacita_storica'
+    id = db.Column(db.Integer, primary_key=True)
+    dal = db.Column(db.Date, nullable=False)
+    camere = db.Column(db.Integer, nullable=False)
+    stimata = db.Column(db.Boolean, nullable=False, default=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'dal', name='uq_capacita_spazio_data'),)
+
+
+class TutorRisposta(PerSpazio, db.Model):
+    __tablename__ = 'tutor_risposte'
+    id = db.Column(db.Integer, primary_key=True)
+    passo = db.Column(db.Integer, nullable=False)
+    risposta = db.Column(db.String(500), nullable=False)
+    riuscita = db.Column(db.Boolean, nullable=False)
+    il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
 
 
 class PianoTariffario(PerSpazio, db.Model):
@@ -317,6 +335,42 @@ class Pagamento(PerSpazio, db.Model):
     nota = db.Column(db.String(120), default='')
 
 
+class InvioPagamento(PerSpazio, db.Model):
+    """Chiave di idempotenza di un singolo invio di pagamento."""
+    __tablename__ = 'invii_pagamento_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(80), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'),)
+
+
+class ValutazioneCorso(PerSpazio, db.Model):
+    __tablename__ = 'valutazioni_corso_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    voto = db.Column(db.Float, nullable=True)
+    stato = db.Column(db.String(30), nullable=False, default='in corso')
+    commento = db.Column(db.String(1000), default='')
+    aggiornata = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id'),)
+
+
+class ChiusuraGiornataLab(PerSpazio, db.Model):
+    __tablename__ = 'chiusure_giornata_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    giorno = db.Column(db.Date, nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','giorno'),)
+
+
+class RettificaDocumentoLab(PerSpazio, db.Model):
+    """Annotazione di annullo didattico, separata dal documento immutabile."""
+    __tablename__ = 'rettifiche_documenti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='CASCADE'), nullable=False, unique=True)
+    motivo = db.Column(db.String(240), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+
+
 class Alloggiato(PerSpazio, db.Model):
     """Persona alloggiata, per la comunicazione alla Questura (Alloggiati Web) e l'imposta di soggiorno."""
     __tablename__ = 'alloggiati'
@@ -338,6 +392,28 @@ class Alloggiato(PerSpazio, db.Model):
     motivo_esenzione = db.Column(db.String(60), default='')
 
 
+class ResidenzaLab(PerSpazio, db.Model):
+    """Dato statistico distinto da cittadinanza e nazionalità."""
+    __tablename__ = 'residenze_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    alloggiato_id = db.Column(db.Integer, db.ForeignKey('alloggiati.id', ondelete='CASCADE'), nullable=False, unique=True)
+    paese = db.Column(db.String(80), nullable=False)
+    regione = db.Column(db.String(80), default='')
+
+
+class DocumentoLab(PerSpazio, db.Model):
+    """Documento fiscale simulato, immutabile e non trasmesso.
+    Una prenotazione può averne più d'uno: ogni annullato resta in archivio e il successivo ha un numero nuovo (-R1, -R2…).
+    Il numero unico nello spazio impedisce anche la doppia emissione simultanea."""
+    __tablename__ = 'documenti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False)
+    numero = db.Column(db.String(40), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+    snapshot = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.Index('ix_documenti_lab_prenotazione', 'prenotazione_id'), db.UniqueConstraint('spazio_id','numero'))
+
+
 class OTAEvento(PerSpazio, db.Model):
     """Eventi simulati di sincronizzazione OTA: non sono chiamate a portali reali."""
     __tablename__ = 'ota_eventi'
@@ -349,3 +425,421 @@ class OTAEvento(PerSpazio, db.Model):
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     risolto_il = db.Column(db.DateTime, nullable=True)
     canale = db.relationship('Canale')
+
+
+class TentativoAccesso(db.Model):
+    """Tentativi falliti: chiave pseudonimizzata, finestra breve; nessuna password o IP in chiaro."""
+    __tablename__ = "tentativi_accesso"
+    id = db.Column(db.Integer, primary_key=True)
+    chiave = db.Column(db.String(64), nullable=False, index=True)
+    il = db.Column(db.DateTime, nullable=False, index=True)
+
+
+class NotaCreditoLab(PerSpazio, db.Model):
+    """Nota di credito didattica separata dallo snapshot originale."""
+    __tablename__ = 'note_credito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    numero = db.Column(db.String(80), nullable=False)
+    importo = db.Column(db.Numeric(12, 2), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    data = db.Column(db.Date, nullable=False, default=date.today)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'numero'), db.CheckConstraint('importo > 0'))
+
+
+class EsitoFiscaleLab(PerSpazio, db.Model):
+    """Registro locale degli esiti simulati: nessuna chiamata a SdI."""
+    __tablename__ = 'esiti_fiscali_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    stato = db.Column(db.String(20), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class DettaglioCreditoLab(PerSpazio, db.Model):
+    """Ripartizione IVA immutabile della nota didattica."""
+    __tablename__ = 'dettagli_credito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nota_id = db.Column(db.Integer, db.ForeignKey('note_credito_lab.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    aliquota = db.Column(db.Numeric(6, 2), nullable=False)
+    imponibile = db.Column(db.Numeric(12, 2), nullable=False)
+    iva = db.Column(db.Numeric(12, 2), nullable=False)
+
+
+class OperazioneFiscaleLab(PerSpazio, db.Model):
+    """Registro anti-doppio invio, aggiuntivo: nessuna colonna sulle tabelle preesistenti."""
+    __tablename__ = 'operazioni_fiscali_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    documento_id = db.Column(db.Integer, db.ForeignKey('documenti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    token = db.Column(db.String(32), nullable=False)
+    azione = db.Column(db.String(12), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'),)
+
+
+class EvidenzaAvanzataLab(PerSpazio, db.Model):
+    """Conferme verificate per allievo e blocco, separate dai 41 passi storici."""
+    __tablename__ = 'evidenze_avanzate_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, nullable=False, index=True)
+    blocco = db.Column(db.String(8), nullable=False)
+    evidenza = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'blocco'),)
+
+
+class TurnoCassaLab(PerSpazio, db.Model):
+    """Un turno giornaliero LAB per spazio; chiusura immutabile dopo il conteggio."""
+    __tablename__ = 'turni_cassa_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    giorno = db.Column(db.Date, nullable=False)
+    fondo = db.Column(db.Numeric(12, 2), nullable=False)
+    aperto_da = db.Column(db.Integer, nullable=False)
+    aperto_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    chiuso_il = db.Column(db.DateTime)
+    snapshot = db.Column(db.Text)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'giorno'), db.CheckConstraint('fondo >= 0'))
+
+
+class RettificaCassaLab(PerSpazio, db.Model):
+    """Annotazione dopo la chiusura: non riscrive il turno né i pagamenti."""
+    __tablename__ = 'rettifiche_cassa_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    turno_id = db.Column(db.Integer, db.ForeignKey('turni_cassa_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    token = db.Column(db.String(32), nullable=False)
+    metodo = db.Column(db.String(12), nullable=False)
+    importo = db.Column(db.Numeric(12, 2), nullable=False)
+    motivo = db.Column(db.String(240), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'token'), db.CheckConstraint('importo != 0'))
+
+
+class ContoPaganteLab(PerSpazio, db.Model):
+    """Conto pagante H3; non modifica gli addebiti originali."""
+    __tablename__ = 'conti_paganti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='RESTRICT'), nullable=False, index=True)
+    intestatario = db.Column(db.String(120), nullable=False)
+    chiuso_il = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'prenotazione_id', 'intestatario'),)
+
+
+class QuotaAddebitoLab(PerSpazio, db.Model):
+    """Allocazione in centesimi di un extra esistente; nessun nuovo ricavo."""
+    __tablename__ = 'quote_addebito_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    addebito_id = db.Column(db.Integer, db.ForeignKey('addebiti.id', ondelete='RESTRICT'), nullable=False, index=True)
+    centesimi = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'conto_id', 'addebito_id'), db.CheckConstraint('centesimi >= 0'))
+
+
+class QuotaNotteLab(PerSpazio, db.Model):
+    """Ripartizione del prezzo di una notte senza duplicare il ricavo."""
+    __tablename__ = 'quote_notti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, index=True)
+    notte_id = db.Column(db.Integer, db.ForeignKey('notti_vendute.id', ondelete='RESTRICT'), nullable=False, index=True)
+    centesimi = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'conto_id', 'notte_id'), db.CheckConstraint('centesimi >= 0'))
+
+
+class QuotaSaldoLab(PerSpazio, db.Model):
+    """Attribuzione didattica di tassa e incassi già presenti nel PMS."""
+    __tablename__ = 'quote_saldo_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    tassa = db.Column(db.Integer, nullable=False, default=0)
+    incassi = db.Column(db.Integer, nullable=False, default=0)
+    __table_args__ = (db.CheckConstraint('tassa >= 0'),)
+
+
+class DocumentoPaganteLab(PerSpazio, db.Model):
+    """Fotografia individuale LAB, non inviata a sistemi fiscali."""
+    __tablename__ = 'documenti_paganti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    conto_id = db.Column(db.Integer, db.ForeignKey('conti_paganti_lab.id', ondelete='RESTRICT'), nullable=False, unique=True)
+    numero = db.Column(db.String(80), nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'numero'),)
+
+
+class TentativoH3Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h3_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, nullable=False, index=True)
+    prenotazione_id = db.Column(db.Integer, nullable=False)
+    azione = db.Column(db.String(20), nullable=False)
+    riuscito = db.Column(db.Boolean, nullable=False)
+    motivo = db.Column(db.String(240), nullable=False, default='')
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+# Laboratori H4-H9: registri separati dal PMS storico.
+class GruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'gruppi_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(120), nullable=False)
+    referente = db.Column(db.String(120), nullable=False)
+    arrivo = db.Column(db.Date, nullable=False)
+    partenza = db.Column(db.Date, nullable=False)
+    opzione_fino = db.Column(db.Date, nullable=False)
+    stato = db.Column(db.String(20), nullable=False, default='opzione')
+    __table_args__ = (db.CheckConstraint('partenza > arrivo'), db.CheckConstraint("stato IN ('opzione','confermato','annullato','chiuso')"))
+
+class GruppoPrenotazioneLab(PerSpazio, db.Model):
+    __tablename__ = 'gruppi_prenotazioni_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id', ondelete='CASCADE'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='RESTRICT'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),)
+
+class ContrattoAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'contratti_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    agenzia = db.Column(db.String(120), nullable=False)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id'), nullable=False)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    quota = db.Column(db.Integer, nullable=False)
+    release = db.Column(db.Integer, nullable=False)
+    commissione_pct = db.Column(db.Numeric(5,2), nullable=False)
+    __table_args__ = (db.CheckConstraint('al > dal'), db.CheckConstraint('quota >= 0 AND release >= 0'), db.CheckConstraint('commissione_pct BETWEEN 0 AND 100'))
+
+class ManutenzioneLab(PerSpazio, db.Model):
+    __tablename__ = 'manutenzioni_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    camera_id = db.Column(db.Integer, db.ForeignKey('camere.id'), nullable=False)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    descrizione = db.Column(db.String(500), nullable=False)
+    assegnatario = db.Column(db.String(120), nullable=False)
+    priorita = db.Column(db.String(20), nullable=False)
+    costo = db.Column(db.Numeric(12,2), nullable=False, default=0)
+    stato = db.Column(db.String(20), nullable=False, default='aperto')
+    __table_args__ = (db.CheckConstraint('al > dal AND costo >= 0'), db.CheckConstraint("priorita IN ('bassa','media','alta')"))
+
+class ComandaLab(PerSpazio, db.Model):
+    __tablename__ = 'comande_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=True)
+    righe_json = db.Column(db.Text, nullable=False)
+    totale = db.Column(db.Numeric(12,2), nullable=False)
+    modalita = db.Column(db.String(20), nullable=False)
+    stato = db.Column(db.String(20), nullable=False, default='aperta')
+    motivo_storno = db.Column(db.String(500), nullable=True)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('totale >= 0'), db.CheckConstraint("modalita IN ('immediato','camera')"))
+
+class ProfiloOspiteLab(PerSpazio, db.Model):
+    __tablename__ = 'profili_ospite_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    ospite_id = db.Column(db.Integer, db.ForeignKey('ospiti.id'), nullable=False)
+    preferenze = db.Column(db.String(500), default='', nullable=False)
+    consenso_marketing = db.Column(db.Boolean, default=False, nullable=False)
+    consenso_il = db.Column(db.DateTime, nullable=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id','ospite_id'), db.CheckConstraint('NOT consenso_marketing OR consenso_il IS NOT NULL'))
+
+class ExportIstatLab(PerSpazio, db.Model):
+    __tablename__ = 'export_istat_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)
+    contenuto_csv = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('al > dal'),)
+
+
+class ConsuntivoManutenzioneLab(PerSpazio, db.Model):
+    __tablename__ = 'consuntivi_manutenzione_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    intervento_id = db.Column(db.Integer, db.ForeignKey('manutenzioni_lab.id', ondelete='RESTRICT'), nullable=False)
+    costo = db.Column(db.Numeric(12,2), nullable=False)
+    chiuso_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','intervento_id'), db.CheckConstraint('costo >= 0'))
+
+
+class TentativoH6Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h6_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    intervento_id = db.Column(db.Integer, db.ForeignKey('manutenzioni_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class MovimentoPosLab(PerSpazio, db.Model):
+    __tablename__ = 'movimenti_pos_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    comanda_id = db.Column(db.Integer, db.ForeignKey('comande_lab.id'), nullable=False)
+    giorno = db.Column(db.Date, nullable=False)
+    metodo = db.Column(db.String(20), nullable=False)
+    tipo = db.Column(db.String(10), nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','comanda_id','tipo'),
+        db.CheckConstraint("(tipo = 'incasso' AND importo > 0) OR (tipo = 'storno' AND importo < 0)"))
+
+
+class ProdottoPosLab(PerSpazio, db.Model):
+    __tablename__ = 'prodotti_pos_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    prezzo = db.Column(db.Numeric(12,2), nullable=False)
+    iva = db.Column(db.Numeric(5,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','nome'), db.CheckConstraint('prezzo > 0 AND iva BETWEEN 0 AND 100'))
+
+class TentativoH7Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h7_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class RoomingGruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'rooming_gruppi_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id'), nullable=False)
+    contenuto = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','gruppo_id'),)
+
+
+class TentativoH4Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h4_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class DocumentoGruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'documenti_gruppo_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id'), nullable=False)
+    numero = db.Column(db.String(80), nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','numero'),)
+
+
+class PrenotazioneAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'prenotazioni_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),)
+
+class TentativoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class TentativoH8Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h8_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    ospite_id = db.Column(db.Integer, db.ForeignKey('ospiti.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+class EventoConsensoH8Lab(PerSpazio, db.Model):
+    __tablename__ = 'eventi_consenso_h8_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    ospite_id = db.Column(db.Integer, db.ForeignKey('ospiti.id'), nullable=False)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    consenso = db.Column(db.Boolean, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class TentativoH9Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h9_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    export_id = db.Column(db.Integer, db.ForeignKey('export_istat_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class PartitaAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'partite_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=False)
+    base = db.Column(db.Numeric(12,2), nullable=False)
+    commissione = db.Column(db.Numeric(12,2), nullable=False)
+    iva = db.Column(db.Numeric(12,2), nullable=False)
+    aliquota = db.Column(db.Numeric(5,2), nullable=False)
+    fonte = db.Column(db.String(200), nullable=False)
+    scadenza = db.Column(db.Date, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),db.CheckConstraint('base >= commissione + iva AND commissione >= 0 AND iva >= 0'))
+
+class IncassoAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'incassi_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    partita_id = db.Column(db.Integer, db.ForeignKey('partite_agenzia_lab.id'), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    riferimento = db.Column(db.String(120), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','riferimento'),db.CheckConstraint('importo > 0'))
+
+
+class MovimentoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'movimenti_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    data = db.Column(db.Date, nullable=False)
+    riferimento = db.Column(db.String(120), nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','riferimento'),db.CheckConstraint('importo > 0'))
+
+class AbbinamentoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'abbinamenti_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','movimento_id'),db.UniqueConstraint('spazio_id','incasso_id'))
+
+
+class StornoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'storni_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, nullable=False)
+    incasso_id = db.Column(db.Integer, nullable=False)
+    motivo = db.Column(db.String(500), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class StornoIncassoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'storni_incasso_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    motivo = db.Column(db.String(500), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','incasso_id'),)
+
+class QuotaBonificoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'quote_bonifico_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
+    incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','incasso_id'),)

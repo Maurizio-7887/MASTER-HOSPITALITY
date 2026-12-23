@@ -11,7 +11,7 @@ from datetime import date, datetime, time, timedelta
 from werkzeug.security import generate_password_hash
 
 from models import (Addebito, Alloggiato, Camera, Canale, CostoFisso, Evento, Impostazione, NotteVenduta, Ospite, Pagamento,
-                    PianoTariffario, Prenotazione, Restrizione, Stagione, TariffaGiorno, TipoCamera, Utente, OTAEvento, db)
+                    PianoTariffario, Prenotazione, Restrizione, Stagione, TariffaGiorno, TipoCamera, Utente, OTAEvento, ResidenzaLab, db)
 
 NOME_DEMO = 'Hotel Le Logge (demo)'
 
@@ -285,18 +285,28 @@ def carica_demo(oggi=None, seme=7):
                 resto = round(p.importo + sum(a.totale for a in p.addebiti) + tassa - sum(x.importo for x in p.pagamenti), 2)
                 if resto > 0:
                     p.pagamenti.append(Pagamento(data=partenza, importo=resto, metodo=rnd.choice(['carta', 'carta', 'carta', 'contanti'])))
-            if p.stato == 'in_casa':
+            if p.stato in ('in_casa', 'partita'):
+                # RNG separato per lo storico: non modifica la sequenza di domanda/prezzi.
+                rr = rnd if p.stato == 'in_casa' else random.Random(f'LAB-{p.codice}')
                 p.alloggiati.append(Alloggiato(tipo='16' if p.persone == 1 else '17', cognome=ospite.cognome, nome=ospite.nome, sesso=ospite.sesso,
                                                data_nascita=ospite.data_nascita, cittadinanza=ospite.cittadinanza, stato_nascita=ospite.paese,
                                                tipo_documento='Passaporto' if ospite.paese != 'Italia' else 'Carta d\'identità',
-                                               numero_documento=f'X{rnd.randint(1000000, 9999999)}', luogo_rilascio=ospite.paese))
+                                               numero_documento=f'X{rr.randint(1000000, 9999999)}', luogo_rilascio=ospite.paese))
                 for j in range(p.persone - 1):
-                    nm = rnd.choice(NOMI['IT'][1])
+                    nm = rr.choice(NOMI['IT'][1])
                     bimbo = j >= adulti - 1
-                    p.alloggiati.append(Alloggiato(tipo='19', cognome=ospite.cognome, nome=nm, sesso=rnd.choice('MF'),
-                                                   data_nascita=date(oggi.year - (rnd.randint(3, 10) if bimbo else rnd.randint(25, 60)), 5, 10),
+                    p.alloggiati.append(Alloggiato(tipo='19', cognome=ospite.cognome, nome=nm, sesso=rr.choice('MF'),
+                                                   data_nascita=date(oggi.year - (rr.randint(3, 10) if bimbo else rr.randint(25, 60)), 5, 10),
                                                    cittadinanza=ospite.cittadinanza, stato_nascita=ospite.paese))
         d += timedelta(days=1)
+    # Solo sui nuovi dati dimostrativi: residenza distinta dalla cittadinanza.
+    db.session.flush()
+    from adempimenti_lab import compila_codici_demo
+    gia = {r.alloggiato_id for r in ResidenzaLab.query.all()}
+    for a, paese in db.session.query(Alloggiato, Ospite.paese).join(Prenotazione, Alloggiato.prenotazione_id == Prenotazione.id).join(Ospite, Prenotazione.ospite_id == Ospite.id).all():
+        if a.id not in gia:
+            compila_codici_demo(a, paese)
+            db.session.add(ResidenzaLab(alloggiato_id=a.id, paese=paese or 'Non rilevata', regione='Toscana' if paese == 'Italia' else ''))
     # qualche preventivo aperto e stato delle camere di oggi
     db.session.flush()
     for p in Prenotazione.query.filter(Prenotazione.stato == 'partita', Prenotazione.partenza >= oggi - timedelta(days=1)).all():
@@ -308,6 +318,9 @@ def carica_demo(oggi=None, seme=7):
     # restrizione: soggiorno minimo 2 notti al primo giorno di Pitti
     for e in Evento.query.filter(Evento.nome.like('Pitti Uomo%'), Evento.dal >= oggi).all():
         db.session.add(Restrizione(data=e.dal, min_notti=2))
+    from capacita import registra_demo
+    prima = db.session.query(db.func.min(NotteVenduta.data)).scalar() or oggi
+    registra_demo(prima, oggi)
     _utenti_demo()
     db.session.commit()
     return True
@@ -331,7 +344,9 @@ TABELLE_DATI = [OTAEvento, Alloggiato, Pagamento, Addebito, NotteVenduta, Prenot
 
 def svuota():
     """Cancella tutti i dati alberghieri dello spazio corrente (prima i figli, poi i padri)."""
-    for m in TABELLE_DATI:
+    from models import CapacitaStorica, TutorRisposta, DocumentoLab, ResidenzaLab, RettificaDocumentoLab, InvioPagamento, ChiusuraGiornataLab
+    from models import DettaglioCreditoLab, NotaCreditoLab, EsitoFiscaleLab, OperazioneFiscaleLab, EvidenzaAvanzataLab, RettificaCassaLab, TurnoCassaLab
+    for m in [RettificaCassaLab, TurnoCassaLab, EvidenzaAvanzataLab, OperazioneFiscaleLab, DettaglioCreditoLab, NotaCreditoLab, EsitoFiscaleLab, ChiusuraGiornataLab, RettificaDocumentoLab, InvioPagamento, DocumentoLab, ResidenzaLab, CapacitaStorica, TutorRisposta] + list(TABELLE_DATI):
         m.query.delete(synchronize_session=False)
 
 

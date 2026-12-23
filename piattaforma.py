@@ -145,6 +145,77 @@ def pagina():
                            credenziali=credenziali, oggi=date.today())
 
 
+@bp.route('/docente', methods=['GET','POST'])
+def docente():
+    """Monitor soltanto per il gestore: ogni lettura è eseguita nello spazio corretto."""
+    from corso import attivo, stato, _int, PASSI
+    from models import TutorRisposta, ValutazioneCorso
+    if request.method == 'POST':
+        from accesso import _csrf_ok
+        if not _csrf_ok(): abort(400)
+        sp=Spazio.query.filter_by(id=request.form.get('spazio_id',type=int),tipo='formazione').first_or_404()
+        with nello_spazio(sp.id):
+            import hotel as h
+            h.blocca_spazio()
+            valore=request.form.get('voto','').strip()
+            try:
+                voto=h.numero(valore.replace(',','.'),'Voto',0,10) if valore else None
+            except h.Errore as e:
+                flash(str(e),'err'); return redirect(url_for('piattaforma.docente'))
+            status=request.form.get('stato')
+            if status not in ('in corso','da rivedere','completato'): abort(400)
+            v=ValutazioneCorso.query.first()
+            if v is None:
+                v=ValutazioneCorso(); db.session.add(v)
+            v.voto,v.stato,v.commento=voto,status,(request.form.get('commento') or '')[:1000]
+            db.session.commit()
+        flash('Valutazione salvata','ok')
+        return redirect(url_for('piattaforma.docente'))
+    righe = []
+    for sp in Spazio.query.filter_by(tipo='formazione').order_by(Spazio.nome).all():
+        with nello_spazio(sp.id):
+            if not attivo():
+                continue
+            st = stato()
+            risposte = TutorRisposta.query.order_by(TutorRisposta.il.desc()).limit(30).all()
+            from models import EvidenzaAvanzataLab
+            import json
+            evidenze = [dict(json.loads(e.evidenza), quando=e.creato_il.isoformat()) for e in EvidenzaAvanzataLab.query.filter_by(blocco='H1').order_by(EvidenzaAvanzataLab.id).all()]
+            evidenze_h2 = [dict(json.loads(e.evidenza), quando=e.creato_il.isoformat()) for e in EvidenzaAvanzataLab.query.filter_by(blocco="H2").order_by(EvidenzaAvanzataLab.id).all()]
+            from models import TentativoH3Lab
+            tentativi_h3 = {}
+            for t in TentativoH3Lab.query.order_by(TentativoH3Lab.id).all():
+                k = tentativi_h3.setdefault(t.utente_id, dict(riusciti=0, errori=0))
+                k['riusciti' if t.riuscito else 'errori'] += 1
+            evidenze_h3 = [dict(json.loads(e.evidenza), quando=e.creato_il.isoformat(), utente_id=e.utente_id) for e in EvidenzaAvanzataLab.query.filter_by(blocco='H3').order_by(EvidenzaAvanzataLab.id).all()]
+            from models import TentativoH6Lab
+            tentativi_h6 = [dict(utente=t.utente_id, intervento=t.intervento_id, punti=t.punti, esiti=json.loads(t.esiti), quando=t.creato_il.isoformat()) for t in TentativoH6Lab.query.order_by(TentativoH6Lab.id.desc()).all()]
+            from models import TentativoH7Lab
+            tentativi_h7 = [dict(utente=t.utente_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH7Lab.query.order_by(TentativoH7Lab.id.desc()).all()]
+            from models import TentativoH4Lab
+            tentativi_h4 = [dict(utente=t.utente_id,gruppo=t.gruppo_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH4Lab.query.order_by(TentativoH4Lab.id.desc()).all()]
+            from models import TentativoH5Lab
+            tentativi_h5 = [dict(utente=t.utente_id,contratto=t.contratto_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH5Lab.query.order_by(TentativoH5Lab.id.desc()).all()]
+            from models import TentativoH8Lab
+            tentativi_h8 = [dict(utente=t.utente_id,ospite=t.ospite_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH8Lab.query.order_by(TentativoH8Lab.id.desc()).all()]
+            from models import TentativoH9Lab
+            tentativi_h9 = [dict(utente=t.utente_id,export=t.export_id,punti=t.punti,esiti=json.loads(t.esiti),quando=t.creato_il.isoformat()) for t in TentativoH9Lab.query.order_by(TentativoH9Lab.id.desc()).all()]
+            righe.append(dict(tentativi_h9=tentativi_h9,tentativi_h8=tentativi_h8,tentativi_h5=tentativi_h5,tentativi_h4=tentativi_h4,tentativi_h7=tentativi_h7,tentativi_h6=tentativi_h6, avanzato_h1=evidenze, avanzato_h2=evidenze_h2, avanzato_h3=evidenze_h3, tentativi_h3=tentativi_h3, sid=sp.id, valutazione=ValutazioneCorso.query.first(), spazio=sp.nome, utenti=[u.username for u in Utente.query.filter_by(spazio_id=sp.id).all()],
+                             massimo=st['massimo'], totale=st['totale'], passo=st.get('passo', {}).get('titolo', 'Fine'),
+                             secondi=_int('tutor_secondi'), risposte=[dict(passo=PASSI[x.passo][1]['titolo'] if 0<=x.passo<len(PASSI) else str(x.passo+1),
+                             risposta=x.risposta, riuscita=x.riuscita, il=x.il) for x in risposte]))
+    if request.args.get('formato') == 'csv':
+        out=io.StringIO(); w=csv.writer(out,delimiter=';')
+        w.writerow(['Spazio','Utenti','Passi verificati','Totale','Minuti osservati','Voto','Stato','Commento'])
+        def safe(x):
+            return "'"+x if isinstance(x,str) and x.lstrip().startswith(('=','+','-','@')) else x
+        for r in righe:
+            v=r['valutazione']
+            w.writerow([safe(x) for x in (r['spazio'],', '.join(r['utenti']),r['massimo'],r['totale'],round(r['secondi']/60,1),v.voto if v else '',v.stato if v else '',v.commento if v else '')])
+        return Response('\ufeff'+out.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename="hospitality_valutazioni.csv"'})
+    return render_template('piattaforma/docente.html', righe=righe)
+
+
 @bp.route('/spazi/torna')
 def torna():
     session.pop('spazio', None)

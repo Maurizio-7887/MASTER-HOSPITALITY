@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% block titolo %}H2 — Cassa LAB{% endblock %}{% block corpo %}
+<div class="bar"><h1>H2 — Apertura e chiusura della cassa</h1><a class="btn sec" href="/laboratorio-avanzato">Laboratorio avanzato</a></div>
+<p class="banner">SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<div class="card"><h2>1. Cosa fai e perché</h2><p>Apri il turno giornaliero indicando il fondo iniziale. Distingui gli incassi netti per metodo e conta i contanti. La chiusura conserva la fotografia dei valori, anche se arrivano rettifiche successive.</p>
+<form method="get"><label>Giornata <input type="date" name="giorno" value="{{giorno}}" required></label><button class="sec">Apri giornata</button></form>
+{% if precedente %}<p>Esiste una chiusura giornaliera LAB: la quadratura di cassa sarà un documento supplementare e non riscriverà la chiusura originale.</p>{% endif %}
+{% if not abilitato %}<p class="critico">Prima completa H1 come allievo. Il docente può consultare, non confermare per conto dell'allievo.</p>{% endif %}
+<h2>2. Campi da compilare</h2>
+{% if not turno %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="giorno" value="{{giorno}}"><input type="hidden" name="azione" value="apri"><label>Fondo iniziale in euro <input name="fondo" type="number" min="0" step="0.01" required></label><button {% if not abilitato %}disabled{% endif %}>Apri turno LAB</button></form>
+{% else %}
+<p>Fondo iniziale: <b>{{turno.fondo|euro(2)}}</b></p>
+<div class="scroll"><table><thead><tr><th>Metodo</th><th>Incasso netto (rimborsi inclusi)</th>{% if snap %}<th>Rettificato</th>{% endif %}</tr></thead><tbody>
+{% for k,v in metodi.items() %}<tr><td>{{v}}</td><td>{{(snap.metodi[k]|float if snap else totali[k])|euro(2)}}</td>{% if snap %}<td>{{aggiornati[k]|euro(2)}}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+{% if not snap %}
+<p>Contanti attesi: {{(turno.fondo+totali.contanti)|euro(2)}}. Non sommare carta, portale o bonifico al denaro fisico.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="giorno" value="{{giorno}}"><input type="hidden" name="azione" value="chiudi"><label>Contanti contati <input name="contato" type="number" min="0" step="0.01" required></label><label>Motivo (obbligatorio se c'è differenza)<input name="motivo" maxlength="240"></label><button {% if not abilitato %}disabled{% endif %}>Chiudi turno LAB</button></form>
+{% else %}
+<p>Fotografia chiusa: atteso {{snap.atteso}} € · contato {{snap.contato}} € · scarto {{snap.scarto}} € · {{snap.motivo}}</p>
+{% if snap.giornata %}<h3>Fotografia della giornata</h3><div class="scroll"><table><tr><th>Indicatore</th><th>Valore</th></tr>
+<tr><td>Arrivi effettivi</td><td>{{snap.giornata.arrivi}}</td></tr><tr><td>Partenze effettive</td><td>{{snap.giornata.partenze}}</td></tr><tr><td>Mancati arrivi</td><td>{{snap.giornata.mancati_arrivi}}</td></tr><tr><td>Camere occupate a fine giornata</td><td>{{snap.giornata.camere_occupate}}</td></tr><tr><td>Camere vendute / capacità</td><td>{{snap.giornata.camere_vendute}} / {{snap.giornata.capacita}}</td></tr><tr><td>Produzione gestionale al netto IVA</td><td>{{snap.giornata.produzione_netto_iva}} €</td></tr><tr><td>Conti con saldo</td><td>{{snap.giornata.sospesi.conti_con_saldo}}</td></tr><tr><td>Crediti ospiti</td><td>{{snap.giornata.sospesi.crediti_ospiti}} €</td></tr></table></div>{% endif %}
+<h3>Rettifiche successive (non cambiano il documento originale)</h3>
+{% for r in rettifiche %}<p>{{r.metodo}} · {{r.importo|euro(2)}} · {{r.motivo}}</p>{% endfor %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="giorno" value="{{giorno}}"><input type="hidden" name="azione" value="rettifica"><input type="hidden" name="token" value="{{token}}">
+<label>Metodo <select name="metodo">{% for k,v in metodi.items() %}<option value="{{k}}">{{v}}</option>{% endfor %}</select></label><label>Importo positivo o negativo <input type="number" name="importo" step="0.01" required></label><label>Motivazione <input name="motivo" required maxlength="240"></label><button {% if not abilitato %}disabled{% endif %}>Registra rettifica LAB</button></form>
+{% endif %}{% endif %}
+<h2>3. Risultato atteso</h2><p>Calcola lo scostamento originario: contanti contati meno (fondo iniziale + incassi netti in contanti). Il segno indica eccedenza o ammanco.</p>
+{% if snap %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="giorno" value="{{giorno}}"><input type="hidden" name="azione" value="verifica"><label>Scarto in euro <input name="risposta" inputmode="decimal" required></label><button {% if not abilitato %}disabled{% endif %}>Verifica H2</button></form>{% endif %}
+{% if completato %}<p>H2 confermato.</p>{% endif %}</div>
+{% endblock %}

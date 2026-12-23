@@ -51,6 +51,8 @@ def sincronizza():
     db.session.add(ev)
     registra_progresso('corso_ota_errori' if errore else 'corso_ota_sync')
     db.session.commit()
+    from corso import controlla_dopo_operazione
+    controlla_dopo_operazione()
     return jsonify({'ok':not errore,'modalita':'simulazione','evento_id':ev.id,
                     'messaggio':msg,'righe':[] if errore else righe}),503 if errore else 200
 
@@ -74,6 +76,8 @@ def recupera():
     ev.messaggio='Risolto: ARI ritrasmesso nel simulatore'
     registra_progresso('corso_ota_recuperi')
     db.session.commit()
+    from corso import controlla_dopo_operazione
+    controlla_dopo_operazione()
     return jsonify({'ok':True,'evento_id':ev.id,'duplicato':False})
 
 @bp.route('/ota-lab')
@@ -131,6 +135,7 @@ async function invia(errore){
    {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
  const j=await r.json();document.querySelector('#esito').textContent=j.messaggio||j.error;
  await registro();
+ if(j.ok || (errore && r.status===503 && j.evento_id)) window.tutorDopoModifica();
 }
 async function recupera(id){
  const r=await fetch('/api/ota-lab/recupera',
@@ -138,6 +143,7 @@ async function recupera(id){
  const j=await r.json();
  document.querySelector('#esito').textContent=j.ok?'Errore risolto nel simulatore.':j.error;
  await registro();
+ if(j.ok) window.tutorDopoModifica();
 }
 registro();
 </script>

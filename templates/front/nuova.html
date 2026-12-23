@@ -12,7 +12,8 @@
   <div><label>Bambini</label><input type="number" name="bambini" min="0" max="6" value="{{ d.bambini }}"></div>
   <div class="largo"><label>Tipologia</label><select name="tipo_id" required>{% for t in tipi %}<option value="{{ t.id }}" {{ 'selected' if d.tipo_id == t.id }}>{{ t.nome }} (max {{ t.posti_max }})</option>{% endfor %}</select></div>
   <div class="largo"><label>Piano tariffario</label><select name="piano_id">{% for p in piani %}<option value="{{ p.id }}" {{ 'selected' if d.piano_id == p.id }}>{{ p.nome }}</option>{% endfor %}</select></div>
-  <div class="largo"><label>Canale</label><select name="canale_id">{% for c in canali %}<option value="{{ c.id }}" {{ 'selected' if d.canale_id == c.id or (not d.canale_id and c.nome.startswith('Telefono')) }}>{{ c.nome }}{% if c.commissione_pct %} ({{ c.commissione_pct|round(1) }}%){% endif %}</option>{% endfor %}</select></div>
+  <div class="largo"><label>Canale</label><select name="canale_id">{% for c in canali %}<option value="{{ c.id }}" data-canale="{{ c.tipo }}" {{ 'selected' if d.canale_id == c.id or (not d.canale_id and c.nome.startswith('Telefono')) }}>{{ c.nome }}{% if c.commissione_pct %} ({{ c.commissione_pct|round(1) }}%){% endif %}</option>{% endfor %}</select></div>
+  <div class="largo"><label for="contratto-agenzia">Contratto agenzia (laboratorio H5)</label><select id="contratto-agenzia" name="contratto_agenzia_id"><option value="">Nessun contratto</option>{% for c in contratti %}<option value="{{ c.id }}" data-tipo="{{ c.tipo_id }}" data-dal="{{ c.dal }}" data-al="{{ c.al }}" {{ "selected" if d.contratto_agenzia_id == c.id }}>{{ c.agenzia }} · tipologia {{ c.tipo_id }} · {{ c.dal }} / {{ c.al }} · quota {{ c.quota }} · release {{ c.release }} giorni</option>{% endfor %}</select><p class="mute">Virgilio: scegli il canale Agenzia, lo stato Confermata e un contratto compatibile con tipologia e date. Il salvataggio verifica quota e release.</p></div>
   <div><label>Camera</label><select name="camera_id"><option value="">Assegna in automatico</option>{% for c in camere %}<option value="{{ c.id }}" data-tipo="{{ c.tipo_id }}" {{ 'selected' if d.camera_id == c.id }}>{{ c.numero }} · {{ c.tipo.codice }}</option>{% endfor %}</select></div>
   <div><label>Stato</label><select name="stato"><option value="confermata">Confermata</option><option value="opzione" {{ 'selected' if d.stato == 'opzione' }}>Opzione</option><option value="preventivo" {{ 'selected' if d.stato == 'preventivo' }}>Preventivo</option></select></div>
   <div><label>Numero camere</label><input type="number" name="quante" min="1" max="30" value="{{ d.quante or 1 }}" title="Per i gruppi: crea una prenotazione per camera"></div>
@@ -49,15 +50,33 @@ const val = n => F.elements[n] ? F.elements[n].value : '';
 function aggiornaNotti() { const a = new Date(val('arrivo')), b = new Date(val('partenza')); const n = Math.round((b - a) / 86400000); document.getElementById('notti').value = n > 0 ? n : ''; }
 document.getElementById('notti').addEventListener('input', e => { const n = +e.target.value; if (n > 0 && val('arrivo')) { const d = new Date(val('arrivo') + 'T12:00:00'); d.setDate(d.getDate() + n); F.elements.partenza.value = d.toISOString().slice(0, 10); preventivo(); } });
 let tm;
+function filtraContratti() {
+  const select=F.elements.contratto_agenzia_id;
+  const agenzia=F.elements.canale_id.selectedOptions[0]?.dataset.canale==='agenzia';
+  const attivo=agenzia && val('stato')==='confermata';
+  for(const o of select.options) {
+    if(!o.value) continue;
+    const valido=attivo && o.dataset.tipo===val('tipo_id') &&
+      val('arrivo')>=o.dataset.dal && val('partenza')<=o.dataset.al &&
+      val('arrivo')<val('partenza');
+    o.hidden=!valido;
+    o.disabled=!valido;
+  }
+  if(select.selectedOptions[0]?.disabled) select.value='';
+  select.disabled=!attivo;
+}
 async function preventivo() {
   aggiornaNotti();
-  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini')});
+  filtraContratti();
+  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini'), contratto_agenzia_id: val('contratto_agenzia_id')});
   const r = await api('GET', '/api/preventivo?' + q);
   const el = document.getElementById('prev');
   if (!r.ok) { el.innerHTML = `<h3>Preventivo</h3><div class="banner err">${esc(r.errore)}</div>`; return; }
   const p = r.dati;
   el.innerHTML = `<h3>Preventivo</h3><div class="prezzo-big">${euro(p.totale)}</div><div class="mute">${p.n_notti} notti · ${esc(p.tipo)} · ${esc(p.piano)}${p.caparra ? ' · caparra ' + euro(p.caparra) : ''}</div>
     ${!p.disponibile ? '<div class="banner err" style="margin-top:8px">Nessuna camera libera di questa tipologia per tutte le notti</div>' : `<div class="ok" style="margin-top:6px">✓ Disponibile (${p.minimo_disponibili} camere libere nella notte più piena)</div>`}
+    ${p.residuo_agenzia != null ? `<p class="${p.residuo_agenzia < Number(val('quante') || 1) ? 'critico' : 'ok'}">Contingente agenzia residuo: <b>${p.residuo_agenzia}</b> camere</p>` : ''}
+    <p>Vendibili direttamente nella notte più piena: <b>${p.minimo_vendibili_diretti}</b></p>
     ${p.restrizioni.length ? `<div class="banner err" style="margin-top:8px">${p.restrizioni.map(esc).join('<br>')}</div>` : ''}
     <table style="margin-top:8px">${p.notti.map(n => `<tr><td>${dataIt(n.data)} ${giornoSett(n.data)}</td><td class="num">${euro(n.prezzo)}</td><td class="mute num">${n.colazione ? 'di cui colazione ' + euro(n.colazione) : ''}</td></tr>`).join('')}</table>
     <p class="mute">Imposta di soggiorno a parte: circa ${euro(p.tassa)}. ${esc(p.condizioni)}</p>

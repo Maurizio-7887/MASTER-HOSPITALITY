@@ -1,10 +1,11 @@
 {% extends 'base.html' %}{% block titolo %}Controllo di gestione — Master Hospitality{% endblock %}{% block corpo %}
 {% set k = r.kpi %}{% set u = r.usali %}
+{% if k.capacita_stimata %}<p class="banner">Capacità storica stimata fino alla prima registrazione: le variazioni successive sono storicizzate.</p>{% endif %}
 <div class="bar"><h1 style="margin:0">Controllo di gestione</h1><span class="sp"></span>
 <form method="get" class="bar" style="margin:0" id="per"><label class="in" style="margin:0">dal <input type="date" name="da" value="{{ da }}"></label>
 <label class="in" style="margin:0">al <input type="date" name="a" id="al"></label><button class="sec">Mostra</button>
 <button type="button" class="sec mini" onclick="mese(-1)">mese scorso</button><button type="button" class="sec mini" onclick="mese(0)">mese in corso</button><button type="button" class="sec mini" onclick="anno()">anno</button></form>
-<button class="sec" onclick="print()">Stampa</button></div>
+<a class="btn sec" href="{{ url_for('controllo.budget') }}">Budget e forecast camere</a><button class="sec" onclick="print()">Stampa</button></div>
 <p class="mute">{{ k.giorni }} giorni · {{ k.camere }} camere · {{ k.disponibili }} camere-notte disponibili · ricavi al netto dell'IVA</p>
 <div class="kpi">
   <div class="card"><span>Occupazione</span><b>{{ k.occupazione|pct(1) }}</b><span>{{ k.vendute }} camere vendute</span></div>

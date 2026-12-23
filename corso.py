@@ -6,10 +6,12 @@ fatto. Le domande di controllo di gestione si verificano sul valore calcolato da
 """
 from datetime import date, datetime, timedelta
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 from models import (Addebito, Camera, Evento, Impostazione, PianoTariffario, Prenotazione, Restrizione, TariffaGiorno,
                     TipoCamera, db)
+
+from virgilio import introduzione, PERCHE
 
 bp = Blueprint('corso', __name__)
 
@@ -37,6 +39,8 @@ def carica_base_corso():
     Impostazione.scrivi('corso', '1')
     Impostazione.scrivi('tutor_passo', '0')
     Impostazione.scrivi('tutor_max', '0')
+    Impostazione.scrivi('tutor_secondi', '0')
+    Impostazione.scrivi('tutor_ultimo_contatto', '0')
     Impostazione.scrivi('corso_canc_base', str(_cancellate_oggi()))
     Impostazione.scrivi('corso_simulazioni', '0')
     Impostazione.scrivi('corso_ota_importazioni', '0')
@@ -44,6 +48,9 @@ def carica_base_corso():
     Impostazione.scrivi('corso_ota_sync', '0')
     Impostazione.scrivi('corso_ota_errori', '0')
     Impostazione.scrivi('corso_ota_recuperi', '0')
+    Impostazione.scrivi('vita_aggiornata', '')
+    for key in ('lab_schedine','lab_istat','lab_documento','lab_imposta'):
+        Impostazione.scrivi(key,'0')
     db.session.commit()
 
 
@@ -190,8 +197,10 @@ def d_revpar(risposta):
 def d_canale(risposta):
     canali = _mese_scorso()['canali']
     peggiore = min(canali.items(), key=lambda kv: kv[1]['margine_notte'] if kv[1]['margine_notte'] is not None else 1e9)[0] if canali else ''
-    t = (risposta or '').strip().lower()
-    return _ok(t and (t in peggiore.lower() or peggiore.lower().split(' ')[0] in t),
+    t = ' '.join(str(risposta or '').strip().casefold().split())
+    atteso = ' '.join(peggiore.casefold().split())
+    corrispondenti = [nome for nome in canali if nome.casefold().startswith(t)]
+    return _ok(bool(t and atteso and (t == atteso or (len(t) >= 3 and corrispondenti == [peggiore]))),
                'Non è quello: in Controllo, mese scorso, guarda la colonna «Margine per notte» della tabella dei canali.')
 
 
@@ -277,15 +286,45 @@ def v_ota_recupero():
     return _ok(_int('corso_ota_recuperi') >= 1,
                'Nel registro OTA Lab premi Recupera sulla riga in errore.')
 
+def _risposta_incerta(t):
+    """Solo chi dichiara di non sapere: una spiegazione può contenere «non è», «non usati», «non sono»."""
+    import re
+    return bool(re.search(r"\b(?:non\s+(?:lo\s+)?so|non\s+(?:lo\s+)?(?:ricordo|saprei)|boh|forse|ignoro|tiro a indovinare)\b", t))
+
+
+def _contiene(t, *radici):
+    return any(r in t for r in radici)
+
+
 def d_ota(risposta):
-    t = (risposta or '').lower()
-    return _ok(('disponibil' in t or 'camera' in t) and ('tariff' in t or 'prezz' in t) and ('prenot' in t),
-               'Descrivi almeno disponibilita delle camere, tariffe e prenotazioni: sono i tre flussi ARI/booking.')
+    t = str(risposta or '').casefold()
+    manca = [n for n, ok in (('la disponibilità delle camere', _contiene(t, 'disponib', 'camer', 'inventar', 'allotment')),
+                             ('le tariffe', _contiene(t, 'tariff', 'prezz')),
+                             ('le prenotazioni che tornano dal portale', _contiene(t, 'prenotaz', 'booking', 'reservation'))) if not ok]
+    if _risposta_incerta(t):
+        return False, ('Rileggi il riquadro della pagina: verso i portali partono disponibilità delle camere e tariffe, '
+                       'dai portali tornano le prenotazioni. Scrivilo con parole tue.')
+    return _ok(not manca, 'Nella risposta manca ' + ' e '.join(manca) + '. I flussi sono tre perché, se uno solo non è '
+               'aggiornato, il portale può vendere una camera già occupata o al prezzo sbagliato.')
+
 
 def d_ml(risposta):
-    t = (risposta or '').lower().replace(',', '.')
-    return _ok('mae' in t and ('stor' in t or 'valid' in t or 'error' in t),
-               'Leggi /api/revenue/ml: spiega il MAE nella validazione su giorni storici non usati per addestrare il modello.')
+    import re
+    t = str(risposta or '').casefold()
+    errore = _contiene(t, 'error', 'sbagl', 'scart', 'scostament', 'differenz')
+    media = 'medi' in t
+    dati = _contiene(t, 'valid', 'test', 'non usat', 'non vist', 'mai vist')
+    if _risposta_incerta(t):
+        return False, ('Il MAE è l\'errore medio assoluto: dice di quanto, in media, la previsione si allontana dalla realtà. '
+                       'Si misura sui giorni di validazione. Riscrivilo con parole tue.')
+    if re.search(r"\bnon\s+(?:è|e'|misura|indica)\s+(?:l['’]\s*|un\s+|quanto\s+)?(?:error|sbagl|scart)", t):
+        return False, 'Attenzione: hai scritto che il MAE non è un errore. È proprio l\'errore medio assoluto della previsione.'
+    if not (errore and media):
+        return False, ('Spiega che cosa misura il MAE: è l\'errore medio assoluto, cioè di quanto sbaglia in media la previsione, '
+                       'senza badare se sbaglia per eccesso o per difetto.')
+    return _ok(dati, 'Manca dove si misura: sui giorni di validazione, che il modello non ha usato per imparare. Sui giorni già '
+               'visti l\'errore sembrerebbe più piccolo del vero.')
+
 
 LEZIONI.extend([
     {'titolo': '7 · Channel Manager, canali OTA e sincronizzazione', 'passi': [
@@ -314,6 +353,78 @@ LEZIONI.extend([
     ]},
 ])
 
+def _scenario_direzione():
+    from controllo import budget_forecast
+    return budget_forecast(_oggi(), 7, 75.0, 100.0)[1]
+
+
+def _numero_it(risposta, valore, messaggio):
+    import math
+    raw = str(risposta or '').replace('€', '').replace(' ', '').strip()
+    if ',' in raw:
+        raw = raw.replace('.', '').replace(',', '.')
+    try:
+        n = float(raw)
+    except ValueError:
+        return False, 'Inserisci un importo in euro, per esempio 1250,50.'
+    return _ok(math.isfinite(n) and abs(n - valore) <= 0.02, messaggio)
+
+
+def d_budget_camere(risposta):
+    t = _scenario_direzione()
+    if not t['cap']:
+        return False, 'Non ci sono camere attive: configura prima la struttura.'
+    return _numero_it(risposta, t['budget'], 'Controlla le 7 giornate: camere-notte disponibili × 75% × 100 €. Leggi il riquadro Budget ricavi camere.')
+
+
+def d_scostamento_camere(risposta):
+    t = _scenario_direzione()
+    if not t['cap']:
+        return False, 'Non ci sono camere attive: configura prima la struttura.'
+    return _numero_it(risposta, t['forecast'] - t['budget'], 'Calcola Forecast − Budget: se il forecast è inferiore, il risultato deve essere negativo.')
+
+
+LEZIONI.append({'titolo': '9 · Il direttore: budget, forecast e decisione finale', 'passi': [
+    {'titolo': 'Il piano della prossima settimana', 'info': True, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>La direzione ti chiede il piano per i prossimi 7 giorni. In <b>Controllo → Budget e forecast camere</b> imposta orizzonte <b>7 giorni</b>, occupazione obiettivo <b>75%</b> e ADR netto <b>100 €</b>, poi premi Confronta.</p><p>Leggi OTB (già venduto), camere-notte previste e ricavi. È una simulazione: non cambia le tariffe.</p>'},
+    {'titolo': 'Verifica il budget ricavi', 'domanda': d_budget_camere, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>Con i parametri del piano (7 giorni, 75%, 100 €), quanto vale il <b>budget ricavi camere</b>? Inserisci il valore in euro ricavato dal tuo hotel, non da un esempio.</p>'},
+    {'titolo': 'Verifica lo scostamento', 'domanda': d_scostamento_camere, 'dove': '/controllo/budget?giorni=7&occupazione=75&adr=100',
+     'testo': '<p>Leggi lo <b>scostamento forecast − budget</b> e riportalo con il suo segno. Se negativo, valuta una promozione nei giorni deboli senza perdere il margine minimo; se positivo, verifica i giorni di picco. Nessun prezzo viene applicato automaticamente.</p>'},
+]})
+
+
+def v_lab(chiave, messaggio):
+    return lambda: _ok(_int(chiave) > 0, messaggio)
+
+
+LEZIONI.append({'titolo': '10 · Adempimenti e chiusura del soggiorno (LAB)', 'passi': [
+    {'titolo': 'Schedine Alloggiati', 'dove': '/alloggiati', 'verifica': v_lab('lab_schedine', 'Scegli una data con arrivi, completa tutti i dati e scarica il TXT LAB senza errori.'),
+     'testo': '<p>Seleziona un giorno con arrivi effettivi. Apri le schedine di ogni prenotazione, controlla il numero degli ospiti, i codici e i campi obbligatori. Torna in Alloggiati e scarica il TXT LAB. Nessun invio alla Questura.</p>'},
+    {'titolo': 'Movimentazione ISTAT', 'dove': '/adempimenti', 'verifica': v_lab('lab_istat', 'Scarica un CSV del movimento con almeno un arrivo o pernottamento e nessuna residenza mancante.'),
+     'testo': '<p>In Adempimenti scegli un mese di attività e, se i soggiorni storici non hanno schedine, seleziona Ambito ISTAT: Laboratorio (soggiorni con schedine). Il campione è parziale e non rappresenta tutto l’hotel. Per gli ospiti non rilevati apri Residenze ISTAT e registra la residenza fittizia, distinta dalla cittadinanza. Scarica il CSV del mese quando i dati sono completi.</p>'},
+    {'titolo': 'Documento fiscale simulato', 'dove': '/adempimenti', 'verifica': v_lab('lab_documento', 'Emetti un nuovo documento LAB per un soggiorno partito, con conto a zero e schedine complete.'),
+     'testo': '<p>Apri una partenza da documentare. Verifica servizi, IVA, imposta separata, saldo a zero e numero di alloggiati. Conferma la simulazione ed emetti il documento LAB. Resta immutabile: se trovi un errore si annulla con un motivo, si corregge il conto e si emette un documento sostitutivo con un nuovo numero.</p>'},
+    {'titolo': 'Quadratura annuale imposta di soggiorno', 'dove': '/adempimenti', 'verifica': v_lab('lab_imposta', 'Scarica il CSV annuale per un anno con soggiorni conteggiati.'),
+     'testo': '<p>In Adempimenti scegli l’anno di attività. Controlla trimestri, notti tassate, esenti e stimate. Scarica il prospetto LAB e confrontalo con il conto delle partenze. Non è una dichiarazione ufficiale.</p>'},
+    {'titolo': 'Chiusura giornaliera (Night Audit LAB)', 'dove': '/oggi',
+     'verifica': lambda: _ok(_chiusura_lab_oggi(), 'Completa arrivi, partenze e mancati arrivi; conferma la quadratura e registra la chiusura LAB di oggi.'),
+     'testo': '<p>Apri <b>Oggi</b>: Virgilio ha già aperto il riquadro del laboratorio. Registra gli arrivi e le partenze che mancano; per quelli dimostrativi puoi premere <b>Fai completare ai colleghi</b>. Poi leggi camere vendute, capienza e incassi, conferma la quadratura e premi <b>Chiudi giornata LAB</b>.</p><p class="tu-mute">Dopo la chiusura i numeri della giornata restano fotografati: è il controllo che ogni sera fa il portiere di notte.</p>'},
+]})
+
+
+def _chiusura_lab_oggi():
+    from models import ChiusuraGiornataLab
+    return ChiusuraGiornataLab.query.filter_by(giorno=_oggi()).first() is not None
+
+
+def evento_lab(chiave):
+    if attivo() and _int('tutor_passo') >= 36:
+        Impostazione.scrivi(chiave, '1')
+        db.session.commit()
+        controlla_in_silenzio()
+
+
 PASSI = [(i, p) for i, l in enumerate(LEZIONI) for p in l['passi']]
 
 
@@ -321,11 +432,11 @@ def stato(esito=None):
     i = min(_int('tutor_passo'), len(PASSI))
     mx = max(_int('tutor_max'), i)
     out = {'indice': i, 'massimo': mx, 'totale': len(PASSI), 'finito': i >= len(PASSI), 'esito': esito,
-           'lezioni': [{'titolo': l['titolo'], 'passi': [p['titolo'] for p in l['passi']]} for l in LEZIONI]}
+           'lezioni': [{'titolo': l['titolo'], 'introduzione': introduzione(j), 'passi': [p['titolo'] for p in l['passi']]} for j, l in enumerate(LEZIONI)]}
     if i < len(PASSI):
         lez, p = PASSI[i]
         out['passo'] = {'lezione': lez, 'titolo': p['titolo'], 'testo': p['testo'], 'dove': p.get('dove'), 'info': bool(p.get('info')),
-                        'domanda': bool(p.get('domanda'))}
+                        'domanda': bool(p.get('domanda')), 'perche': PERCHE[i] if i < len(PERCHE) else ''}
     return out
 
 
@@ -356,10 +467,29 @@ def controlla_in_silenzio():
         _avanza(i)
 
 
+def controlla_dopo_operazione():
+    from flask import current_app
+    try:
+        controlla_in_silenzio()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Verifica tutor dopo operazione: dato già salvato")
+
+
 @bp.route('/api/tutor')
 def api_tutor():
     if not attivo():
         return jsonify({'ok': False, 'error': 'Il corso non è attivo in questo spazio'}), 404
+    # Tempo di attività osservato, non tempo di presenza reale: intervalli >5 min non contati.
+    if g.get('utente') and not g.utente.gestore:
+        import time
+        ora = int(time.time())
+        prima = _int('tutor_ultimo_contatto')
+        if ora - prima >= 5:
+            delta = ora - prima if 0 < ora - prima <= 300 else 0
+            Impostazione.scrivi('tutor_secondi', str(_int('tutor_secondi') + delta))
+            Impostazione.scrivi('tutor_ultimo_contatto', str(ora))
+            db.session.commit()
     return jsonify({'ok': True, **stato()})
 
 
@@ -377,6 +507,11 @@ def api_verifica():
         ok, msg = p['domanda']((request.get_json(silent=True) or {}).get('risposta'))
     else:
         ok, msg = p['verifica']()
+    if p.get('domanda') and g.get('utente') and not g.utente.gestore:
+        from models import TutorRisposta
+        risposta = str((request.get_json(silent=True) or {}).get('risposta') or '')[:500]
+        db.session.add(TutorRisposta(passo=i, risposta=risposta, riuscita=ok))
+        db.session.commit()
     if ok:
         _avanza(i)
         controlla_in_silenzio()
@@ -396,6 +531,10 @@ def api_vai():
 @bp.route('/api/tutor/ricomincia', methods=['POST'])
 def api_ricomincia():
     """Riporta l'hotel dell'allievo allo stato iniziale e il tutor al primo passo."""
+    if not attivo() or g.spazio.tipo not in ('formazione', 'demo') or g.utente.ruolo != 'admin' or g.spazio.id != g.utente.spazio_id:
+        return jsonify({'ok': False, 'error': 'Ripristino consentito solo nel proprio spazio didattico, dal suo amministratore.'}), 403
+    if (request.get_json(silent=True) or {}).get('conferma') != 'RIPRISTINA':
+        return jsonify({'ok': False, 'error': 'Scrivi RIPRISTINA per confermare la cancellazione dei dati didattici.'}), 400
     from seed_demo import svuota
     svuota()
     Impostazione.scrivi('demo_eliminati', '')

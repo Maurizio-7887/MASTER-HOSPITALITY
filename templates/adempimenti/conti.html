@@ -1,0 +1,47 @@
+{% extends 'base.html' %}{% block titolo %}H3 — Conti paganti{% endblock %}{% block corpo %}
+<style>
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: white !important; color: black !important; }
+  body * { visibility: hidden; }
+  #prospetti-h3, #prospetti-h3 * { visibility: visible; }
+  #prospetti-h3 { position: absolute; top: 0; left: 0; width: 100%; }
+  #prospetti-h3 article { break-after: page; box-shadow: none; border: 0; color: black; background: white; }
+  #prospetti-h3 article:last-child { break-after: auto; }
+  #prospetti-h3 table { width: 100%; border-collapse: collapse; }
+  #prospetti-h3 th, #prospetti-h3 td { border-bottom: 1px solid #bbb; padding: 5px; color: black; }
+  #prospetti-h3 .scroll { overflow: visible; }
+}
+</style>
+<h1>H3 — Conti paganti</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<a class="btn sec" href="/laboratorio-avanzato">Laboratorio avanzato</a>
+<div class="card"><h2>Virgilio — Ripartisci il conto</h2><p>Scegli una prenotazione didattica. Crea due intestatari fittizi, Azienda Demo e Ospite Demo. Attribuisci le notti all'azienda e gli extra secondo chi li paga. Per dividere una riga a metà usa pesi 1 e 1. In modalità manuale inserisci centesimi interi: 1250 significa 12,50 euro.</p>
+<form method="get"><label>Prenotazione <select name="prenotazione" required>{% for p in prenotazioni %}<option value="{{p.id}}" {% if p.id==pid %}selected{% endif %}>{{p.codice}}</option>{% endfor %}</select></label><button>Apri conto</button></form>
+{% if errore %}<p role="alert">{{errore}}</p>{% endif %}
+{% if r %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="crea"><label>Intestatario fittizio <input name="nome" required maxlength="120"></label><button {% if not abilitato %}disabled{% endif %}>Crea conto</button></form>
+{% for gruppo in ['notti','extra'] %}<h2>{{gruppo|capitalize}}</h2>
+{% for x in r[gruppo] %}<div class="card"><p>{{x.data if gruppo=='notti' else x.descrizione}} — {{(x.totale/100)|euro(2)}} · residuo {{(x.residuo/100)|euro(2)}}</p>
+{% if r.conti %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="{{gruppo}}"><input type="hidden" name="riga" value="{{x.id}}">
+<label>Modalità <select name="modo"><option value="manuale">Centesimi</option><option value="quote">Pesi positivi (zero esclude)</option></select></label>
+{% for c in r.conti %}<label>{{c.intestatario}} <input name="q_{{c.id}}" type="number" min="0" step="1" value="0" required></label>{% endfor %}<button {% if not abilitato %}disabled{% endif %}>Attribuisci riga</button></form>{% endif %}</div>{% endfor %}{% endfor %}
+<h2>Quadratura servizi</h2>{% for c in r.conti %}<p>{{c.intestatario}}: {{(c.centesimi/100)|euro(2)}}</p>{% endfor %}
+<p>Servizi {{(r.servizi/100)|euro(2)}} · residuo {{(r.residuo_servizi/100)|euro(2)}} · {% if r.servizi_quadrati %}Quadrato{% else %}Non quadrato{% endif %}</p>
+<p>Imposta originale {{(r.tassa_non_attribuita/100)|euro(2)}} · incassi originali {{(r.pagato_non_attribuito/100)|euro(2)}}.</p>{% if r.conti %}<h2>Imposta di soggiorno e incassi</h2>
+<p>Attribuisci gli importi già registrati, in centesimi. Per un rimborso usa un importo negativo negli incassi. Non viene registrato un nuovo pagamento.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="saldo">
+{% for c in r.conti %}<fieldset><legend>{{c.intestatario}}</legend><label>Imposta <input type="number" min="0" step="1" name="t_{{c.id}}" value="{{c.tassa}}" required></label><label>Incassi netti <input type="number" step="1" name="i_{{c.id}}" value="{{c.incassi}}" required></label></fieldset>{% endfor %}
+<button {% if not abilitato %}disabled{% endif %}>Attribuisci imposta e incassi</button></form>
+<div class="scroll"><table><thead><tr><th>Pagante</th><th>Servizi</th><th>Imposta</th><th>Totale</th><th>Incassi</th><th>Saldo</th></tr></thead><tbody>{% for c in r.conti %}<tr><td>{{c.intestatario}}</td>{% for k in ['centesimi','tassa','totale','incassi','saldo'] %}<td>{{(c[k]/100)|euro(2)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p>Residuo imposta {{(r.residuo_tassa/100)|euro(2)}} · residuo incassi {{(r.residuo_incassi/100)|euro(2)}}.</p><p><strong>{% if r.quadrato %}Conto complessivo quadrato{% else %}Conto da riconciliare{% endif %}</strong></p>{% endif %}
+{% if r.quadrato and r.conti|length >= 2 and not documenti_h3 %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="chiudi"><p>Virgilio: verifica che ciascun saldo sia zero prima di chiudere. La chiusura conserva i prospetti e blocca le modifiche.</p><button {% if not abilitato %}disabled{% endif %}>Chiudi conti ed emetti prospetti LAB</button></form>{% endif %}{% endif %}</div>
+{% if documenti_h3 %}<button type="button" onclick="window.print()">Stampa prospetti LAB</button>{% endif %}
+<section id="prospetti-h3">{% for d in documenti_h3 %}<article class="card"><h2>{{d.numero}}</h2><p>SIMULAZIONE DIDATTICA - NON INVIARE</p><p>Intestatario: {{d.dati.intestatario}}</p><div class="scroll"><table><tr><th>Prestazione</th><th>Importo</th></tr>{% for x in d.dati.righe %}<tr><td>{{x.descrizione}}</td><td>{{(x.centesimi/100)|euro(2)}}</td></tr>{% endfor %}</table></div><p>Imposta: {{(d.dati.tassa/100)|euro(2)}} · Totale: {{(d.dati.totale/100)|euro(2)}} · Incassi: {{(d.dati.incassi/100)|euro(2)}} · Saldo: {{(d.dati.saldo/100)|euro(2)}}</p>{% if d.dati.iva is defined %}<h3>Riepilogo IVA</h3><div class="scroll"><table><tr><th>Aliquota</th><th>Imponibile</th><th>IVA</th><th>Lordo</th></tr>{% for v in d.dati.iva %}<tr><td>{{v.aliquota}}%</td>{% for k in ['imponibile','imposta','lordo'] %}<td>{{(v[k]/100)|euro(2)}}</td>{% endfor %}</tr>{% endfor %}</table></div>{% endif %}<p>Prospetto contabile didattico, non fattura fiscale.</p></article>{% endfor %}</section>
+{% if documenti_h3|length >= 2 %}
+<div class="card"><h2>Virgilio — Verifica finale H3</h2><p>Calcola manualmente per ogni pagante la somma delle prestazioni più l'imposta di soggiorno. Inserisci il totale in euro, senza sottrarre gli incassi.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="verifica">
+{% for d in documenti_h3 %}<label>{{d.dati.intestatario}} — totale in euro <input name="totale_{{d.dati.id}}" inputmode="decimal" required></label>{% endfor %}
+<button {% if not verifica_abilitata %}disabled{% endif %}>Verifica e conferma H3</button></form>
+{% if completato %}<p>H3 confermato.</p>{% endif %}</div>{% endif %}
+{% endblock %}

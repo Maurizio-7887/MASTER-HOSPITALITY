@@ -153,7 +153,8 @@ def test_ricomincia_corso(demo, app, client):
     s = app.test_client()
     s.post('/login', data={'username': u, 'password': pw})
     s.post('/api/tutor/verifica', json={})
-    r = s.post('/api/tutor/ricomincia', json={}).get_json()
+    assert s.post('/api/tutor/ricomincia', json={}).status_code == 400
+    r = s.post('/api/tutor/ricomincia', json={'conferma': 'RIPRISTINA'}).get_json()
     assert r['indice'] == 0
     assert s.get('/api/planner').get_json()['prenotazioni']
 
@@ -179,3 +180,20 @@ def test_richiesta_con_bonifico(app, client, monkeypatch):
     assert d.get('/oggi').status_code == 200
     # lo spazio nuovo parte con piani tariffari e canali di base
     assert 'Flessibile con colazione' in d.get('/struttura?sez=piano').data.decode()
+
+
+def test_budget_forecast_scenario(demo, client):
+    from hotel import camere_attive
+    # Tutto il periodo a occupazione obiettivo 100%: camere x giorni x ADR netto.
+    cap = len(camere_attive())
+    r = client.get('/controllo/budget?giorni=7&occupazione=100&adr=100')
+    assert r.status_code == 200 and b'Forecast ricavi camere' in r.data
+    from flask import template_rendered
+    viste = []
+    def raccogli(sender, template, context, **extra):
+        viste.append(context)
+    with template_rendered.connected_to(raccogli):
+        client.get('/controllo/budget?giorni=7&occupazione=100&adr=100')
+    assert viste[-1]['tot']['budget'] == cap * 7 * 100
+    assert 0 <= viste[-1]['tot']['forecast'] <= viste[-1]['tot']['budget']
+    assert client.get('/controllo/budget?occupazione=101').status_code == 400

@@ -1,8 +1,9 @@
 name: MASTER HOSPITALITY tests
 on:
   push:
-    branches: [main]
+    branches: [main, feature/completezza-gestionale]
   pull_request:
+  workflow_dispatch:
 jobs:
   test:
     runs-on: ubuntu-latest
