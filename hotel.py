@@ -189,10 +189,13 @@ def preventivo(tipo_id, piano_id, arrivo, partenza, adulti=2, bambini=0, escludi
         p, c = prezzo_notte(tipo, piano, d, adulti, bambini, stagioni)
         notti.append({'data': d.isoformat(), 'prezzo': p, 'colazione': c})
     disp = disponibili_per_notte(tipo.id, arrivo, partenza, escludi_id)
+    from servizi_h4_h9 import disponibilita_diretta
+    commerciale = disponibilita_diretta(tipo.id, arrivo, partenza, date.today(), escludi_id)
     totale = round(sum(n['prezzo'] for n in notti), 2)
     return {'tipo': tipo.nome, 'piano': piano.nome, 'notti': notti, 'n_notti': len(notti), 'totale': totale,
             'caparra': round(totale * (piano.caparra_pct or 0) / 100, 2),
             'disponibile': min(disp.values()) > 0, 'minimo_disponibili': min(disp.values()),
+            'minimo_vendibili_diretti': min(r['vendibili'] for r in commerciale.values()),
             'restrizioni': restrizioni(tipo.id, arrivo, partenza),
             'tassa': tassa_stimata(adulti, len(notti)),
             'condizioni': condizioni(piano)}
