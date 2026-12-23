@@ -212,7 +212,18 @@ def chiudi_manutenzione(ident,costo):
         return m
     if m.stato!="aperto":
         raise ValueError("Intervento non aperto.")
-    m.costo=denaro(costo)
+    from models import ConsuntivoManutenzioneLab
+    salva(ConsuntivoManutenzioneLab(intervento_id=m.id,costo=denaro(costo)))
     m.stato="chiuso"
     db.session.flush()
     return m
+
+
+def scostamento_manutenzione(m):
+    from models import ConsuntivoManutenzioneLab
+    c=ConsuntivoManutenzioneLab.query.filter_by(intervento_id=m.id).first()
+    if not c:
+        return None
+    delta=c.costo-m.costo
+    return dict(preventivo=m.costo,consuntivo=c.costo,delta=delta,
+        percentuale=round(delta*100/m.costo,2) if m.costo else None)
