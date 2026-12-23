@@ -729,3 +729,21 @@ class DocumentoGruppoLab(PerSpazio, db.Model):
     snapshot = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','numero'),)
+
+
+class PrenotazioneAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'prenotazioni_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),)
+
+class TentativoH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
