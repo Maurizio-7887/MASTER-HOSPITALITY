@@ -11,8 +11,8 @@
 <label>Guasto<input name="descrizione" maxlength="500" required></label><label>Assegnatario<input name="assegnatario" maxlength="120" required></label>
 <label>Priorità<select name="priorita"><option>bassa</option><option>media</option><option>alta</option></select></label>
 <label>Preventivo euro<input name="costo" type="number" min="0" step="0.01" required></label><button>Apri intervento</button></form>{% endif %}
-{% for m in interventi %}<section class="card"><h2>Intervento {{m.id}} — {{m.stato}}</h2><p>Camera ID {{m.camera_id}} · {{m.dal}} / {{m.al}} · {{m.priorita}} · {{m.costo}} €</p><p>{{m.descrizione}} — {{m.assegnatario}}</p>
-{% for p in alternative[m.id] %}<p>Prenotazione {{p.prenotazione}}: alternative ID {{p.alternative|join(', ') or 'nessuna disponibile'}}</p>{% endfor %}
+{% for m in interventi %}<section class="card"><h2>Intervento {{m.id}} — {{m.stato}}</h2><p>Camera ID {{m.camera_id}} · {{m.dal}} / {{m.al}} · {{m.priorita}} · Preventivo {{m.costo}} €</p><p>{{m.descrizione}} — {{m.assegnatario}}</p>
+{% if scostamenti[m.id] %}{% set s=scostamenti[m.id] %}<p>Consuntivo {{s.consuntivo}} € · Scostamento {{s.delta}} € · {% if s.percentuale is not none %}{{s.percentuale}}%{% else %}percentuale non applicabile{% endif %}</p>{% endif %}{% for p in alternative[m.id] %}<p>Prenotazione {{p.prenotazione}}: alternative ID {{p.alternative|join(', ') or 'nessuna disponibile'}}</p>{% endfor %}
 {% if abilitato %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="id" value="{{m.id}}">
 {% if m.stato=='aperto' %}<input type="hidden" name="azione" value="chiudi"><label>Costo consuntivo<input name="costo" type="number" min="0" step="0.01" required></label><button>Chiudi intervento</button>
 {% else %}<input type="hidden" name="azione" value="verifica"><label>Costo finale in euro<input name="risposta" required></label><button>Verifica</button>{% endif %}</form>{% endif %}</section>{% endfor %}
