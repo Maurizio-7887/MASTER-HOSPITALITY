@@ -523,3 +523,35 @@ def statistiche_h9():
     return render_template('adempimenti/statistiche_h9.html',dal=dal,al=al,righe=righe,errore=errore,abilitato=abilitato,
         exports=ExportIstatLab.query.order_by(ExportIstatLab.id.desc()).all(),
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH9Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH9Lab.id.desc()).limit(20).all()])
+
+
+@bp.route('/laboratorio-avanzato/agenzie/<int:ident>/rendiconto')
+def rendiconto_h5(ident):
+    from flask import Response
+    from servizi_h4_h9 import trova,rendiconto_agenzia
+    from models import ContrattoAgenziaLab
+    from contabilita_h5 import riconcilia
+    import csv,io
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    try:
+        c=trova(ContrattoAgenziaLab,ident)
+        r=rendiconto_agenzia(ident)
+    except ValueError:
+        abort(404)
+    if request.args.get('formato')=='csv':
+        out=io.StringIO()
+        w=csv.writer(out,delimiter=';')
+        w.writerow(['SIMULAZIONE DIDATTICA - NON INVIARE'])
+        w.writerow(['Prenotazione','Base','Commissione','Netto'])
+        for x in r['righe']:
+            w.writerow([x['codice'],x['base'],x['commissione'],x['netto']])
+        w.writerow(['Totale',r['base'],r['commissione'],r['netto']])
+        return Response(out.getvalue(),mimetype='text/csv',headers={'Content-Disposition':f'attachment; filename=H5-{ident}.csv'})
+    errore=None
+    p=None
+    try:
+        p=riconcilia(r['base'],r['commissione'],request.args.get('incasso','0'))
+    except (ValueError,ArithmeticError) as exc:
+        errore=str(exc)
+    return render_template('adempimenti/rendiconto_h5.html',c=c,r=r,p=p,errore=errore)
