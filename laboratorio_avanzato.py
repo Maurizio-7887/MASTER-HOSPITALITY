@@ -383,6 +383,17 @@ def agenzie():
                 add('Prenotazioni attribuite','Almeno un soggiorno concluso e base corretta',request.form.get('base'),bool(r['righe']) and bool(ps) and num('base')==r['base'])
                 add('Commissione',r['commissione'],request.form.get('commissione'),r['base']>0 and num('commissione')==r['commissione'])
                 add('Netto hotel',r['netto'],request.form.get('netto'),r['base']>0 and num('netto')==r['netto'] and r['quadrato'] and num('scarto')==r['scarto_arrotondamento'])
+                from partitario_h5 import partitario,stato_banca,giornale_partita
+                partite=partitario(ident)
+                banca=stato_banca(ident)
+                residuo=sum((x['residuo'] for x in partite),Decimal(0))
+                iva=sum((x['partita'].iva for x in partite),Decimal(0))
+                completo=bool(partite) and banca['riconciliato']>0 and banca['sospeso']==0 and all(giornale_partita(x)['dare']==giornale_partita(x)['avere'] for x in partite)
+                esiti[3]['indicatore']='Netto, IVA, residuo e riconciliazione'
+                esiti[3]['atteso']+=f'; IVA {iva}; residuo {residuo}; riconciliato {banca["riconciliato"]}'
+                esiti[3]['risposta']+=f'; IVA {request.form.get("iva")}; residuo {request.form.get("residuo")}; riconciliato {request.form.get("riconciliato")}'
+                if not (completo and num('iva')==iva and num('residuo')==residuo and num('riconciliato')==banca['riconciliato']):
+                    esiti[3]['punti']=0
                 punti=sum(e['punti'] for e in esiti)
                 db.session.add(TentativoH5Lab(utente_id=g.utente.id,contratto_id=ident,punti=punti,esiti=json.dumps(esiti)))
                 if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H5').first():
