@@ -92,7 +92,7 @@ def conti():
                         if not d or not cp.chiuso_il:
                             raise ValueError('Chiudi prima tutti i conti.')
                         dati = json.loads(d.snapshot)
-                        risposta = centesimi(request.form.get('totale_'+str(cp.id), '').replace(',', '.'))
+                        risposta = int(centesimi(request.form.get('totale_'+str(cp.id), '').replace(',', '.')) * 100)
                         if risposta != dati['totale']:
                             raise ValueError('Ricalcola il totale di '+cp.intestatario+': somma servizi e imposta, senza sottrarre gli incassi.')
                         documenti.append(dict(numero=d.numero, totale=dati['totale'], conto=cp.id))
