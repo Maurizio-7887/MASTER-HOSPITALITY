@@ -136,7 +136,16 @@ def storna_banca(incasso_id,contratto_id,motivo,utente_id):
         raise ValueError("Incasso di altro contratto.")
     a=AbbinamentoBancaH5Lab.query.filter_by(incasso_id=i.id).first()
     if not a:
-        raise ValueError("Incasso non riconciliato.")
+        from models import QuotaBonificoH5Lab
+        q=QuotaBonificoH5Lab.query.filter_by(incasso_id=i.id).first()
+        if not q:
+            raise ValueError("Incasso non riconciliato.")
+        motivo=testo(motivo,500)
+        for quota in QuotaBonificoH5Lab.query.filter_by(movimento_id=q.movimento_id).all():
+            salva(StornoBancaH5Lab(movimento_id=quota.movimento_id,incasso_id=quota.incasso_id,motivo=motivo,utente_id=utente_id))
+            db.session.delete(quota)
+        db.session.flush()
+        return
     salva(StornoBancaH5Lab(movimento_id=a.movimento_id,incasso_id=i.id,motivo=testo(motivo,500),utente_id=utente_id))
     db.session.delete(a)
     db.session.flush()
