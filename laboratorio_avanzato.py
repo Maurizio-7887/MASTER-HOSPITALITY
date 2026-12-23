@@ -91,7 +91,7 @@ def conti():
                         dati = json.loads(d.snapshot)
                         risposta = centesimi(request.form.get('totale_'+str(cp.id), '').replace(',', '.'))
                         if risposta != dati['totale']:
-                            raise ValueError('Ricalcola servizi più imposta per ciascun pagante.')
+                            raise ValueError('Ricalcola il totale di '+cp.intestatario+': somma servizi e imposta, senza sottrarre gli incassi.')
                         documenti.append(dict(numero=d.numero, totale=dati['totale'], conto=cp.id))
                     if len(documenti)<2:
                         raise ValueError('Servono almeno due prospetti.')
@@ -132,9 +132,12 @@ def conti():
             if request.method == 'POST':
                 azione_log = request.form.get('azione', '')
                 if azione_log in ('crea','saldo','notti','extra','chiudi','verifica'):
-                    db.session.add(TentativoH3Lab(utente_id=g.utente.id, prenotazione_id=pid, azione=azione_log, riuscito=False, motivo='Validazione non superata'))
+                    db.session.add(TentativoH3Lab(utente_id=g.utente.id, prenotazione_id=pid, azione=azione_log, riuscito=False, motivo=str(exc)[:240]))
                     db.session.commit()
-            r = None
+            try:
+                r = quadratura_finale(p.id)
+            except ValueError:
+                r = None
     elif request.method == 'POST':
         abort(400)
     documenti_h3 = []
