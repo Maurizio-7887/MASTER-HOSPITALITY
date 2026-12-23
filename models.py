@@ -777,3 +777,26 @@ class TentativoH9Lab(PerSpazio, db.Model):
     esiti = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class PartitaAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'partite_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    contratto_id = db.Column(db.Integer, db.ForeignKey('contratti_agenzia_lab.id'), nullable=False)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id'), nullable=False)
+    base = db.Column(db.Numeric(12,2), nullable=False)
+    commissione = db.Column(db.Numeric(12,2), nullable=False)
+    iva = db.Column(db.Numeric(12,2), nullable=False)
+    aliquota = db.Column(db.Numeric(5,2), nullable=False)
+    fonte = db.Column(db.String(200), nullable=False)
+    scadenza = db.Column(db.Date, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','prenotazione_id'),db.CheckConstraint('base >= commissione + iva AND commissione >= 0 AND iva >= 0'))
+
+class IncassoAgenziaLab(PerSpazio, db.Model):
+    __tablename__ = 'incassi_agenzia_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    partita_id = db.Column(db.Integer, db.ForeignKey('partite_agenzia_lab.id'), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    importo = db.Column(db.Numeric(12,2), nullable=False)
+    riferimento = db.Column(db.String(120), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','riferimento'),db.CheckConstraint('importo > 0'))
