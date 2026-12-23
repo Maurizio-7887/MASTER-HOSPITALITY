@@ -351,7 +351,20 @@ def api_preventivo():
             alternative.append({'tipo_id': t.id, 'nome': t.nome, 'totale': x['totale'], 'disponibili': x['minimo_disponibili']})
         except h.Errore:
             continue
-    return jsonify({'ok': True, **q, 'alternative': alternative})
+    residuo=None
+    ident=a.get('contratto_agenzia_id',type=int)
+    if ident:
+        from servizi_h4_h9 import disponibilita_agenzia,trova
+        from models import ContrattoAgenziaLab
+        try:
+            contratto=trova(ContrattoAgenziaLab,ident)
+            dal,al=date.fromisoformat(a['arrivo']),date.fromisoformat(a['partenza'])
+            if contratto.tipo_id==a.get('tipo_id',type=int) and contratto.dal<=dal<al<=contratto.al:
+                disp=disponibilita_agenzia(ident,date.today())
+                residuo=min(disp[d] for d in h.giorni(dal,al))
+        except (ValueError,KeyError):
+            pass
+    return jsonify({'ok': True, **q, 'alternative': alternative,'residuo_agenzia':residuo})
 
 
 @bp.route('/api/ospiti')
