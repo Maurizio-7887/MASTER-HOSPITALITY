@@ -131,8 +131,12 @@ def storna_banca(incasso_id,contratto_id,motivo,utente_id):
 def giornale_partita(r):
     p=r["partita"]
     z=Decimal("0")
+    from models import AbbinamentoBancaH5Lab
+    riconciliati={x.incasso_id for x in AbbinamentoBancaH5Lab.query.all()}
+    banca=sum((i.importo for i in r["movimenti"] if i.id in riconciliati),z)
+    sospesi=r["incassato"]-banca
     righe=[("Credito agenzia",p.base,z),("Transitorio pernottamenti",z,p.base),
            ("Commissioni",p.commissione,z),("IVA a credito (ipotesi detraibile)",p.iva,z),
            ("Credito agenzia",z,p.commissione+p.iva),
-           ("Banca / incassi da riconciliare",r["incassato"],z),("Credito agenzia",z,r["incassato"])]
+           ("Banca",banca,z),("Incassi da riconciliare",sospesi,z),("Credito agenzia",z,r["incassato"])]
     return dict(righe=righe,dare=sum(x[1] for x in righe),avere=sum(x[2] for x in righe))
