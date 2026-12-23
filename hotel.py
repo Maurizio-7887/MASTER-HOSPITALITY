@@ -261,6 +261,7 @@ def assegna_camera(p):
 
 def sposta(p, camera_id=None, arrivo=None):
     """Planner: sposta la prenotazione su un'altra camera e/o un'altra data (stessa durata, stesso prezzo per notte)."""
+    blocca_conto_emesso(p)
     if p.stato in ('partita', 'cancellata', 'no_show'):
         raise Errore('Prenotazione chiusa: non si può spostare')
     cam = db.session.get(Camera, camera_id) if camera_id else p.camera
@@ -372,6 +373,7 @@ def penale_cancellazione(p, il=None):
 
 
 def cancella(p, penale=None, il=None):
+    blocca_conto_emesso(p)
     if p.stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Questa prenotazione non si può cancellare')
     if p.stato in ('preventivo', 'opzione'):
@@ -387,6 +389,7 @@ def cancella(p, penale=None, il=None):
 
 
 def no_show(p):
+    blocca_conto_emesso(p)
     if p.stato != 'confermata':
         raise Errore('Solo una prenotazione confermata può diventare no show')
     if p.arrivo > date.today():
@@ -398,6 +401,7 @@ def no_show(p):
 
 
 def check_in(p, oggi=None):
+    blocca_conto_emesso(p)
     oggi = oggi or date.today()
     if p.stato != 'confermata':
         raise Errore('Il check-in si fa su una prenotazione confermata')
@@ -416,6 +420,7 @@ def check_in(p, oggi=None):
 
 def cambia_durata_in_casa(p, partenza, oggi=None):
     """Riduce o estende solo le notti ancora da consumare; mantiene i prezzi già pattuiti."""
+    blocca_conto_emesso(p)
     oggi = oggi or date.today()
     nuova = _d(partenza)
     if p.stato != 'in_casa':
@@ -523,6 +528,7 @@ def aggiungi_addebito(p, descrizione, prezzo, quantita=1, reparto='extra', iva=1
 
 def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=False):
     """Cambia date, persone, tipologia o piano: ricalcola le notti al prezzo di oggi e controlla la disponibilità."""
+    blocca_conto_emesso(p)
     if p.stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Si modificano solo preventivi, opzioni e prenotazioni confermate (per gli ospiti in casa: cambia camera dal planner)')
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id)
