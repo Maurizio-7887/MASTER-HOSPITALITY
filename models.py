@@ -719,3 +719,13 @@ class TentativoH4Lab(PerSpazio, db.Model):
     esiti = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class DocumentoGruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'documenti_gruppo_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id'), nullable=False)
+    numero = db.Column(db.String(80), nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','numero'),)
