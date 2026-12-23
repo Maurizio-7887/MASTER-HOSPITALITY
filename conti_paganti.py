@@ -237,5 +237,25 @@ def chiudi_conti(prenotazione_id):
         c.chiuso_il = datetime.utcnow()
         db.session.add(d)
         documenti.append(d)
+    # Riconcilia l'imponibile per aliquota con il riepilogo fiscale PMS.
+    from adempimenti_lab import riepilogo_fiscale
+    snapshots = [json.loads(d.snapshot) for d in documenti]
+    gruppi_originali = {}
+    for v in riepilogo_fiscale(p)['iva']:
+        ali = Decimal(str(v['aliquota']))
+        netto = int((Decimal(str(v['imponibile']))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+        lordo = int((Decimal(str(v['lordo']))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+        a, b = gruppi_originali.get(ali, (0, 0))
+        gruppi_originali[ali] = (a+netto, b+lordo)
+    for ali, (netto, lordo) in gruppi_originali.items():
+        quote = [v for s in snapshots for v in s['iva'] if Decimal(v['aliquota']) == ali]
+        if sum(v['lordo'] for v in quote) != lordo:
+            raise ValueError('Lordo per aliquota non riconciliato.')
+        if lordo:
+            importi = ripartisci(netto, [v['lordo'] for v in quote])
+            for v, imp in zip(quote, importi):
+                v['imponibile'], v['imposta'] = imp, v['lordo']-imp
+    for d, s in zip(documenti, snapshots):
+        d.snapshot = json.dumps(s, ensure_ascii=False)
     db.session.flush()
     return documenti
