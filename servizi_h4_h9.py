@@ -194,3 +194,25 @@ def prospetto_agenzia(ident,prenotazioni_ids):
         provv=commissione(base,c.commissione_pct)
         righe.append(dict(codice=p.codice,base=base,commissione=provv,netto=base-provv))
     return righe
+
+
+def alternative_manutenzione(ident):
+    from hotel import camere_libere
+    m=trova(ManutenzioneLab,ident)
+    if m.stato!="aperto":
+        return []
+    ps=Prenotazione.query.filter_by(camera_id=m.camera_id).all()
+    ids=conflitti_manutenzione(m.dal,m.al,[dict(id=p.id,stato=p.stato,arrivo=p.arrivo,partenza=p.partenza) for p in ps])
+    return [dict(prenotazione=p.codice,id=p.id,alternative=[c.id for c in camere_libere(p.tipo_id,p.arrivo,p.partenza,p.id) if c.id!=m.camera_id]) for p in ps if p.id in ids]
+
+def chiudi_manutenzione(ident,costo):
+    blocca_spazio()
+    m=trova(ManutenzioneLab,ident)
+    if m.stato=="chiuso":
+        return m
+    if m.stato!="aperto":
+        raise ValueError("Intervento non aperto.")
+    m.costo=denaro(costo)
+    m.stato="chiuso"
+    db.session.flush()
+    return m
