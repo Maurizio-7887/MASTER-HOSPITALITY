@@ -401,3 +401,63 @@ def agenzie():
         rendiconti={c.id:rendiconto_agenzia(c.id) for c in contratti},
         associati={c.id:prenotazioni_agenzia(c.id) for c in contratti},
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH5Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH5Lab.id.desc()).limit(20).all()])
+
+
+@bp.route('/laboratorio-avanzato/ospiti',methods=['GET','POST'])
+def ospiti():
+    from decimal import Decimal, InvalidOperation
+    from models import Ospite, ProfiloOspiteLab, EventoConsensoH8Lab, TentativoH8Lab
+    from servizi_h4_h9 import trova,storico_ospite,duplicati_ospite,consenso_ospite_lab
+    from hotel import blocca_spazio
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    ident=request.values.get('id',type=int)
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            blocca_spazio()
+            o=trova(Ospite,ident)
+            a=request.form.get('azione')
+            if a=='profilo':
+                scelta=request.form.get('consenso')
+                if scelta not in ('si','no'):
+                    raise ValueError('Indicare esplicitamente il consenso.')
+                consenso_ospite_lab(ident,request.form.get('preferenza',''),scelta=='si',g.utente.id)
+            elif a=='verifica':
+                s=storico_ospite(ident)
+                p=ProfiloOspiteLab.query.filter_by(ospite_id=ident).first()
+                eventi=EventoConsensoH8Lab.query.filter_by(ospite_id=ident,utente_id=g.utente.id).order_by(EventoConsensoH8Lab.id).all()
+                esiti=[]
+                def add(n,atteso,risposta,ok):
+                    esiti.append(dict(indicatore=n,atteso=str(atteso),risposta=str(risposta),punti=25 if ok else 0))
+                def num(k):
+                    try:
+                        x=Decimal(request.form.get(k,'').replace(',','.'))
+                        return x if x.is_finite() else None
+                    except InvalidOperation:
+                        return None
+                add('Storico soggiorni',s['soggiorni'],request.form.get('soggiorni'),s['soggiorni']>0 and num('soggiorni')==s['soggiorni'])
+                add('Spesa complessiva',s['spesa'],request.form.get('spesa'),s['spesa']>0 and num('spesa')==s['spesa'])
+                add('Preferenza','camera silenziosa',p.preferenze if p else '',bool(p) and p.preferenze=='camera silenziosa')
+                add('Privacy e duplicati','Revoca dopo consenso e numero duplicati',request.form.get('duplicati'),bool(p) and not p.consenso_marketing and len(eventi)>=2 and any(e.consenso for e in eventi[:-1]) and not eventi[-1].consenso and num('duplicati')==len(duplicati_ospite(ident)))
+                punti=sum(e['punti'] for e in esiti)
+                db.session.add(TentativoH8Lab(utente_id=g.utente.id,ospite_id=ident,punti=punti,esiti=json.dumps(esiti)))
+                if punti==100 and not EvidenzaAvanzataLab.query.filter_by(utente_id=g.utente.id,blocco='H8').first():
+                    db.session.add(EvidenzaAvanzataLab(utente_id=g.utente.id,blocco='H8',evidenza=json.dumps(dict(ospite=ident,punti=punti))))
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.ospiti',id=ident))
+        except (ValueError,InvalidOperation) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    o=Ospite.query.filter_by(id=ident).first() if ident else None
+    return render_template('adempimenti/ospiti.html',ospiti=Ospite.query.order_by(Ospite.cognome,Ospite.nome).all(),
+        ospite=o,storico=storico_ospite(o.id) if o else None,duplicati=duplicati_ospite(o.id) if o else [],
+        profilo=ProfiloOspiteLab.query.filter_by(ospite_id=o.id).first() if o else None,
+        eventi=EventoConsensoH8Lab.query.filter_by(ospite_id=o.id).order_by(EventoConsensoH8Lab.id.desc()).all() if o else [],
+        abilitato=abilitato,errore=errore,
+        tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH8Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH8Lab.id.desc()).limit(20).all()])
