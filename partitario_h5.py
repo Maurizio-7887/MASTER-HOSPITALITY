@@ -97,3 +97,42 @@ def stato_banca(contratto_id):
         banca=[m for m in MovimentoBancaH5Lab.query.order_by(MovimentoBancaH5Lab.data).all() if m.id not in usati],
         riconciliato=sum((i.importo for i in incassi if i.id in ids),Decimal("0")),
         sospeso=sum((i.importo for i in incassi if i.id not in ids),Decimal("0")))
+
+
+def importa_banca(raw):
+    import csv,io
+    if len(raw)>1000000:
+        raise ValueError("CSV troppo grande.")
+    reader=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")),delimiter=";")
+    if reader.fieldnames!=["data","riferimento","importo"]:
+        raise ValueError("Intestazione richiesta: data;riferimento;importo")
+    n=0
+    with db.session.begin_nested():
+        for r in reader:
+            n+=1
+            if n>1000 or None in r or any(v is None for v in r.values()):
+                raise ValueError("CSV non valido o oltre 1000 righe.")
+            registra_banca(date.fromisoformat(r["data"]),r["riferimento"],r["importo"].replace(",","."))
+    return n
+
+def storna_banca(incasso_id,contratto_id,motivo,utente_id):
+    from models import AbbinamentoBancaH5Lab,StornoBancaH5Lab
+    blocca_spazio()
+    i=trova(IncassoAgenziaLab,incasso_id)
+    if trova(PartitaAgenziaLab,i.partita_id).contratto_id!=contratto_id:
+        raise ValueError("Incasso di altro contratto.")
+    a=AbbinamentoBancaH5Lab.query.filter_by(incasso_id=i.id).first()
+    if not a:
+        raise ValueError("Incasso non riconciliato.")
+    salva(StornoBancaH5Lab(movimento_id=a.movimento_id,incasso_id=i.id,motivo=testo(motivo,500),utente_id=utente_id))
+    db.session.delete(a)
+    db.session.flush()
+
+def giornale_partita(r):
+    p=r["partita"]
+    z=Decimal("0")
+    righe=[("Credito agenzia",p.base,z),("Transitorio pernottamenti",z,p.base),
+           ("Commissioni",p.commissione,z),("IVA a credito (ipotesi detraibile)",p.iva,z),
+           ("Credito agenzia",z,p.commissione+p.iva),
+           ("Banca / incassi da riconciliare",r["incassato"],z),("Credito agenzia",z,r["incassato"])]
+    return dict(righe=righe,dare=sum(x[1] for x in righe),avere=sum(x[2] for x in righe))
