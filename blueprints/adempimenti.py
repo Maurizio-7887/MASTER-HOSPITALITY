@@ -90,12 +90,30 @@ def documento(pid):
     if not scelto and catena and p.stato!="partita":
         scelto=catena[-1][0]
     if scelto:
+        if request.method == "GET" and request.args.get("formato") == "xml":
+            from fiscale_avanzato import xml_didattico
+            snapshot = json.loads(scelto.snapshot)
+            if snapshot.get("tipo_documento") != "elettronica":
+                abort(400, "XML disponibile solo per fatture elettroniche didattiche.")
+            return Response(xml_didattico(scelto.numero, snapshot), mimetype="application/xml", headers={"Content-Disposition": "attachment; filename=fattura_LAB.xml"})
         return render_template("adempimenti/documento.html",p=p,d=scelto,s=json.loads(scelto.snapshot),catena=catena,valido=valido,
                                rettifica=next(r for d,r in catena if d.id==scelto.id))
     if p.stato!="partita":
         abort(400,"Chiudi il soggiorno prima di emettere un documento di laboratorio.")
     s=riepilogo_fiscale(p)
     s["sostituisce"]=catena[-1][0].numero if catena else None
+    # H1: i vecchi documenti e le vecchie richieste restano compatibili.
+    if request.method == "POST" and request.form.get("tipo_documento"):
+        from fiscale_avanzato import dati_cliente, AVVISO
+        try:
+            tipo = request.form["tipo_documento"]
+            s["cliente_fiscale"] = dati_cliente(tipo, request.form)
+            s["tipo_documento"] = tipo
+            s["avviso"] = AVVISO
+        except ValueError as exc:
+            flash(str(exc), "err")
+            return redirect(url_for("adempimenti.documento", pid=pid))
+
     if request.method=="POST":
         if not request.form.get("conferma") or not math.isfinite(s["saldo"]) or abs(s["saldo"])>.005 or len(p.alloggiati)!=p.persone:
             flash("Verifica il conto chiuso a saldo zero, le schedine di tutti gli ospiti e conferma la simulazione.", "err")
