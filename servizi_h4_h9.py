@@ -70,6 +70,18 @@ def crea_contratto(agenzia,tipo_id,dal,al,quota,release,pct):
     if type(quota) is not int or quota<1 or type(release) is not int or not 0<=release<=365:
         raise ValueError("Quota o release non valida.")
     commissione(100,pct)
+    from hotel import camere_attive
+    nome=testo(agenzia)
+    capacita=len(camere_attive(tipo_id))
+    esistenti=ContrattoAgenziaLab.query.filter(
+        ContrattoAgenziaLab.tipo_id==tipo_id,
+        ContrattoAgenziaLab.dal<al,ContrattoAgenziaLab.al>dal).all()
+    for d in intervallo(dal,al):
+        attivi=[x for x in esistenti if x.dal<=d<x.al]
+        if any(x.agenzia.strip().casefold()==nome.casefold() for x in attivi):
+            raise ValueError("Contratto sovrapposto per la stessa agenzia e tipologia.")
+        if quota+sum(x.quota for x in attivi)>capacita:
+            raise ValueError("Contingenti contrattuali superiori alla capacità della tipologia.")
     return salva(ContrattoAgenziaLab(agenzia=testo(agenzia),tipo_id=tipo_id,
         dal=dal,al=al,quota=quota,release=release,commissione_pct=pct))
 
