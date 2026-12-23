@@ -54,3 +54,46 @@ def partitario(contratto_id):
     from models import ContrattoAgenziaLab
     trova(ContrattoAgenziaLab,contratto_id)
     return [saldo(p) for p in PartitaAgenziaLab.query.filter_by(contratto_id=contratto_id).order_by(PartitaAgenziaLab.scadenza).all()]
+
+
+def registra_banca(data,riferimento,importo):
+    from models import MovimentoBancaH5Lab
+    blocca_spazio()
+    riferimento=testo(riferimento)
+    importo=denaro(importo)
+    if data>date.today() or importo<=0:
+        raise ValueError("Movimento bancario non valido.")
+    old=MovimentoBancaH5Lab.query.filter_by(riferimento=riferimento).first()
+    if old:
+        if (old.data,old.importo)!=(data,importo):
+            raise ValueError("Riferimento bancario duplicato con dati diversi.")
+        return old
+    return salva(MovimentoBancaH5Lab(data=data,riferimento=riferimento,importo=importo))
+
+def abbina_banca(movimento_id,incasso_id,contratto_id):
+    from models import MovimentoBancaH5Lab,AbbinamentoBancaH5Lab
+    blocca_spazio()
+    m=trova(MovimentoBancaH5Lab,movimento_id)
+    i=trova(IncassoAgenziaLab,incasso_id)
+    p=trova(PartitaAgenziaLab,i.partita_id)
+    if p.contratto_id!=contratto_id:
+        raise ValueError("Incasso di altro contratto.")
+    if (m.data,m.riferimento,m.importo)!=(i.data,i.riferimento,i.importo):
+        raise ValueError("Data, riferimento o importo non coincidono.")
+    old=AbbinamentoBancaH5Lab.query.filter_by(movimento_id=m.id).first()
+    if old and old.incasso_id==i.id:
+        return old
+    if old or AbbinamentoBancaH5Lab.query.filter_by(incasso_id=i.id).first():
+        raise ValueError("Movimento o incasso già riconciliato.")
+    return salva(AbbinamentoBancaH5Lab(movimento_id=m.id,incasso_id=i.id))
+
+def stato_banca(contratto_id):
+    from models import MovimentoBancaH5Lab,AbbinamentoBancaH5Lab
+    righe=partitario(contratto_id)
+    incassi=[i for r in righe for i in r["movimenti"]]
+    ids={x.incasso_id for x in AbbinamentoBancaH5Lab.query.all()}
+    usati={x.movimento_id for x in AbbinamentoBancaH5Lab.query.all()}
+    return dict(incassi=[dict(i=i,riconciliato=i.id in ids) for i in incassi],
+        banca=[m for m in MovimentoBancaH5Lab.query.order_by(MovimentoBancaH5Lab.data).all() if m.id not in usati],
+        riconciliato=sum((i.importo for i in incassi if i.id in ids),Decimal("0")),
+        sospeso=sum((i.importo for i in incassi if i.id not in ids),Decimal("0")))
