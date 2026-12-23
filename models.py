@@ -816,3 +816,13 @@ class AbbinamentoBancaH5Lab(PerSpazio, db.Model):
     movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
     incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','movimento_id'),db.UniqueConstraint('spazio_id','incasso_id'))
+
+
+class StornoBancaH5Lab(PerSpazio, db.Model):
+    __tablename__ = 'storni_banca_h5_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    movimento_id = db.Column(db.Integer, nullable=False)
+    incasso_id = db.Column(db.Integer, nullable=False)
+    motivo = db.Column(db.String(500), nullable=False)
+    utente_id = db.Column(db.Integer, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
