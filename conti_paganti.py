@@ -1,0 +1,59 @@
+"""Servizio H3 per extra; il chiamante gestisce autorizzazione, commit e rollback."""
+from decimal import Decimal, ROUND_HALF_UP
+from models import db, Prenotazione, Addebito, ContoPaganteLab, QuotaAddebitoLab
+from spazi import spazio_corrente
+from hotel import blocca_spazio
+from adempimenti_lab import documento_valido
+from ripartizione import ripartisci, dividi_importi
+
+
+def _trova(modello, ident):
+    obj = modello.query.filter_by(id=ident, spazio_id=spazio_corrente()).first()
+    if obj is None:
+        raise ValueError('Elemento non disponibile nello spazio corrente.')
+    return obj
+
+
+def crea_conto(prenotazione_id, intestatario):
+    blocca_spazio()
+    p = _trova(Prenotazione, prenotazione_id)
+    if documento_valido(p.id):
+        raise ValueError('Documento originale già emesso.')
+    nome = (intestatario or '').strip()
+    if not nome or len(nome) > 120:
+        raise ValueError('Intestatario non valido.')
+    conto = ContoPaganteLab.query.filter_by(prenotazione_id=p.id, intestatario=nome).first()
+    if conto is None:
+        conto = ContoPaganteLab(prenotazione_id=p.id, intestatario=nome)
+        db.session.add(conto)
+        db.session.flush()
+    return conto
+
+
+def assegna_extra(addebito_id, conti_ids, valori, proporzionale=False):
+    """Sostituisce integralmente le quote di un extra, senza alterarne il ricavo."""
+    blocca_spazio()
+    extra = _trova(Addebito, addebito_id)
+    if documento_valido(extra.prenotazione_id):
+        raise ValueError('Documento originale già emesso.')
+    ids = list(conti_ids)
+    if not ids or len(set(ids)) != len(ids):
+        raise ValueError('Selezionare conti distinti.')
+    conti = [_trova(ContoPaganteLab, i) for i in ids]
+    if any(c.prenotazione_id != extra.prenotazione_id or c.chiuso_il for c in conti):
+        raise ValueError('Conto chiuso o appartenente a un altro soggiorno.')
+    vecchie = QuotaAddebitoLab.query.filter_by(addebito_id=extra.id).all()
+    if any(_trova(ContoPaganteLab, q.conto_id).chiuso_il for q in vecchie):
+        raise ValueError('Una quota appartiene a un conto chiuso.')
+    totale = int((Decimal(str(extra.totale))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    valori = list(valori)
+    if len(valori) != len(conti):
+        raise ValueError('Una quota per ciascun conto.')
+    importi = ripartisci(totale, valori) if proporzionale else dividi_importi(totale, valori)
+    for q in vecchie:
+        db.session.delete(q)
+    db.session.flush()
+    for c, importo in zip(conti, importi):
+        db.session.add(QuotaAddebitoLab(conto_id=c.id, addebito_id=extra.id, centesimi=importo))
+    db.session.flush()
+    return dict(zip(ids, importi))
