@@ -23,4 +23,10 @@
 {% if r.quadrato and r.conti|length >= 2 and not documenti_h3 %}
 <form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="chiudi"><p>Virgilio: verifica che ciascun saldo sia zero prima di chiudere. La chiusura conserva i prospetti e blocca le modifiche.</p><button {% if not abilitato %}disabled{% endif %}>Chiudi conti ed emetti prospetti LAB</button></form>{% endif %}{% endif %}</div>
 {% for d in documenti_h3 %}<article class="card"><h2>{{d.numero}}</h2><p>SIMULAZIONE DIDATTICA - NON INVIARE</p><p>Intestatario: {{d.dati.intestatario}}</p><div class="scroll"><table><tr><th>Prestazione</th><th>Importo</th></tr>{% for x in d.dati.righe %}<tr><td>{{x.descrizione}}</td><td>{{(x.centesimi/100)|euro(2)}}</td></tr>{% endfor %}</table></div><p>Imposta: {{(d.dati.tassa/100)|euro(2)}} · Totale: {{(d.dati.totale/100)|euro(2)}} · Incassi: {{(d.dati.incassi/100)|euro(2)}} · Saldo: {{(d.dati.saldo/100)|euro(2)}}</p><p>Prospetto contabile didattico, non fattura fiscale.</p></article>{% endfor %}
+{% if documenti_h3|length >= 2 %}
+<div class="card"><h2>Virgilio — Verifica finale H3</h2><p>Calcola manualmente per ogni pagante la somma delle prestazioni più l'imposta di soggiorno. Inserisci il totale in euro, senza sottrarre gli incassi.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="verifica">
+{% for d in documenti_h3 %}<label>{{d.dati.intestatario}} — totale in euro <input name="totale_{{d.dati.id}}" inputmode="decimal" required></label>{% endfor %}
+<button {% if not verifica_abilitata %}disabled{% endif %}>Verifica e conferma H3</button></form>
+{% if completato %}<p>H3 confermato.</p>{% endif %}</div>{% endif %}
 {% endblock %}
