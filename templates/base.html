@@ -22,6 +22,7 @@
   </div></details><details class="nav-gruppo"><summary>Adempimenti</summary><div>
   <a href="/alloggiati" class="{{ 'on' if request.path.startswith('/alloggiati') }}">Alloggiati</a>
   <a href="/adempimenti" class="{{ 'on' if request.path.startswith('/adempimenti') }}">Adempimenti</a>
+  <a href="/laboratorio-avanzato" class="{{ 'on' if request.path.startswith('/laboratorio-avanzato') }}">Front office avanzato</a>
   <a href="/imposta-soggiorno" class="{{ 'on' if request.path.startswith('/imposta-soggiorno') }}">Imposta di soggiorno</a>
   </div></details>
   {% if utente and utente.ruolo in ('admin', 'revenue') %}
