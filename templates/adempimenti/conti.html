@@ -13,4 +13,11 @@
 {% for c in r.conti %}<label>{{c.intestatario}} <input name="q_{{c.id}}" type="number" min="0" step="1" value="0" required></label>{% endfor %}<button {% if not abilitato %}disabled{% endif %}>Attribuisci riga</button></form>{% endif %}</div>{% endfor %}{% endfor %}
 <h2>Quadratura servizi</h2>{% for c in r.conti %}<p>{{c.intestatario}}: {{(c.centesimi/100)|euro(2)}}</p>{% endfor %}
 <p>Servizi {{(r.servizi/100)|euro(2)}} · residuo {{(r.residuo_servizi/100)|euro(2)}} · {% if r.servizi_quadrati %}Quadrato{% else %}Non quadrato{% endif %}</p>
-<p>Imposta non attribuita {{(r.tassa_non_attribuita/100)|euro(2)}} · incassi non attribuiti {{(r.pagato_non_attribuito/100)|euro(2)}}.</p><p>Anteprima servizi: emissione documenti e chiusura non ancora disponibili.</p>{% endif %}</div>{% endblock %}
+<p>Imposta originale {{(r.tassa_non_attribuita/100)|euro(2)}} · incassi originali {{(r.pagato_non_attribuito/100)|euro(2)}}.</p>{% if r.conti %}<h2>Imposta di soggiorno e incassi</h2>
+<p>Attribuisci gli importi già registrati, in centesimi. Per un rimborso usa un importo negativo negli incassi. Non viene registrato un nuovo pagamento.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="saldo">
+{% for c in r.conti %}<fieldset><legend>{{c.intestatario}}</legend><label>Imposta <input type="number" min="0" step="1" name="t_{{c.id}}" value="{{c.tassa}}" required></label><label>Incassi netti <input type="number" step="1" name="i_{{c.id}}" value="{{c.incassi}}" required></label></fieldset>{% endfor %}
+<button {% if not abilitato %}disabled{% endif %}>Attribuisci imposta e incassi</button></form>
+<div class="scroll"><table><thead><tr><th>Pagante</th><th>Servizi</th><th>Imposta</th><th>Totale</th><th>Incassi</th><th>Saldo</th></tr></thead><tbody>{% for c in r.conti %}<tr><td>{{c.intestatario}}</td>{% for k in ['centesimi','tassa','totale','incassi','saldo'] %}<td>{{(c[k]/100)|euro(2)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p>Residuo imposta {{(r.residuo_tassa/100)|euro(2)}} · residuo incassi {{(r.residuo_incassi/100)|euro(2)}}.</p><p><strong>{% if r.quadrato %}Conto complessivo quadrato{% else %}Conto da riconciliare{% endif %}</strong></p>{% endif %}
+<p>Emissione documenti e chiusura non ancora disponibili.</p>{% endif %}</div>{% endblock %}
