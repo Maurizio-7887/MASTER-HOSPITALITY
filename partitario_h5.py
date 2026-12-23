@@ -29,6 +29,9 @@ def apri(contratto_id,prenotazione_id,scadenza,aliquota,fonte):
 def saldo(p,oggi=None):
     oggi=oggi or date.today()
     mov=IncassoAgenziaLab.query.filter_by(partita_id=p.id).order_by(IncassoAgenziaLab.data,IncassoAgenziaLab.id).all()
+    from models import StornoIncassoH5Lab
+    annullati={x.incasso_id for x in StornoIncassoH5Lab.query.all()}
+    mov=[m for m in mov if m.id not in annullati]
     netto=p.base-p.commissione-p.iva
     incassato=sum((m.importo for m in mov),Decimal("0"))
     residuo=netto-incassato
@@ -42,6 +45,9 @@ def incassa(ident,data,importo,riferimento):
     riferimento=testo(riferimento)
     old=IncassoAgenziaLab.query.filter_by(riferimento=riferimento).first()
     if old:
+        from models import StornoIncassoH5Lab
+        if StornoIncassoH5Lab.query.filter_by(incasso_id=old.id).first():
+            raise ValueError("Incasso stornato: usare un nuovo riferimento.")
         if (old.partita_id,old.data,old.importo)!=(ident,data,importo):
             raise ValueError("Riferimento bancario già utilizzato.")
         return old
@@ -78,6 +84,9 @@ def abbina_banca(movimento_id,incasso_id,contratto_id):
     p=trova(PartitaAgenziaLab,i.partita_id)
     if p.contratto_id!=contratto_id:
         raise ValueError("Incasso di altro contratto.")
+    from models import QuotaBonificoH5Lab,StornoIncassoH5Lab
+    if StornoIncassoH5Lab.query.filter_by(incasso_id=i.id).first() or QuotaBonificoH5Lab.query.filter_by(incasso_id=i.id).first() or QuotaBonificoH5Lab.query.filter_by(movimento_id=m.id).first():
+        raise ValueError("Incasso stornato o già incluso in un cumulativo.")
     if (m.data,m.riferimento,m.importo)!=(i.data,i.riferimento,i.importo):
         raise ValueError("Data, riferimento o importo non coincidono.")
     old=AbbinamentoBancaH5Lab.query.filter_by(movimento_id=m.id).first()
@@ -93,6 +102,10 @@ def stato_banca(contratto_id):
     incassi=[i for r in righe for i in r["movimenti"]]
     ids={x.incasso_id for x in AbbinamentoBancaH5Lab.query.all()}
     usati={x.movimento_id for x in AbbinamentoBancaH5Lab.query.all()}
+    from models import QuotaBonificoH5Lab
+    quote=QuotaBonificoH5Lab.query.all()
+    ids.update(x.incasso_id for x in quote)
+    usati.update(x.movimento_id for x in quote)
     return dict(incassi=[dict(i=i,riconciliato=i.id in ids) for i in incassi],
         banca=[m for m in MovimentoBancaH5Lab.query.order_by(MovimentoBancaH5Lab.data).all() if m.id not in usati],
         riconciliato=sum((i.importo for i in incassi if i.id in ids),Decimal("0")),
@@ -133,6 +146,8 @@ def giornale_partita(r):
     z=Decimal("0")
     from models import AbbinamentoBancaH5Lab
     riconciliati={x.incasso_id for x in AbbinamentoBancaH5Lab.query.all()}
+    from models import QuotaBonificoH5Lab
+    riconciliati.update(x.incasso_id for x in QuotaBonificoH5Lab.query.all())
     banca=sum((i.importo for i in r["movimenti"] if i.id in riconciliati),z)
     sospesi=r["incassato"]-banca
     righe=[("Credito agenzia",p.base,z),("Transitorio pernottamenti",z,p.base),
@@ -140,3 +155,40 @@ def giornale_partita(r):
            ("Credito agenzia",z,p.commissione+p.iva),
            ("Banca",banca,z),("Incassi da riconciliare",sospesi,z),("Credito agenzia",z,r["incassato"])]
     return dict(righe=righe,dare=sum(x[1] for x in righe),avere=sum(x[2] for x in righe))
+
+
+def verifica_cumulativo(importo,quote):
+    totale=denaro(importo)
+    valori=[denaro(x) for x in quote]
+    if len(valori)<2 or any(x<=0 for x in valori) or sum(valori,Decimal("0"))!=totale:
+        raise ValueError("Servono almeno due incassi positivi con somma uguale al bonifico.")
+    return totale
+
+def abbina_cumulativo(movimento_id,incassi_ids,contratto_id):
+    from models import MovimentoBancaH5Lab,QuotaBonificoH5Lab,AbbinamentoBancaH5Lab,StornoIncassoH5Lab
+    blocca_spazio()
+    m=trova(MovimentoBancaH5Lab,movimento_id)
+    if len(set(incassi_ids))!=len(incassi_ids):
+        raise ValueError("Incassi duplicati.")
+    if AbbinamentoBancaH5Lab.query.filter_by(movimento_id=m.id).first() or QuotaBonificoH5Lab.query.filter_by(movimento_id=m.id).first():
+        raise ValueError("Movimento già utilizzato.")
+    incassi=[trova(IncassoAgenziaLab,i) for i in incassi_ids]
+    for i in incassi:
+        if trova(PartitaAgenziaLab,i.partita_id).contratto_id!=contratto_id or i.data!=m.data:
+            raise ValueError("Contratto o data non coincidente.")
+        if any(cls.query.filter_by(incasso_id=i.id).first() for cls in (QuotaBonificoH5Lab,AbbinamentoBancaH5Lab,StornoIncassoH5Lab)):
+            raise ValueError("Incasso non disponibile.")
+    verifica_cumulativo(m.importo,[i.importo for i in incassi])
+    with db.session.begin_nested():
+        for i in incassi:
+            salva(QuotaBonificoH5Lab(movimento_id=m.id,incasso_id=i.id))
+
+def storna_incasso(ident,contratto_id,motivo,utente_id):
+    from models import StornoIncassoH5Lab,QuotaBonificoH5Lab,AbbinamentoBancaH5Lab
+    blocca_spazio()
+    i=trova(IncassoAgenziaLab,ident)
+    if trova(PartitaAgenziaLab,i.partita_id).contratto_id!=contratto_id:
+        raise ValueError("Incasso di altro contratto.")
+    if any(cls.query.filter_by(incasso_id=i.id).first() for cls in (QuotaBonificoH5Lab,AbbinamentoBancaH5Lab,StornoIncassoH5Lab)):
+        raise ValueError("Annullare prima la riconciliazione; incasso non stornabile due volte.")
+    return salva(StornoIncassoH5Lab(incasso_id=i.id,motivo=testo(motivo,500),utente_id=utente_id))
