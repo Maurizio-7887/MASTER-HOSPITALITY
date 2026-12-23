@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block titolo %}Banca H5{% endblock %}{% block corpo %}
+<h1>Riconciliazione bancaria — {{c.agenzia}}</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+{% if errore %}<p role="alert">{{errore}}</p>{% endif %}
+<p>Virgilio: importa un CSV UTF-8 con intestazione data;riferimento;importo (data AAAA-MM-GG). Abbina incasso e movimento con identici data, riferimento e importo. Per annullare un abbinamento indica il motivo.</p>
+{% if abilitato %}<form method="post" enctype="multipart/form-data" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="file" name="csv" accept=".csv" required><button name="azione" value="importa">Importa estratto conto CSV</button></form>
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><label>Data<input type="date" name="data" required></label><label>Riferimento<input name="riferimento" required></label><label>Importo<input type="number" name="importo" min="0.01" step="0.01" required></label><button name="azione" value="registra">Registra movimento</button></form>{% endif %}
+<p>Riconciliato {{s.riconciliato}} € · Sospeso {{s.sospeso}} €</p>
+{% for x in s.incassi %}<section class="card"><h3>{{x.i.riferimento}} — {{x.i.importo}} €</h3><p>{{x.i.data}} · {{'Riconciliato' if x.riconciliato else 'Sospeso'}}</p>
+{% if abilitato %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="incasso" value="{{x.i.id}}">
+{% if x.riconciliato %}<label>Motivo<input name="motivo" required maxlength="500"></label><button name="azione" value="storna">Annulla abbinamento</button>
+{% else %}<select name="movimento" required><option value="">Seleziona movimento</option>{% for m in s.banca %}<option value="{{m.id}}">{{m.data}} · {{m.riferimento}} · {{m.importo}} €</option>{% endfor %}</select><button name="azione" value="abbina">Abbina</button>{% endif %}</form>{% endif %}</section>{% endfor %}
+<h2>Giornale didattico IVA</h2><p>Ipotesi di IVA integralmente detraibile; non integra il giornale fiscale.</p>{% for j in giornali %}<table><thead><tr><th>Conto</th><th>Dare</th><th>Avere</th></tr></thead><tbody>{% for n,d,a in j.righe %}<tr><td>{{n}}</td><td>{{d}}</td><td>{{a}}</td></tr>{% endfor %}<tr><th>Totale</th><th>{{j.dare}}</th><th>{{j.avere}}</th></tr></tbody></table>{% endfor %}
+{% endblock %}
