@@ -18,6 +18,11 @@
 <p>Documenti validi del periodo: {{totali.totale|euro(2)}}.</p>
 <p>Note di credito emesse nel periodo (servizi IVA inclusa): {{totali.credito_servizi|euro(2)}}.</p>
 <p><b>Netto documentale: {{totali.netto_documentale|euro(2)}}</b></p>
+<h3>IVA netta documentale per aliquota</h3>
+{% if totali.note_senza_dettaglio %}<p class="critico">Riepilogo incompleto: {{totali.note_senza_dettaglio}} note senza dettaglio IVA. Verifica docente necessaria.</p>{% endif %}
+<div style="overflow:auto"><table><tr><th>Aliquota</th><th>Imponibile netto</th><th>IVA netta</th><th>Lordo netto</th></tr>
+{% for ali, v in totali.iva_netto %}<tr><td>{{ali}}%</td><td>{{v.imponibile|euro(2)}}</td><td>{{v.iva|euro(2)}}</td><td>{{v.lordo|euro(2)}}</td></tr>{% endfor %}</table></div>
+<p>Controllo: imponibile + IVA = lordo dei servizi; imposta di soggiorno separata. Non è una liquidazione IVA ufficiale.</p>
 <p>Virgilio: sottrai le note di credito dai documenti validi. Il risultato non rappresenta gli incassi di cassa. La tassa di soggiorno non viene rettificata da queste note. Riepilogo lordo didattico, non liquidazione IVA.</p>
 <a class="btn sec" href="?mese={{da.strftime('%Y-%m')}}&amp;anno={{anno}}&amp;formato=note_credito">Scarica registro note di credito LAB</a>
 <p>SIMULAZIONE DIDATTICA - NON INVIARE</p></div>
