@@ -39,6 +39,18 @@ def pagina():
     annulli={r.documento_id:r for r in RettificaDocumentoLab.query.all()}
     validi=[json.loads(d.snapshot) for d in docs if d.id not in annulli]
     totali=dict(n=len(validi),annullati=len(docs)-len(validi),totale=round(sum(x['totale'] for x in validi),2),tassa=round(sum(x['tassa']['totale'] for x in validi),2))
+    # Registro separato per data della nota, senza riscrivere fatture o incassi.
+    from models import NotaCreditoLab
+    from fiscale_avanzato import centesimi
+    note_periodo = NotaCreditoLab.query.filter(NotaCreditoLab.data >= da, NotaCreditoLab.data < a).order_by(NotaCreditoLab.id).all()
+    credito_periodo = sum((n.importo for n in note_periodo), centesimi(0))
+    totali["credito_servizi"] = float(credito_periodo)
+    totali["netto_documentale"] = float(centesimi(totali["totale"]) - credito_periodo)
+    if request.args.get("formato") == "note_credito":
+        return _csv(f"note_credito_{da:%Y_%m}", ["avviso", "numero", "fattura_originale", "data", "credito_lordo_servizi", "motivo"],
+                    [("SIMULAZIONE DIDATTICA - NON INVIARE", n.numero,
+                      DocumentoLab.query.filter_by(id=n.documento_id).first_or_404().numero,
+                      n.data, n.importo, n.motivo) for n in note_periodo])
     formato=request.args.get("formato")
     if formato=="istat":
         if istat and not mancanti:
