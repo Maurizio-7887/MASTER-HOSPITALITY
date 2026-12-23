@@ -555,3 +555,41 @@ def rendiconto_h5(ident):
     except (ValueError,ArithmeticError) as exc:
         errore=str(exc)
     return render_template('adempimenti/rendiconto_h5.html',c=c,r=r,p=p,errore=errore)
+
+
+@bp.route('/laboratorio-avanzato/agenzie/<int:ident>/partitario',methods=['GET','POST'])
+def partitario_h5(ident):
+    from datetime import date
+    from decimal import Decimal
+    from models import ContrattoAgenziaLab,PartitaAgenziaLab
+    from servizi_h4_h9 import trova,prenotazioni_agenzia
+    from partitario_h5 import apri,incassa,partitario
+    if g.spazio.tipo not in ('formazione','demo'):
+        abort(403)
+    try:
+        c=trova(ContrattoAgenziaLab,ident)
+    except ValueError:
+        abort(404)
+    abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
+    errore=None
+    if request.method=='POST':
+        if not abilitato or not _csrf_ok():
+            abort(403)
+        try:
+            f=request.form
+            if f.get('azione')=='apri':
+                apri(ident,int(f['prenotazione']),date.fromisoformat(f['scadenza']),Decimal(f['aliquota']),f['fonte'])
+            elif f.get('azione')=='incassa':
+                p=trova(PartitaAgenziaLab,int(f['partita']))
+                if p.contratto_id!=ident:
+                    raise ValueError('Partita di altro contratto.')
+                incassa(p.id,date.fromisoformat(f['data']),f['importo'],f['riferimento'])
+            else:
+                raise ValueError('Azione sconosciuta.')
+            db.session.commit()
+            return redirect(url_for('laboratorio_avanzato.partitario_h5',ident=ident))
+        except (ValueError,ArithmeticError,KeyError) as exc:
+            db.session.rollback()
+            errore=str(exc)
+    return render_template('adempimenti/partitario_h5.html',c=c,righe=partitario(ident),
+        prenotazioni=[p for p in prenotazioni_agenzia(ident) if p.stato=='partita'],abilitato=abilitato,errore=errore)
