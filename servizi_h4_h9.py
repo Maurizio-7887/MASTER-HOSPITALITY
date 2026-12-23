@@ -459,3 +459,21 @@ def disponibilita_diretta(tipo_id,dal,al,oggi,escludi_id=None):
     return {d:dict(fisiche=max(0,n),riservate=riservate[d],
                    vendibili=max(0,n-riservate[d]),deficit=max(0,riservate[d]-n))
             for d,n in fisiche.items()}
+
+
+def verifica_modifica_agenzia(p,tipo_id,dal,al,oggi):
+    from models import PrenotazioneAgenziaLab
+    from datetime import timedelta
+    blocca_spazio()
+    link=PrenotazioneAgenziaLab.query.filter_by(prenotazione_id=p.id).first()
+    if not link:
+        return
+    c=trova(ContrattoAgenziaLab,link.contratto_id)
+    if tipo_id!=c.tipo_id or dal<c.dal or al>c.al:
+        raise ValueError("Nuovo soggiorno fuori dal contratto agenzia.")
+    altri=[x for x in prenotazioni_agenzia(c.id) if x.id!=p.id]
+    for d in intervallo(dal,al):
+        if p.arrivo<=d<p.partenza:
+            continue
+        if oggi>d-timedelta(days=c.release) or sum(x.arrivo<=d<x.partenza and x.stato in ("confermata","in_casa","partita") for x in altri)>=c.quota:
+            raise ValueError("Nuove notti oltre release o contingente agenzia.")
