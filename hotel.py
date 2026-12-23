@@ -230,10 +230,10 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
         raise Errore('Il contratto agenzia richiede una prenotazione confermata sul canale agenzia.')
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini)
     if not forza and stato != 'preventivo':
-        if canale.tipo != 'agenzia' and q['minimo_vendibili_diretti'] <= 0:
-            raise Errore('Disponibilità commerciale esaurita: camere riservate alle agenzie fino alla release.')
         if not q['disponibile']:
             raise Errore('Nessuna camera disponibile di questa tipologia per tutte le notti')
+        if canale.tipo != 'agenzia' and q['minimo_vendibili_diretti'] <= 0:
+            raise Errore('Disponibilità commerciale esaurita: camere riservate alle agenzie fino alla release.')
         if q['restrizioni']:
             raise Errore('Restrizioni: ' + '; '.join(q['restrizioni']))
     if camera_id:
