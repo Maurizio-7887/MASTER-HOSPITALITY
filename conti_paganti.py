@@ -145,3 +145,40 @@ def riepilogo_conto(prenotazione_id):
                 assegnato=assegnato, residuo_servizi=servizi-assegnato,
                 servizi_quadrati=(r['quadrato'] and all(n['quadrato'] for n in notti)
                                   and servizi==assegnato==righe_totale))
+
+
+def assegna_saldo(prenotazione_id, tasse, incassi):
+    from models import QuotaSaldoLab
+    blocca_spazio()
+    r = riepilogo_conto(prenotazione_id)
+    conti = [_trova(ContoPaganteLab, c['id']) for c in r['conti']]
+    if not conti or any(c.chiuso_il for c in conti):
+        raise ValueError('Servono conti aperti.')
+    tasse, incassi = list(tasse), list(incassi)
+    if len(tasse) != len(conti) or len(incassi) != len(conti):
+        raise ValueError('Inserire tassa e incassi per ogni conto.')
+    dividi_importi(r['tassa_non_attribuita'], tasse)
+    if any(type(v) is not int for v in incassi) or sum(incassi) != r['pagato_non_attribuito']:
+        raise ValueError('Gli incassi netti devono coincidere con il PMS.')
+    for c, t, i in zip(conti, tasse, incassi):
+        q = QuotaSaldoLab.query.filter_by(conto_id=c.id).first()
+        if q is None:
+            q = QuotaSaldoLab(conto_id=c.id)
+            db.session.add(q)
+        q.tassa, q.incassi = t, i
+    db.session.flush()
+
+
+def quadratura_finale(prenotazione_id):
+    from models import QuotaSaldoLab
+    r = riepilogo_conto(prenotazione_id)
+    for c in r['conti']:
+        q = QuotaSaldoLab.query.filter_by(conto_id=c['id']).first()
+        c['tassa'] = q.tassa if q else 0
+        c['incassi'] = q.incassi if q else 0
+        c['totale'] = c['centesimi'] + c['tassa']
+        c['saldo'] = c['totale'] - c['incassi']
+    r['residuo_tassa'] = r['tassa_non_attribuita'] - sum(c['tassa'] for c in r['conti'])
+    r['residuo_incassi'] = r['pagato_non_attribuito'] - sum(c['incassi'] for c in r['conti'])
+    r['quadrato'] = bool(r['conti']) and r['servizi_quadrati'] and r['residuo_tassa']==0 and r['residuo_incassi']==0 and sum(c['totale'] for c in r['conti'])==r['totale'] and sum(c['saldo'] for c in r['conti'])==r['saldo']
+    return r
