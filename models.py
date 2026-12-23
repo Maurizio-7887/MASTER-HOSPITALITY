@@ -682,3 +682,21 @@ class MovimentoPosLab(PerSpazio, db.Model):
     importo = db.Column(db.Numeric(12,2), nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','comanda_id','tipo'),
         db.CheckConstraint("(tipo = 'incasso' AND importo > 0) OR (tipo = 'storno' AND importo < 0)"))
+
+
+class ProdottoPosLab(PerSpazio, db.Model):
+    __tablename__ = 'prodotti_pos_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    prezzo = db.Column(db.Numeric(12,2), nullable=False)
+    iva = db.Column(db.Numeric(5,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','nome'), db.CheckConstraint('prezzo > 0 AND iva BETWEEN 0 AND 100'))
+
+class TentativoH7Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h7_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
