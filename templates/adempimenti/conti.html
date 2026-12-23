@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block titolo %}H3 — Conti paganti{% endblock %}{% block corpo %}
+<h1>H3 — Conti paganti</h1><p>SIMULAZIONE DIDATTICA - NON INVIARE</p>
+<a class="btn sec" href="/laboratorio-avanzato">Laboratorio avanzato</a>
+<div class="card"><h2>Virgilio — Ripartisci il conto</h2><p>Scegli una prenotazione didattica. Crea due intestatari fittizi, Azienda Demo e Ospite Demo. Attribuisci le notti all'azienda e gli extra secondo chi li paga. Per dividere una riga a metà usa pesi 1 e 1. In modalità manuale inserisci centesimi interi: 1250 significa 12,50 euro.</p>
+<form method="get"><label>Prenotazione <select name="prenotazione" required>{% for p in prenotazioni %}<option value="{{p.id}}" {% if p.id==pid %}selected{% endif %}>{{p.codice}}</option>{% endfor %}</select></label><button>Apri conto</button></form>
+{% if errore %}<p role="alert">{{errore}}</p>{% endif %}
+{% if r %}
+<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="crea"><label>Intestatario fittizio <input name="nome" required maxlength="120"></label><button {% if not abilitato %}disabled{% endif %}>Crea conto</button></form>
+{% for gruppo in ['notti','extra'] %}<h2>{{gruppo|capitalize}}</h2>
+{% for x in r[gruppo] %}<div class="card"><p>{{x.data if gruppo=='notti' else x.descrizione}} — {{(x.totale/100)|euro(2)}} · residuo {{(x.residuo/100)|euro(2)}}</p>
+{% if r.conti %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="{{gruppo}}"><input type="hidden" name="riga" value="{{x.id}}">
+<label>Modalità <select name="modo"><option value="manuale">Centesimi</option><option value="quote">Pesi positivi (zero esclude)</option></select></label>
+{% for c in r.conti %}<label>{{c.intestatario}} <input name="q_{{c.id}}" type="number" min="0" step="1" value="0" required></label>{% endfor %}<button {% if not abilitato %}disabled{% endif %}>Attribuisci riga</button></form>{% endif %}</div>{% endfor %}{% endfor %}
+<h2>Quadratura servizi</h2>{% for c in r.conti %}<p>{{c.intestatario}}: {{(c.centesimi/100)|euro(2)}}</p>{% endfor %}
+<p>Servizi {{(r.servizi/100)|euro(2)}} · residuo {{(r.residuo_servizi/100)|euro(2)}} · {% if r.servizi_quadrati %}Quadrato{% else %}Non quadrato{% endif %}</p>
+<p>Imposta non attribuita {{(r.tassa_non_attribuita/100)|euro(2)}} · incassi non attribuiti {{(r.pagato_non_attribuito/100)|euro(2)}}.</p><p>Anteprima servizi: emissione documenti e chiusura non ancora disponibili.</p>{% endif %}</div>{% endblock %}
