@@ -81,3 +81,30 @@ def riepilogo_extra(prenotazione_id):
                 righe=righe, totale=sum(r['totale'] for r in righe),
                 assegnato=sum(saldi.values()), residuo=sum(r['residuo'] for r in righe),
                 quadrato=all(r['quadrato'] for r in righe))
+
+
+def assegna_notte(notte_id, conti_ids, valori, proporzionale=False):
+    from models import NotteVenduta, QuotaNotteLab
+    blocca_spazio()
+    notte = _trova(NotteVenduta, notte_id)
+    if documento_valido(notte.prenotazione_id):
+        raise ValueError('Documento originale già emesso.')
+    ids = list(conti_ids)
+    valori = list(valori)
+    if not ids or len(set(ids)) != len(ids) or len(ids) != len(valori):
+        raise ValueError('Inserire una quota per ogni conto distinto.')
+    conti = [_trova(ContoPaganteLab, i) for i in ids]
+    if any(c.prenotazione_id != notte.prenotazione_id or c.chiuso_il for c in conti):
+        raise ValueError('Conto chiuso o appartenente a un altro soggiorno.')
+    vecchie = QuotaNotteLab.query.filter_by(notte_id=notte.id).all()
+    if any(_trova(ContoPaganteLab, q.conto_id).chiuso_il for q in vecchie):
+        raise ValueError('Una quota appartiene a un conto chiuso.')
+    totale = int((Decimal(str(notte.prezzo))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+    importi = ripartisci(totale, valori) if proporzionale else dividi_importi(totale, valori)
+    for q in vecchie:
+        db.session.delete(q)
+    db.session.flush()
+    for c, importo in zip(conti, importi):
+        db.session.add(QuotaNotteLab(conto_id=c.id, notte_id=notte.id, centesimi=importo))
+    db.session.flush()
+    return dict(zip(ids, importi))
