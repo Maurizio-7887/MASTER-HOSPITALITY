@@ -700,3 +700,11 @@ class TentativoH7Lab(PerSpazio, db.Model):
     esiti = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
+
+
+class RoomingGruppoLab(PerSpazio, db.Model):
+    __tablename__ = 'rooming_gruppi_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    gruppo_id = db.Column(db.Integer, db.ForeignKey('gruppi_lab.id'), nullable=False)
+    contenuto = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','gruppo_id'),)
