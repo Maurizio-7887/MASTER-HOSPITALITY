@@ -413,9 +413,13 @@ def rendiconto_agenzia(ident):
     from decimal import Decimal
     c=trova(ContrattoAgenziaLab,ident)
     righe=prospetto_agenzia(ident,[p.id for p in prenotazioni_agenzia(ident) if p.stato=='partita'])
-    return dict(righe=righe,base=sum((Decimal(str(r['base'])) for r in righe),Decimal(0)),
-        commissione=sum((Decimal(str(r['commissione'])) for r in righe),Decimal(0)),
-        netto=sum((Decimal(str(r['netto'])) for r in righe),Decimal(0)))
+    base=sum((Decimal(str(r['base'])) for r in righe),Decimal(0))
+    provv=sum((Decimal(str(r['commissione'])) for r in righe),Decimal(0))
+    netto=sum((Decimal(str(r['netto'])) for r in righe),Decimal(0))
+    teorica=commissione(base,c.commissione_pct)
+    return dict(righe=righe,base=base,commissione=provv,netto=netto,
+        commissione_aggregata=teorica,scarto_arrotondamento=provv-teorica,
+        quadrato=base==provv+netto and all(r['base']==r['commissione']+r['netto'] for r in righe))
 
 
 def duplicati_ospite(ident):
