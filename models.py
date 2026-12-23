@@ -766,3 +766,14 @@ class EventoConsensoH8Lab(PerSpazio, db.Model):
     utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
     consenso = db.Column(db.Boolean, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class TentativoH9Lab(PerSpazio, db.Model):
+    __tablename__ = 'tentativi_h9_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id'), nullable=False)
+    export_id = db.Column(db.Integer, db.ForeignKey('export_istat_lab.id'), nullable=False)
+    punti = db.Column(db.Integer, nullable=False)
+    esiti = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('punti BETWEEN 0 AND 100'),)
