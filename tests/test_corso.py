@@ -89,6 +89,15 @@ def test_corso_completo(app, client):
         post(f'/prenotazioni/{arrivo}', azione='alloggiato', cognome='Ospite', nome=f'N{i}', tipo='19')
     if 'da assegnare' in sch:
         post(f'/prenotazioni/{arrivo}', azione='camera')
+    # La pulizia del giorno dipende dal calendario del dataset dimostrativo.
+    # Esegui l'operazione reale di housekeeping, senza aggirare il vincolo.
+    from models import Prenotazione
+    with nello_spazio(_spazio(app, u)):
+        p_arrivo = db.session.get(Prenotazione, int(arrivo))
+        camera_id = p_arrivo.camera_id
+        sporca = p_arrivo.camera and p_arrivo.camera.stato == 'sporca'
+    if sporca:
+        assert s.post(f'/api/camere/{camera_id}/stato', json={'stato': 'pulita'}).get_json()['ok']
     post(f'/prenotazioni/{arrivo}', azione='check_in'); passo(12)
     post(f'/prenotazioni/{arrivo}', azione='addebito', reparto='ristorante', descrizione='Cena', quantita='2', prezzo='35', iva='10', costo='22'); passo(13)
     partenza = re.search(r'href="/prenotazioni/(\d+)#conto">Conto e check-out', s.get('/oggi').data.decode()).group(1)
