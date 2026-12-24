@@ -49,3 +49,26 @@ jobs:
           DEMO_DATA: '0'
           SECRET_KEY: ci-testing-secret
           COOKIE_SICURO: '0'
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SECRET_KEY: ci-testing-secret
+      DEMO_DATA: '0'
+      COOKIE_SICURO: '0'
+      PYTHONPATH: .
+      DATABASE_URL: 'sqlite:///:memory:'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-screenshots
+          path: browser-*.png
