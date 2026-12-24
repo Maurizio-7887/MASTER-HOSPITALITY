@@ -10,6 +10,7 @@
     </div>
   </div>
   <form class="academy-login card" method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <p class="academy-brand">MASTER HOSPITALITY</p>
     <h2>Accedi al gestionale</h2>
     {% if errore %}<div class="banner err" role="alert">{{ errore }}</div>{% endif %}
