@@ -188,6 +188,23 @@ def test_corso_completo(app, client):
     assert s.get('/docente').status_code == 403
     monitor = client.get('/docente')
     assert monitor.status_code == 200 and u.encode() in monitor.data and b'41' in monitor.data
+    # Il docente salva una valutazione reale, la rilegge e la esporta.
+    token_docente = _tok(client, '/docente')
+    sid = _spazio(app, u)
+    dati_voto = {'spazio_id': sid, 'voto': '9.5', 'stato': 'completato',
+                 'commento': 'Collaudo docente CI'}
+    assert s.post('/docente', data={'_csrf': tk, **dati_voto}).status_code == 403
+    assert client.post('/docente', data=dati_voto).status_code == 400
+    assert client.post('/docente', data={'_csrf': token_docente, **dati_voto}).status_code == 302
+    assert b'Collaudo docente CI' in client.get('/docente').data
+    csv_docente = client.get('/docente?formato=csv')
+    assert csv_docente.status_code == 200
+    assert csv_docente.mimetype == 'text/csv'
+    assert b'9.5;completato;Collaudo docente CI' in csv_docente.data
+    from models import ValutazioneCorso
+    with nello_spazio(sid):
+        v = ValutazioneCorso.query.one()
+        assert v.voto == 9.5 and v.stato == 'completato'
     from corso import d_ml
     assert d_ml('MAE: non misura errore medio assoluto sul test')[0] is False
     assert d_ml('MAE: errore medio assoluto sul campione di validazione')[0] is True
