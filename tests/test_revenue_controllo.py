@@ -1,3 +1,4 @@
+from conftest import accedi
 """DynaPrice, controllo di gestione, pagine con l'hotel dimostrativo, ruoli, spazi, corso e attivazione."""
 import re
 from datetime import date, timedelta
@@ -98,11 +99,11 @@ def test_ruoli(demo, app, client):
     db.session.add(Utente(nome='Rosa', username='rosa', ruolo='piani', password_hash=generate_password_hash('password-hk')))
     db.session.commit()
     rec = app.test_client()
-    rec.post('/login', data={'username': 'giulia', 'password': 'password-rec'})
+    accedi(rec, 'giulia', 'password-rec')
     assert rec.get('/prenotazioni').status_code == 200
     assert rec.get('/revenue').status_code == 302 and rec.get('/controllo').status_code == 302 and rec.get('/struttura').status_code == 302
     hk = app.test_client()
-    hk.post('/login', data={'username': 'rosa', 'password': 'password-hk'})
+    accedi(hk, 'rosa', 'password-hk')
     assert hk.get('/housekeeping').status_code == 200 and hk.get('/prenotazioni').status_code == 302
     cam = Camera.query.first()
     assert hk.post(f'/api/camere/{cam.id}/stato', json={'stato': 'pulita'}).get_json()['ok']
@@ -114,7 +115,7 @@ def test_spazi_separati_e_classe(demo, app, client):
     client.post('/spazi', data={'_csrf': t, 'azione': 'nuovo', 'nome': 'B&B Il Glicine', 'tipo': 'azienda', 'dati': 'vuoto',
                                 'admin_nome': 'Lucia', 'admin_username': 'lucia.bb', 'admin_password': 'password-bb'})
     c = app.test_client()
-    c.post('/login', data={'username': 'lucia.bb', 'password': 'password-bb'})
+    accedi(c, 'lucia.bb', 'password-bb')
     assert c.get('/api/planner').get_json()['prenotazioni'] == []
     assert 'B&amp;B Il Glicine' in c.get('/oggi').data.decode()
     html = client.post('/spazi', data={'_csrf': t, 'azione': 'classe', 'corso': 'Hotel management Firenze', 'prefisso': 'fi',
@@ -122,7 +123,7 @@ def test_spazi_separati_e_classe(demo, app, client):
     creds = re.findall(r'<td><b>(fi\d+)</b></td><td><code>([^<]+)</code>', html)
     assert len(creds) == 2
     s = app.test_client()
-    s.post('/login', data={'username': creds[0][0], 'password': creds[0][1]})
+    accedi(s, creds[0][0], creds[0][1])
     st = s.get('/api/tutor').get_json()
     assert st['ok'] and st['indice'] == 0 and st['totale'] >= 20
     assert s.post('/api/tutor/verifica', json={}).get_json()['indice'] == 1      # passo informativo
@@ -136,7 +137,7 @@ def test_spazi_separati_e_classe(demo, app, client):
     assert s.get('/api/tutor').get_json()['indice'] == 4
     # l'altro allievo non vede le modifiche del primo
     s2 = app.test_client()
-    s2.post('/login', data={'username': creds[1][0], 'password': creds[1][1]})
+    accedi(s2, creds[1][0], creds[1][1])
     assert s2.get('/api/tutor').get_json()['indice'] == 0
     assert 'TRP' not in s2.get('/struttura?sez=tipo').data.decode()
 
@@ -151,7 +152,7 @@ def test_ricomincia_corso(demo, app, client):
     html = client.post('/spazi', data={'_csrf': t, 'azione': 'classe', 'corso': 'Prova', 'prefisso': 'rc', 'numero': '1'}).data.decode()
     u, pw = re.findall(r'<td><b>(rc\d+)</b></td><td><code>([^<]+)</code>', html)[0]
     s = app.test_client()
-    s.post('/login', data={'username': u, 'password': pw})
+    accedi(s, u, pw)
     s.post('/api/tutor/verifica', json={})
     assert s.post('/api/tutor/ricomincia', json={}).status_code == 400
     r = s.post('/api/tutor/ricomincia', json={'conferma': 'RIPRISTINA'}).get_json()
@@ -176,7 +177,7 @@ def test_richiesta_con_bonifico(app, client, monkeypatch):
     isc = abbonamento.Iscrizione.query.filter_by(codice=codice).first()
     client.post('/spazi', data={'_csrf': tok(client, '/spazi'), 'azione': 'attiva_richiesta', 'token': isc.token, 'piu': 'anno'})
     d = app.test_client()
-    d.post('/login', data={'username': 'rose.bb', 'password': 'password-rose'})
+    accedi(d, 'rose.bb', 'password-rose')
     assert d.get('/oggi').status_code == 200
     # lo spazio nuovo parte con piani tariffari e canali di base
     assert 'Flessibile con colazione' in d.get('/struttura?sez=piano').data.decode()
