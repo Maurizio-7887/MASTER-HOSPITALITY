@@ -17,7 +17,10 @@ def test_corso_completo(app, client):
     html = client.post('/spazi', data={'_csrf': t, 'azione': 'classe', 'corso': 'Hotel management', 'prefisso': 'al', 'numero': '1'}).data.decode()
     u, pw = re.findall(r'<td><b>(al\d+)</b></td><td><code>([^<]+)</code>', html)[0]
     s = app.test_client()
-    s.post('/login', data={'username': u, 'password': pw})
+    s.get('/login')
+    with s.session_transaction() as session:
+        token = session['_csrf']
+    s.post('/login', data={'username': u, 'password': pw, '_csrf': token})
     tk = _tok(s)
     stato = lambda: s.get('/api/tutor').get_json()   # noqa: E731
 

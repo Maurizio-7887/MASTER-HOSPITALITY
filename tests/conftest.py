@@ -19,7 +19,10 @@ def app():
 
 
 def accedi(c, username='admin', password='password-test'):
-    r = c.post('/login', data={'username': username, 'password': password})
+    c.get('/login')
+    with c.session_transaction() as session:
+        token = session['_csrf']
+    r = c.post('/login', data={'username': username, 'password': password, '_csrf': token})
     assert r.status_code == 302, r.data[:300]
     return c
 
