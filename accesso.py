@@ -122,6 +122,8 @@ def login():
         return redirect(url_for('accesso.primo_avvio'))
     errore = ''
     if request.method == 'POST':
+        if not _csrf_ok():
+            abort(400, 'Sessione scaduta: ricarica la pagina e riprova.')
         from limite_accessi import bloccato, fallito, riuscito
         username = (request.form.get('username') or '').strip().lower()
         if bloccato(username):
