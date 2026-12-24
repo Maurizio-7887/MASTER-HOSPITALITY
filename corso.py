@@ -140,7 +140,7 @@ def v_sposta_verdi():
 def v_checkin():
     inizio = datetime.combine(_oggi(), datetime.min.time())
     n = Prenotazione.query.filter(Prenotazione.stato.in_(('in_casa', 'partita')), Prenotazione.checkin_il >= inizio).count()
-    return _ok(n >= 1, 'Nessun check-in fatto oggi: apri un arrivo da «Oggi», registra gli alloggiati e premi Check-in.')
+    return _ok(n >= 1, 'Nessun check-in fatto oggi: apri un arrivo da «Oggi», verifica camera assegnata e pulita in Housekeeping, registra tutti gli alloggiati e premi Check-in.')
 
 
 def v_cena():
@@ -235,7 +235,7 @@ LEZIONI = [
     ]},
     {'titolo': '4 · Front office', 'passi': [
         {'titolo': 'Check-in di un arrivo di oggi', 'verifica': v_checkin, 'dove': '/oggi',
-         'testo': '<p>Da <b>Oggi</b> apri un arrivo. Nella scheda registra gli <b>alloggiati</b> (uno per persona, con documento per il capofamiglia), poi premi <b>Check-in</b>.</p><p class="tu-mute">I dati servono per la comunicazione in Questura (Alloggiati Web) e per l\'imposta di soggiorno.</p>'},
+         'testo': '<p>Da <b>Oggi</b> apri un arrivo e controlla la camera assegnata. Se manca, assegnala. Se è sporca, apri <b>Housekeeping</b>, simula la pulizia e imposta lo stato <b>Pulita</b>; se è fuori servizio, chiedi una camera disponibile. Torna alla prenotazione. Nella scheda registra gli <b>alloggiati</b> (uno per persona, con documento per il capofamiglia), poi premi <b>Check-in</b>.</p><p class="tu-mute">I dati servono per la comunicazione in Questura (Alloggiati Web) e per l\'imposta di soggiorno.</p>'},
         {'titolo': 'Addebita una cena', 'verifica': v_cena, 'dove': '/prenotazioni?stato=in_casa',
          'testo': '<p>Un ospite in casa ha cenato nel ristorante convenzionato con addebito in camera: nel <b>conto</b> aggiungi «Cena», reparto <b>Ristorante</b>, 2 × 35 €, costo 22 €.</p>'},
         {'titolo': 'Check-out con saldo', 'verifica': v_checkout, 'dove': '/oggi',
