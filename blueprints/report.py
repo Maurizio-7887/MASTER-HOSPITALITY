@@ -1,4 +1,5 @@
 """Controllo di gestione: indicatori, conto economico USALI, margine per canale e per prenotazione."""
+from academy import oggi_lavoro, esterno_consentito
 import csv
 import io
 
@@ -14,7 +15,7 @@ def pagina():
     da, a = ctl.periodo(request.args)
     r = ctl.analisi(da, a)
     serie = ctl.andamento(da, a) if (a - da).days <= 120 else []
-    return render_template('controllo/pagina.html', r=r, serie=serie, da=da, a=a, ai=bool(current_app.config.get('GEMINI_API_KEY')))
+    return render_template('controllo/pagina.html', r=r, serie=serie, da=da, a=a, ai=bool(current_app.config.get('GEMINI_API_KEY')) and esterno_consentito())
 
 
 @bp.route('/controllo/prenotazioni.csv')
@@ -67,5 +68,5 @@ def budget():
     adr = request.args.get('adr', 100.0, type=float)
     if n not in (7, 14, 28, 60) or not math.isfinite(occ) or not math.isfinite(adr) or not 0 <= occ <= 100 or not 0 <= adr <= 10000:
         return 'Parametri non validi: occupazione 0-100%, ADR 0-10000 euro, orizzonte 7/14/28/60 giorni.', 400
-    righe, tot = ctl.budget_forecast(date.today(), n, occ, adr)
+    righe, tot = ctl.budget_forecast(oggi_lavoro(), n, occ, adr)
     return render_template('controllo/budget.html', righe=righe, tot=tot, n=n, occ=occ, adr=adr)

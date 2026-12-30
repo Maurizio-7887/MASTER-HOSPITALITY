@@ -96,3 +96,41 @@ def test_storno_concorrente_postgres():
         assert StornoAddebitoLab.query.filter_by(originale_id=aid).count()==1
         p=Prenotazione.query.filter_by(id=pid).one()
         assert len(p.addebiti)==2 and sum(a.totale for a in p.addebiti)==0
+
+
+def test_academy_chiusura_concorrente_postgres():
+    """Una fotografia e un solo giorno avanzato da due richieste concorrenti."""
+    from datetime import date, timedelta
+    from app import create_app
+    from models import db, ChiusuraGiornataLab
+    from academy import oggi_lavoro, INIZIO
+    from spazi import nello_spazio
+    from piattaforma import crea_spazio
+    from conftest import accedi
+    from models import Prenotazione
+    import hotel as h
+    url = os.environ["HOSPITALITY_TEST_DATABASE_URL"]
+    assert url.startswith("postgresql+psycopg2://") and url.endswith("/hospitality_ci")
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": url,
+                      "ADMIN_USERNAME": "admin_ci", "ADMIN_PASSWORD": "ci-only-password", "SECRET_KEY": "ci-only-secret"})
+    with app.app_context():
+        sp = crea_spazio('Academy CI', 'formazione', dati='academy_tenuta',
+                         admin=('Allievo CI', 'academy-ci', 'ci-only-password'))
+        sid = sp.id
+        with nello_spazio(sid):
+            p = Prenotazione.query.filter_by(rif_canale='ACADEMY-ROSSI').one()
+            h.check_in(p)
+            db.session.commit()
+    barrier = Barrier(2, timeout=30)
+    def worker(_):
+        c = accedi(app.test_client(), 'academy-ci', 'ci-only-password')
+        c.get('/oggi')
+        with c.session_transaction() as s:
+            token = s['_csrf']
+        barrier.wait()
+        return c.post('/oggi/chiusura', data={'_csrf': token, 'conferma': '1', 'giorno': str(INIZIO)}).status_code
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(worker, range(2))) == [302, 302]
+    with app.app_context(), nello_spazio(sid):
+        assert oggi_lavoro() == INIZIO + timedelta(days=1)
+        assert ChiusuraGiornataLab.query.count() == 1

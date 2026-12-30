@@ -27,17 +27,17 @@
 <button class="sec mini">{{ 'Disattiva' if u.attivo else 'Riattiva' }}</button></form></td>
 </tr>{% endfor %}
 </table></div>
-{% if utente.ruolo == 'admin' %}<div class="card" style="margin-top:18px"><h2 style="margin-top:0">Tutor del corso</h2>
+{% if utente.ruolo == 'admin' and not pms_academy %}<div class="card" style="margin-top:18px"><h2 style="margin-top:0">Tutor del corso</h2>
 <p class="mute">{% if corso_attivo %}Il tutor è attivo in questo spazio: aprilo con «🎓 Tutor» nella barra in alto.{% else %}Attiva il tutor laterale con gli esercizi guidati del corso di hotel management su questo spazio.{% endif %}</p>
 {% if not corso_attivo %}<button class="sec" onclick="api('POST','/api/tutor/attiva',{}).then(r=>r.ok?location.reload():toast(r.errore))">Attiva il tutor</button>{% endif %}</div>{% endif %}
-{% if not ci_sono_dati %}
+{% if not ci_sono_dati and not pms_academy %}
 <div class="card" style="margin-top:18px">
 <h2 style="margin-top:0">Dati dimostrativi</h2>
 <p class="mute">La struttura è vuota. Puoi caricare l'Hotel Le Logge (Firenze, 24 camere, cinque mesi di prenotazioni simulate) per provare il programma o mostrarlo; poi lo elimini da qui con un clic.</p>
 <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="carica_demo">
 <button>Carica dati dimostrativi</button></form></div>
 {% endif %}
-{% if ci_sono_dati %}
+{% if ci_sono_dati and not pms_academy %}
 <div class="card" style="margin-top:18px;border-color:#ffa8a8">
 <h2 style="margin-top:0">Svuota l'archivio</h2>
 <p class="mute">Elimina camere, tariffe, ospiti, prenotazioni e conti (dati dimostrativi o di prova) e gli utenti demo. Gli altri utenti restano. Non si può annullare.</p>

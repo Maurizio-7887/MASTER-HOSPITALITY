@@ -1,4 +1,5 @@
 """Struttura: parametri, tipologie, camere, piani tariffari, stagioni, canali, eventi, restrizioni e costi fissi."""
+from academy import oggi_lavoro
 from datetime import date
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
@@ -171,7 +172,7 @@ def pagina():
         elif k in ('stagione', 'evento'):
             q = q.order_by(modello.dal)
         elif k == 'restrizione':
-            q = q.filter(Restrizione.data >= date.today()).order_by(Restrizione.data)
+            q = q.filter(Restrizione.data >= oggi_lavoro()).order_by(Restrizione.data)
         elif k == 'tipo':
             q = q.order_by(TipoCamera.ordine, TipoCamera.id)
         else:

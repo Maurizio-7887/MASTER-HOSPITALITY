@@ -40,6 +40,24 @@ class Spazio(db.Model):
         return (not self.attivo) or (self.scadenza is not None and self.scadenza < (oggi or _d.today()))
 
 
+class AcademySpazio(PerSpazio, db.Model):
+    """Configurazione separata: nessuna modifica alle tabelle storiche."""
+    __tablename__ = 'academy_spazi'
+    id = db.Column(db.Integer, primary_key=True)
+    attivo = db.Column(db.Boolean, nullable=False, default=False)
+    scenario = db.Column(db.String(32), nullable=False)
+    data_lavoro = db.Column(db.Date, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_spazio'),)
+
+
+class AcquisizioneAcademy(PerSpazio, db.Model):
+    """Data commerciale distinta dal timestamp tecnico reale della prenotazione."""
+    __tablename__ = 'acquisizioni_academy'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False, unique=True)
+    giorno = db.Column(db.Date, nullable=False, index=True)
+
+
 class Utente(db.Model):
     """Ruoli: admin (direzione, tutto), revenue (tutto tranne utenti), reception (front office), piani (housekeeping)."""
     __tablename__ = 'utenti'

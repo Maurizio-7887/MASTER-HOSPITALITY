@@ -11,12 +11,13 @@ from werkzeug.security import generate_password_hash
 
 from models import Prenotazione, Spazio, Utente, db
 from spazi import nello_spazio
+from academy import SCENARI
 
 bp = Blueprint('piattaforma', __name__)
 
 TIPI = {'azienda': 'Azienda cliente', 'formazione': 'Allievo / formazione', 'demo': 'Dimostrazione'}
 DATI = {'vuoto': 'Struttura da configurare (piani tariffari e canali di base)', 'demo': 'Hotel dimostrativo (Hotel Le Logge, Firenze)',
-        'corso': 'Base del corso di hotel management'}
+        'corso': 'Base del corso di hotel management', **SCENARI}
 
 
 def password_casuale():
@@ -39,6 +40,8 @@ def crea_spazio(nome, tipo='azienda', scadenza=None, email='', dati='vuoto', adm
         err = _valida(admin[1], admin[2])
         if err:
             raise ValueError(err)
+    if dati in SCENARI and (tipo != 'formazione' or email):
+        raise ValueError('Per Academy scegli formazione e lascia vuota l’email: solo dati sintetici.')
     sp = Spazio(nome=nome.strip()[:120] or 'Nuovo spazio', tipo=tipo if tipo in TIPI else 'azienda', scadenza=scadenza,
                 email=(email or '').strip()[:200])
     db.session.add(sp)
@@ -46,9 +49,14 @@ def crea_spazio(nome, tipo='azienda', scadenza=None, email='', dati='vuoto', adm
     if admin:
         db.session.add(Utente(nome=admin[0].strip()[:120] or admin[1], username=admin[1].strip()[:60], ruolo='admin',
                               password_hash=generate_password_hash(admin[2]), spazio_id=sp.id))
-    db.session.commit()
+    if dati not in SCENARI:
+        db.session.commit()
     with nello_spazio(sp.id):
-        if dati == 'demo':
+        if dati in SCENARI:
+            from academy import carica_scenario
+            carica_scenario(dati)
+            db.session.commit()
+        elif dati == 'demo':
             from seed_demo import carica_demo
             carica_demo()
         elif dati == 'corso':

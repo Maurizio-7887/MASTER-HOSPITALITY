@@ -197,6 +197,9 @@ def utenti():
             flash('Sessione scaduta: riprova', 'err')
             return redirect(url_for('accesso.utenti'))
         azione = request.form.get('azione')
+        from academy import configurazione
+        if configurazione() and azione in ('carica_demo', 'elimina_demo'):
+            abort(403, 'Lo scenario Academy non può essere sostituito o azzerato.')
         if azione == 'carica_demo':
             from models import Impostazione, Prenotazione, TipoCamera
             if Prenotazione.query.first() or TipoCamera.query.first():

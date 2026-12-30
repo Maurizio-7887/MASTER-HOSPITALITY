@@ -4,6 +4,7 @@ I colleghi (simulati) completano le pratiche dimostrative rimaste in sospeso e l
 rimaste vuote, con la stessa stagionalità dell'hotel iniziale. Le prenotazioni inserite dall'allievo non si toccano:
 se sono in sospeso si elencano e le gestisce lui.
 """
+from academy import oggi_lavoro
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 import random
@@ -85,7 +86,7 @@ def _parte(p, rnd, oggi):
 
 def completa_pratiche(oggi=None, compreso_oggi=False):
     """I colleghi registrano arrivi e partenze dimostrativi in sospeso. Restituisce i conteggi."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     fatti = dict(arrivi=0, partenze=0, no_show=0, allievo=0)
     arrivi, partenze = in_sospeso(oggi, compreso_oggi)
     for p in partenze:
@@ -129,7 +130,7 @@ def riempi_vuoti(oggi=None):
     """Aggiunge soggiorni fittizi soltanto nelle date quasi vuote, dal mese scorso ai prossimi 60 giorni."""
     from seed_demo import NOMI, PESI_PAESI, _scegli
     from spazi import spazio_corrente
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     inizio, fine = (oggi.replace(day=1) - timedelta(days=1)).replace(day=1), oggi + timedelta(days=GIORNI_FUTURI)
     camere = [c for c in h.camere_attive()]
     piani = [p for p in PianoTariffario.query.filter_by(attivo=True).all() if p.codice.upper() in ('FLEX', 'NR', 'RO')] \
@@ -221,7 +222,7 @@ def _soggiorno(rnd, cam, piano, canale, d, notti, oggi, stagioni, tariffe, codic
 def riprendi(oggi=None):
     """Riporta l'hotel a oggi: prima le pratiche dei colleghi, poi le date rimaste vuote."""
     h.blocca_spazio()
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     h.scadi_opzioni(oggi)
     fatti = completa_pratiche(oggi)
     # Una volta al giorno: ripremere il pulsante non aggiunge altri soggiorni.

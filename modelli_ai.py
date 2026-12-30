@@ -39,6 +39,9 @@ def migliori_flash(nomi):
 
 def scopri(client):
     """Chiede a Google quali modelli sono attivi per questa chiave (si usa solo quando tutta la catena risponde 404)."""
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return []
     try:
         nomi = [getattr(m, 'name', '') for m in client.models.list()]
     except Exception as e:  # noqa: BLE001
@@ -49,6 +52,9 @@ def scopri(client):
 
 def flash_immagine(client):
     """Modelli Flash che generano immagini (Nano Banana), dal più nuovo."""
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return []
     import re
     try:
         nomi = [str(getattr(m, 'name', '')).split('/')[-1] for m in client.models.list()]
@@ -60,6 +66,9 @@ def flash_immagine(client):
 
 
 def scopri_rest(chiave):
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return []
     import requests
     try:
         r = requests.get('https://generativelanguage.googleapis.com/v1beta/models', params={'pageSize': 200},
@@ -78,6 +87,9 @@ def proteggi(client):
     stato = {'testo': MODELLO_TESTO}
 
     def generate_content(*args, model=None, **kwargs):
+        from academy import esterno_consentito
+        if not esterno_consentito():
+            raise RuntimeError("SIMULAZIONE Academy: AI esterna disabilitata.")
         if model and 'image' in model:
             richiesto_img = _IMMAGINE or stato.get('immagine') or model
             try:
