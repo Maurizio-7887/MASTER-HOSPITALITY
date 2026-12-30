@@ -1,5 +1,6 @@
 """DynaPrice: calendario dei prezzi con occupazione, previsione e prezzo suggerito; rischio di cancellazione;
 simulatore dei canali; commento dell'AI ai numeri."""
+from academy import oggi_lavoro
 from datetime import date, timedelta
 
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
@@ -13,9 +14,9 @@ GIORNI = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom']
 
 def _da():
     try:
-        return date.fromisoformat(request.args.get('da')) if request.args.get('da') else date.today()
+        return date.fromisoformat(request.args.get('da')) if request.args.get('da') else oggi_lavoro()
     except ValueError:
-        return date.today()
+        return oggi_lavoro()
 
 
 @bp.route('/revenue')
@@ -85,7 +86,7 @@ def simula():
 def api_commento():
     """Commento del revenue manager virtuale (Gemini) sui prossimi 28 giorni."""
     import ai
-    gr = dp.griglia(date.today(), 28)
+    gr = dp.griglia(oggi_lavoro(), 28)
     righe = [f"{r['data']} {GIORNI[r['giorno']]}: occupazione {r['occ'] * 100:.0f}%, prevista {r['previsione'] * 100:.0f}%, pickup 7gg {r['pickup']}, "
              f"ADR {r['adr'] or 0:.0f}€, eventi {', '.join(r['eventi']) or '-'}, prezzi " +
              '; '.join(f"{t['codice']} {c['prezzo']:.0f}→{c['suggerito']:.0f}" for t, c in zip(gr['tipi'], r['celle'])) for r in gr['righe']]

@@ -1,4 +1,5 @@
 """Servizi dei laboratori: il chiamante gestisce commit e rollback."""
+from academy import oggi_lavoro
 import json
 from datetime import datetime
 from models import (db, GruppoLab, GruppoPrenotazioneLab, ContrattoAgenziaLab,
@@ -262,7 +263,7 @@ def scostamento_manutenzione(m):
 def registra_movimento_pos(c,metodo,tipo):
     from datetime import date
     from models import MovimentoPosLab, TurnoCassaLab, ChiusuraGiornataLab, METODI
-    oggi=date.today()
+    oggi=oggi_lavoro()
     turno=TurnoCassaLab.query.filter_by(giorno=oggi).first()
     if not turno or turno.snapshot or ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
         raise ValueError("Serve un turno di cassa aperto e giornata non chiusa.")

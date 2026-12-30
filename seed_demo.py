@@ -5,6 +5,7 @@ Tutti i nomi di ospiti e i dati sono di fantasia. Le prenotazioni si generano co
 (stagionalità, fine settimana, eventi, anticipo di prenotazione diverso per canale, cancellazioni più frequenti sui
 portali), così DynaPrice e il controllo di gestione hanno numeri credibili su cui lavorare.
 """
+from academy import oggi_lavoro, academy_attiva
 import random
 from datetime import date, datetime, time, timedelta
 
@@ -42,7 +43,7 @@ def pasqua(anno):
     return date(anno, mese, giorno)
 
 
-def struttura_iniziale(nome='', completa=False):
+def struttura_iniziale(nome='', completa=False, commit=True):
     """Base per un cliente nuovo: parametri, piani tariffari e canali. Camere e tipologie le inserisce lui.
     Con `completa` aggiunge solo i piani e i canali di base che mancano (serve alla demo)."""
     if PianoTariffario.query.first() and not completa:
@@ -58,7 +59,10 @@ def struttura_iniziale(nome='', completa=False):
     for n, t, c, col in CANALI_BASE:
         if n not in nomi:
             db.session.add(Canale(nome=n, tipo=t, commissione_pct=c, colore=col))
-    db.session.commit()
+    if commit:
+        db.session.commit()
+    else:
+        db.session.flush()
 
 
 def _stagioni(anno):
@@ -108,20 +112,23 @@ def _scegli(rnd, pesi):
     return rnd.choices([k for k, _ in pesi], weights=[w for _, w in pesi])[0]
 
 
-def carica_demo(oggi=None, seme=7):
+def carica_demo(oggi=None, seme=7, commit=True, utenti_demo=True):
     """Carica l'hotel dimostrativo nello spazio corrente, se l'archivio è vuoto (una volta sola)."""
     if db.engine.dialect.name == 'postgresql':   # due processi all'avvio: uno solo carica
         from sqlalchemy import text
         db.session.execute(text('SELECT pg_advisory_xact_lock(424242)'))
     if TipoCamera.query.first() or Prenotazione.query.first() or Impostazione.leggi('demo_eliminati'):
-        db.session.commit()
+        if commit:
+            db.session.commit()
         return False
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     rnd = random.Random(seme)
+    accademia = academy_attiva()
+    acquisizioni = []
     for k, v in [('nome_struttura', NOME_DEMO), ('categoria', '3 stelle'), ('comune', 'Firenze'), ('tassa_importo', '6'),
                  ('tassa_max_notti', '7'), ('tassa_eta_esenti', '11'), ('margine_minimo', '25'), ('demo', '1')]:
         Impostazione.scrivi(k, v)
-    struttura_iniziale(completa=True)
+    struttura_iniziale(completa=True, commit=commit)
     piani = {p.codice: p for p in PianoTariffario.query.all()}
     if not Canale.query.filter_by(nome='Agenzie e tour operator').first():
         db.session.add(Canale(nome='Agenzie e tour operator', tipo='agenzia', commissione_pct=22, colore='#862e9c'))
@@ -221,7 +228,7 @@ def carica_demo(oggi=None, seme=7):
             n_codice[anno] = n_codice.get(anno, 0) + 1
             creato_dt = datetime.combine(creato, time(rnd.randint(8, 22), rnd.randint(0, 59)))
             p = Prenotazione(codice=f'H{anno}-{n_codice[anno]:05d}', ospite=ospite, arrivo=d, partenza=partenza, adulti=adulti, bambini=bambini,
-                             tipo_id=tipo.id, piano_id=piano.id, canale_id=canale.id, creato_il=creato_dt,
+                             tipo_id=tipo.id, piano_id=piano.id, canale_id=canale.id, creato_il=datetime.utcnow() if accademia else creato_dt,
                              rif_canale=f'{rnd.randint(10 ** 9, 10 ** 10 - 1)}' if canale.tipo == 'ota' else '')
             for i in range(notti):
                 pr, col = prezzo_notte(tipo, piano, d + timedelta(days=i), adulti, bambini, stagioni, {})
@@ -261,6 +268,8 @@ def carica_demo(oggi=None, seme=7):
                     if canale.tipo == 'diretto' and canale.commissione_pct == 0 and d > oggi + timedelta(days=5) and rnd.random() < 0.12:
                         p.stato, p.opzione_fino = 'opzione', oggi + timedelta(days=rnd.randint(1, 3))
             db.session.add(p)
+            if accademia:
+                acquisizioni.append((p, creato))
             # extra, pagamenti, alloggiati
             if p.stato in ('partita', 'in_casa'):
                 fino = min(partenza, oggi + timedelta(days=1))
@@ -299,6 +308,10 @@ def carica_demo(oggi=None, seme=7):
                                                    data_nascita=date(oggi.year - (rr.randint(3, 10) if bimbo else rr.randint(25, 60)), 5, 10),
                                                    cittadinanza=ospite.cittadinanza, stato_nascita=ospite.paese))
         d += timedelta(days=1)
+    if accademia:
+        from models import AcquisizioneAcademy
+        db.session.flush()
+        db.session.add_all(AcquisizioneAcademy(prenotazione_id=p.id, giorno=giorno) for p, giorno in acquisizioni)
     # Solo sui nuovi dati dimostrativi: residenza distinta dalla cittadinanza.
     db.session.flush()
     from adempimenti_lab import compila_codici_demo
@@ -321,8 +334,12 @@ def carica_demo(oggi=None, seme=7):
     from capacita import registra_demo
     prima = db.session.query(db.func.min(NotteVenduta.data)).scalar() or oggi
     registra_demo(prima, oggi)
-    _utenti_demo()
-    db.session.commit()
+    if utenti_demo:
+        _utenti_demo()
+    if commit:
+        db.session.commit()
+    else:
+        db.session.flush()
     return True
 
 

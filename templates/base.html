@@ -45,6 +45,7 @@
 </nav>
 {% if fuori_spazio %}<div class="fuori">Stai lavorando nello spazio <b>{{ spazio.nome }}</b> per assistenza · <a href="/spazi/torna">torna al tuo spazio</a></div>{% endif %}
 <main>
+{% if pms_academy %}<div class="banner"><b>Academy · SIMULAZIONE – NESSUN VALORE FISCALE</b> — Data di lavoro: {{ data_lavoro|dt }} · Nessun invio esterno.</div>{% endif %}
 {% if avviso_spazio %}<div class="banner {{ avviso_spazio[0] }}">{{ avviso_spazio[1] }}</div>{% endif %}
 {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="banner {{ 'err' if cat == 'err' else 'ok' if cat == 'ok' else '' }}">{{ m }}</div>{% endfor %}{% endwith %}
 {% block corpo %}{% endblock %}

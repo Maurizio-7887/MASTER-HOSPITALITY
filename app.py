@@ -1,5 +1,6 @@
 """MASTER HOSPITALITY — gestionale per hotel e B&B: prenotazioni e planner, front office, housekeeping,
 DynaPrice (revenue management con previsione e prezzo dinamico a margine garantito) e controllo di gestione."""
+from academy import oggi_lavoro, academy_attiva, esterno_consentito
 from datetime import date, timedelta
 import os
 
@@ -97,7 +98,7 @@ def create_app(config=None):
             from corso import attivo
             from hotel import par
             nome, corso_attivo = par('nome_struttura'), attivo()
-        return {'oggi': date.today().isoformat(), 'nome_struttura': nome, 'corso_attivo': corso_attivo}
+        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_attiva(), 'esterno_consentito': esterno_consentito()}
 
     return app
 

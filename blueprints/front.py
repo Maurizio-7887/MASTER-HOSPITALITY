@@ -1,5 +1,6 @@
 """Front office: la giornata, il planner delle camere, prenotazioni, scheda e conto, ospiti, housekeeping,
 alloggiati e imposta di soggiorno."""
+from academy import oggi_lavoro, academy_attiva, aiuto_colleghi, avanza_giornata
 from datetime import date, datetime, timedelta
 import secrets
 from sqlalchemy.exc import IntegrityError
@@ -39,9 +40,10 @@ def _tutor():
 
 # ---------------- la giornata ----------------
 
-def _solo_allievo():
+def _solo_allievo(anche_academy=False):
     from corso import attivo
-    if (not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo()
+    percorso = anche_academy if academy_attiva() else attivo()
+    if (not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not percorso
             or g.utente.ruolo != 'admin' or g.utente.gestore):
         abort(403)
 
@@ -64,9 +66,13 @@ def aggiorna_hotel():
 @bp.route('/oggi/colleghi', methods=['POST'])
 def colleghi():
     """I colleghi completano arrivi e partenze dimostrativi di oggi: solo dopo che l'allievo ha imparato a farli."""
-    _solo_allievo()
+    _solo_allievo(anche_academy=True)
     from corso import _int
-    if _int('tutor_max') < 15:
+    if academy_attiva():
+        if not aiuto_colleghi():
+            flash('Prima registra tu almeno un check-in e un check-out, poi i colleghi potranno aiutarti.', 'err')
+            return redirect(url_for('front.cruscotto'))
+    elif _int('tutor_max') < 15:
         flash('Prima impara tu: completa la lezione 4 (check-in, conto e check-out), poi i colleghi potranno aiutarti.', 'err')
         return redirect(url_for('front.cruscotto'))
     if not request.form.get('conferma'):
@@ -92,7 +98,10 @@ def chiusura_giornata():
     if not _csrf() or not g.get('spazio') or g.spazio.tipo not in ('formazione','demo') or g.utente.ruolo!='admin':
         abort(403)
     h.blocca_spazio()
-    oggi=date.today()
+    oggi=oggi_lavoro()
+    if academy_attiva() and (g.utente.gestore or request.form.get('giorno') != oggi.isoformat()):
+        flash('Giornata già chiusa oppure modulo non aggiornato. Ricarica la pagina.', 'err')
+        return redirect(url_for('front.cruscotto'))
     from models import TurnoCassaLab
     turno_cassa = TurnoCassaLab.query.filter_by(giorno=oggi).first()
     if turno_cassa and not turno_cassa.snapshot:
@@ -108,8 +117,14 @@ def chiusura_giornata():
     else:
         from cassa_avanzata import totali_metodi
         from fotografia_giornata import fotografia
-        db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps(fotografia(oggi, totali_metodi(oggi)))))
-        db.session.commit()
+        try:
+            db.session.add(ChiusuraGiornataLab(giorno=oggi,snapshot=json.dumps(fotografia(oggi, totali_metodi(oggi)))))
+            avanza_giornata(oggi)
+            db.session.commit()
+        except (ValueError, IntegrityError):
+            db.session.rollback()
+            flash('Giornata già chiusa oppure modulo non aggiornato.', 'err')
+            return redirect(url_for('front.cruscotto'))
         flash('Chiusura della giornata LAB registrata: nessun invio o registrazione contabile reale.', 'ok')
         _tutor()
     return redirect(url_for('front.cruscotto'))
@@ -117,7 +132,7 @@ def chiusura_giornata():
 
 @bp.route('/oggi')
 def cruscotto():
-    oggi = date.today()
+    oggi = oggi_lavoro()
     if h.scadi_opzioni(oggi):
         db.session.commit()
     arrivi = Prenotazione.query.filter(Prenotazione.arrivo == oggi, Prenotazione.stato == 'confermata').order_by(Prenotazione.id).all()
@@ -135,8 +150,14 @@ def cruscotto():
         prossimi.append({'data': d, 'venduto': v, 'totale': t, 'occ': v / t if t else 0})
     from controllo import analisi
     mese = analisi(oggi.replace(day=1), oggi + timedelta(days=1))['kpi'] if totale else None
-    nuove = Prenotazione.query.filter(Prenotazione.creato_il >= datetime.combine(oggi - timedelta(days=1), datetime.min.time()),
-                                      Prenotazione.stato != 'preventivo').order_by(Prenotazione.creato_il.desc()).limit(8).all()
+    if academy_attiva():
+        from models import AcquisizioneAcademy
+        nuove = Prenotazione.query.join(AcquisizioneAcademy, AcquisizioneAcademy.prenotazione_id == Prenotazione.id).filter(
+            AcquisizioneAcademy.giorno.between(oggi - timedelta(days=1), oggi), Prenotazione.stato != 'preventivo'
+        ).order_by(AcquisizioneAcademy.giorno.desc(), Prenotazione.id.desc()).limit(8).all()
+    else:
+        nuove = Prenotazione.query.filter(Prenotazione.creato_il >= datetime.combine(oggi - timedelta(days=1), datetime.min.time()),
+                                          Prenotazione.stato != 'preventivo').order_by(Prenotazione.creato_il.desc()).limit(8).all()
     from corso import attivo, _int
     caso = ''
     if g.get('spazio') and g.spazio.tipo == 'formazione' and attivo():
@@ -148,7 +169,7 @@ def cruscotto():
     from models import ValutazioneCorso, ChiusuraGiornataLab
     valutazione=ValutazioneCorso.query.first() if g.get('spazio') and g.spazio.tipo=='formazione' else None
     chiusura=ChiusuraGiornataLab.query.filter_by(giorno=oggi).first()
-    return render_template('front/oggi.html', valutazione=valutazione, chiusura=chiusura, caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
+    return render_template('front/oggi.html', aiuto_colleghi=aiuto_colleghi(), valutazione=valutazione, chiusura=chiusura, caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
                            preventivi=preventivi, sporche=sporche, venduto=venduto, totale=totale, prossimi=prossimi, mese=mese,
                            nuove=nuove, oggi_d=oggi, vuoto=not TipoCamera.query.first())
 
@@ -160,7 +181,7 @@ def caso_didattico():
         abort(403)
     if not _csrf():
         return redirect(url_for('front.cruscotto'))
-    oggi = date.today()
+    oggi = oggi_lavoro()
     passo = _int('tutor_passo')
     if passo == 11:
         esistono = Prenotazione.query.filter_by(arrivo=oggi, stato='confermata').first()
@@ -209,12 +230,12 @@ def caso_didattico():
 
 @bp.route('/planner')
 def planner():
-    return render_template('front/planner.html', da=_data(request.args.get('da'), date.today() - timedelta(days=2)).isoformat())
+    return render_template('front/planner.html', da=_data(request.args.get('da'), oggi_lavoro() - timedelta(days=2)).isoformat())
 
 
 @bp.route('/api/planner')
 def api_planner():
-    da = _data(request.args.get('da'), date.today() - timedelta(days=2))
+    da = _data(request.args.get('da'), oggi_lavoro() - timedelta(days=2))
     n = max(7, min(62, request.args.get('giorni', type=int) or 21))
     a = da + timedelta(days=n)
     tipi = TipoCamera.query.order_by(TipoCamera.ordine, TipoCamera.id).all()
@@ -227,7 +248,7 @@ def api_planner():
         if p.stato in OCCUPANO:
             for d in h.giorni(max(p.arrivo, da), min(p.partenza, a)):
                 occ[d.isoformat()] += 1
-    return jsonify({'ok': True, 'da': da.isoformat(), 'giorni': n, 'oggi': date.today().isoformat(),
+    return jsonify({'ok': True, 'da': da.isoformat(), 'giorni': n, 'oggi': oggi_lavoro().isoformat(),
                     'tipi': [{'id': t.id, 'codice': t.codice, 'nome': t.nome} for t in tipi],
                     'camere': [{'id': c.id, 'numero': c.numero, 'tipo_id': c.tipo_id, 'tipo': c.tipo.codice, 'stato': c.stato} for c in camere],
                     'occupazione': occ, 'totale': len(h.camere_attive()),
@@ -354,7 +375,7 @@ def nuova():
         except (h.Errore, ValueError, KeyError, IntegrityError) as e:
             db.session.rollback()
             flash(str(e) if isinstance(e, h.Errore) else 'Controlla i dati inseriti', 'err')
-    oggi = date.today()
+    oggi = oggi_lavoro()
     arrivo = _data(f.get('arrivo'), oggi)
     dati = {'arrivo': arrivo.isoformat(), 'partenza': (_data(f.get('partenza')) or arrivo + timedelta(days=2)).isoformat(),
             'adulti': f.get('adulti') or 2, 'bambini': f.get('bambini') or 0, 'tipo_id': f.get('tipo_id', type=int),
@@ -396,7 +417,7 @@ def api_preventivo():
             contratto=trova(ContrattoAgenziaLab,ident)
             dal,al=date.fromisoformat(a['arrivo']),date.fromisoformat(a['partenza'])
             if contratto.tipo_id==a.get('tipo_id',type=int) and contratto.dal<=dal<al<=contratto.al:
-                disp=disponibilita_agenzia(ident,date.today())
+                disp=disponibilita_agenzia(ident,oggi_lavoro())
                 residuo=min(disp[d] for d in h.giorni(dal,al))
         except (ValueError,KeyError):
             pass
@@ -549,7 +570,7 @@ def scheda(pid):
     return render_template('front/scheda.html', p=p, c=c, formazione=formazione,
                            stati_storno=stati_storno, conto_congelato=conto_congelato, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
-                           rischio=risk, oggi_d=date.today(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
+                           rischio=risk, oggi_d=oggi_lavoro(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
 
 
 @bp.route('/prenotazioni/<int:pid>/conto')
@@ -635,7 +656,7 @@ def ospiti_csv():
 
 @bp.route('/housekeeping')
 def housekeeping():
-    oggi = date.today()
+    oggi = oggi_lavoro()
     camere = Camera.query.filter_by(attiva=True).order_by(Camera.piano, Camera.numero).all()
     in_casa = {p.camera_id: p for p in Prenotazione.query.filter(Prenotazione.stato == 'in_casa').all()}
     arrivi = {p.camera_id: p for p in Prenotazione.query.filter(Prenotazione.stato == 'confermata', Prenotazione.arrivo == oggi).all()}
@@ -685,7 +706,7 @@ def _pad(v, n):
 
 @bp.route('/alloggiati')
 def alloggiati():
-    d = _data(request.args.get('data'), date.today())
+    d = _data(request.args.get('data'), oggi_lavoro())
     from adempimenti_lab import schedine
     inizio=datetime.combine(d,datetime.min.time())
     fine=inizio+timedelta(days=1)
@@ -706,7 +727,7 @@ def alloggiati():
 
 @bp.route('/imposta-soggiorno')
 def imposta():
-    oggi = date.today()
+    oggi = oggi_lavoro()
     mese = request.args.get('mese') or oggi.strftime('%Y-%m')
     try:
         da = date.fromisoformat(mese + '-01')

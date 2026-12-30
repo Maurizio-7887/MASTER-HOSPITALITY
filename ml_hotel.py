@@ -1,6 +1,7 @@
 """Modello ML didattico: regressione ridge addestrata sulle occupazioni giornaliere dell'hotel.
 Nessun dato cliente inviato all'esterno. Fallback esplicito quando lo storico e' insufficiente.
 """
+from academy import oggi_lavoro
 from datetime import date, timedelta
 from models import Camera, NotteVenduta, Prenotazione, OCCUPANO, db
 
@@ -50,7 +51,7 @@ def _valida_temporalmente(values):
 
 
 def report(oggi=None, orizzonte=14):
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     orizzonte = max(1, min(90, int(orizzonte)))
     cap = Camera.query.filter_by(attiva=True).filter(Camera.stato != 'fuori_servizio').count()
     if not cap:

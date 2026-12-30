@@ -16,7 +16,7 @@ async function carica(da) {
   disegna();
 }
 function sposta(n) { carica(giornoDa(document.getElementById('pl-da').value, n)); }
-function vaiOggi() { carica(giornoDa(new Date().toISOString().slice(0, 10), -2)); }
+function vaiOggi() { if (D) carica(giornoDa(D.oggi, -2)); else carica(); }
 
 function disegna() {
   const el = document.getElementById('pl');

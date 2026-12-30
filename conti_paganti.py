@@ -210,7 +210,7 @@ def quadratura_finale(prenotazione_id):
 def chiudi_conti(prenotazione_id):
     """Emette prospetti individuali LAB, senza creare ricavi o incassi."""
     import json
-    from datetime import datetime
+    from academy import istante_lavoro
     from models import DocumentoPaganteLab, NotteVenduta, QuotaNotteLab
     from hotel import conto
     blocca_spazio()
@@ -255,7 +255,7 @@ def chiudi_conti(prenotazione_id):
             iva.append(dict(aliquota=str(aliquota), imponibile=netto, imposta=lordo-netto, lordo=lordo))
         snapshot = dict(saldo, righe=righe, iva=iva, prenotazione=p.id, avviso='SIMULAZIONE DIDATTICA - NON INVIARE')
         d = DocumentoPaganteLab(conto_id=c.id, numero=f'LAB-H3-{p.id}-{c.id}', snapshot=json.dumps(snapshot, ensure_ascii=False))
-        c.chiuso_il = datetime.utcnow()
+        c.chiuso_il = istante_lavoro()
         db.session.add(d)
         documenti.append(d)
     # Riconcilia l'imponibile per aliquota con il riepilogo fiscale PMS.

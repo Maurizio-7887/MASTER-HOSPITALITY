@@ -1,4 +1,5 @@
 """Front office avanzato: progressione separata dal corso storico."""
+from academy import oggi_lavoro
 from flask import Blueprint, render_template, request, abort, redirect, url_for, g
 from accesso import _csrf_ok
 from models import db, DocumentoLab, NotaCreditoLab, DettaglioCreditoLab, EsitoFiscaleLab, EvidenzaAvanzataLab
@@ -292,7 +293,7 @@ def gruppi():
             elif a=='collega':
                 collega_gruppo(ident,request.form.get('prenotazione',type=int))
             elif a=='conferma':
-                conferma_gruppo(ident,date.today())
+                conferma_gruppo(ident,oggi_lavoro())
             elif a=='rooming':
                 importa_rooming(ident,request.form.get('csv',''))
             elif a in ('checkin','checkout'):
@@ -333,7 +334,7 @@ def gruppi():
             db.session.rollback()
             errore=str(exc)
     gruppi=GruppoLab.query.order_by(GruppoLab.id.desc()).all()
-    return render_template('adempimenti/gruppi.html',gruppi=gruppi,oggi=date.today(),abilitato=abilitato,errore=errore,
+    return render_template('adempimenti/gruppi.html',gruppi=gruppi,oggi=oggi_lavoro(),abilitato=abilitato,errore=errore,
         prenotazioni=Prenotazione.query.filter_by(stato='confermata').all(),
         membri={x.id:prenotazioni_gruppo(x.id) for x in gruppi},
         conti={x.id:ripartizione_gruppo(x.id) for x in gruppi},
@@ -365,7 +366,7 @@ def agenzie():
                     date.fromisoformat(request.form['dal']),date.fromisoformat(request.form['al']),
                     int(request.form['quota']),int(request.form['release']),Decimal(request.form['pct']))
             elif a=='collega':
-                collega_agenzia(ident,request.form.get('prenotazione',type=int),date.today())
+                collega_agenzia(ident,request.form.get('prenotazione',type=int),oggi_lavoro())
             elif a=='verifica':
                 c=trova(ContrattoAgenziaLab,ident)
                 r=rendiconto_agenzia(ident)
@@ -408,7 +409,7 @@ def agenzie():
     contratti=ContrattoAgenziaLab.query.order_by(ContrattoAgenziaLab.id.desc()).all()
     return render_template('adempimenti/agenzie.html',contratti=contratti,tipi=TipoCamera.query.all(),
         prenotazioni=Prenotazione.query.filter_by(stato='confermata').all(),abilitato=abilitato,errore=errore,
-        disponibilita={c.id:disponibilita_agenzia(c.id,date.today()) for c in contratti},
+        disponibilita={c.id:disponibilita_agenzia(c.id,oggi_lavoro()) for c in contratti},
         rendiconti={c.id:rendiconto_agenzia(c.id) for c in contratti},
         associati={c.id:prenotazioni_agenzia(c.id) for c in contratti},
         tentativi=[dict(punti=t.punti,esiti=json.loads(t.esiti)) for t in TentativoH5Lab.query.filter_by(utente_id=g.utente.id).order_by(TentativoH5Lab.id.desc()).limit(20).all()])
@@ -488,8 +489,8 @@ def statistiche_h9():
     abilitato=not g.utente.gestore and g.utente.ruolo in ('admin','reception')
     errore=None
     righe=[]
-    dal=date.today()-timedelta(days=7)
-    al=date.today()
+    dal=oggi_lavoro()-timedelta(days=7)
+    al=oggi_lavoro()
     try:
         if request.args.get('download'):
             x=trova(ExportIstatLab,request.args.get('download',type=int))

@@ -11,6 +11,9 @@ import urllib.request
 
 
 def _invia(payload):
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return
     url = os.environ.get("CRM_WEBHOOK_URL", "").strip()
     if not url:
         return
@@ -28,6 +31,9 @@ def _invia(payload):
 
 
 def avvisa(nome, email, messaggio, fonte, categoria="richiesta_servizio", azienda="", telefono="", event_id="", sincrono=False):
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return
     payload = {"nome": (nome or email or "").strip(), "email": (email or "").strip(), "azienda": azienda or "",
                "telefono": telefono or "", "messaggio": messaggio, "fonte": fonte, "event_id": event_id[:120],
                "qualifica_ai": {"categoria": categoria, "motivo": fonte, "prospect": categoria in ("richiesta_servizio", "iscrizione_corso")}}

@@ -1,6 +1,7 @@
 """Channel Manager didattico bidirezionale: snapshot ARI e inbox OTA simulata.
 Nessuna chiamata a Booking/Expedia: per connettori reali servono accordi/API autorizzate.
 """
+from academy import oggi_lavoro
 from datetime import date, timedelta
 from flask import Blueprint, jsonify, request, render_template_string, g
 from models import Canale, PianoTariffario, Prenotazione, TipoCamera, Restrizione, Impostazione, db
@@ -33,7 +34,7 @@ def inventario():
     if not _admin():
         return jsonify({'ok':False,'error':'Ruolo non autorizzato'}),403
     try:
-        da = date.fromisoformat(request.args.get('da') or date.today().isoformat())
+        da = date.fromisoformat(request.args.get('da') or oggi_lavoro().isoformat())
         gg = int(request.args.get('giorni', 14))
         if gg < 1 or gg > 60:
             raise ValueError()
@@ -61,7 +62,7 @@ def prenotazione():
             return jsonify({'ok':True,'duplicato':True,'codice':esistente.codice,'id':esistente.id})
         arrivo=date.fromisoformat(body['arrivo'])
         partenza=date.fromisoformat(body['partenza'])
-        if arrivo < date.today() or partenza<=arrivo:
+        if arrivo < oggi_lavoro() or partenza<=arrivo:
             raise Errore('Date di soggiorno non valide')
         adulti=int(body.get('adulti',2))
         bambini=int(body.get('bambini',0))
@@ -114,7 +115,7 @@ def pagina():
     canali=Canale.query.filter_by(tipo='ota',attivo=True).all()
     tipi=TipoCamera.query.all()
     piani=PianoTariffario.query.filter_by(attivo=True).all()
-    return render_template_string(PAGINA, canali=canali,tipi=tipi,piani=piani,oggi=date.today().isoformat())
+    return render_template_string(PAGINA, canali=canali,tipi=tipi,piani=piani,oggi=oggi_lavoro().isoformat())
 
 PAGINA="""{% extends 'base.html' %}
 {% block titolo %}Channel Manager · MASTER HOSPITALITY{% endblock %}

@@ -1,4 +1,5 @@
 """Laboratorio istituzionale e fiscale: nessun canale esterno, solo dati di esercizio."""
+from academy import oggi_lavoro
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
@@ -109,7 +110,7 @@ def documento_valido(prenotazione_id):
 
 def statistiche(da, a, oggi=None, solo_schedine=False):
     """ISTAT laboratorio: arrivi effettivi e pernottamenti trascorsi, per residenza, non cittadinanza."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     out = defaultdict(lambda: [0,0])
     incompleti = []
     pren = Prenotazione.query.filter(Prenotazione.stato.in_(('in_casa','partita')),

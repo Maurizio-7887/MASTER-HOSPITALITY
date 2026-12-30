@@ -1,4 +1,5 @@
 """Laboratorio documenti, ISTAT e dichiarazione imposta. Nessuna comunicazione reale."""
+from academy import oggi_lavoro
 from datetime import date, timedelta, datetime
 import csv
 import io
@@ -24,7 +25,7 @@ def _csv(nome,headers,rows):
 
 @bp.route("/adempimenti")
 def pagina():
-    oggi=date.today()
+    oggi=oggi_lavoro()
     try:
         da=date.fromisoformat(request.args.get("mese",oggi.strftime("%Y-%m"))+"-01")
         anno=int(request.args.get("anno",da.year))
@@ -145,7 +146,7 @@ def documento(pid):
                     if det.aliquota == aliquota:
                         precedenti.append(dict(lordo=n.importo, imponibile=det.imponibile))
                 rip = ripartizione_credito(importo, aliquota, snap["iva"], precedenti)
-                nota = NotaCreditoLab(documento_id=valido.id, numero=f"{valido.numero}-NC{len(note)+1}", importo=importo, motivo=motivo)
+                nota = NotaCreditoLab(documento_id=valido.id, numero=f"{valido.numero}-NC{len(note)+1}", importo=importo, motivo=motivo, data=oggi_lavoro())
                 db.session.add(nota)
                 db.session.flush()
                 db.session.add(DettaglioCreditoLab(nota_id=nota.id, aliquota=rip["aliquota"], imponibile=rip["imponibile"], iva=rip["iva"]))
@@ -175,7 +176,7 @@ def documento(pid):
         elif not motivo:
             flash("Indica il motivo dell’annullo: chi controlla deve capire perché il documento non vale più.", "err")
         else:
-            db.session.add(RettificaDocumentoLab(documento_id=valido.id,motivo=motivo))
+            db.session.add(RettificaDocumentoLab(documento_id=valido.id,motivo=motivo,data=oggi_lavoro()))
             db.session.commit()
             flash(f"Documento {valido.numero} annullato e conservato. Ora il conto è sbloccato: correggilo, riporta il saldo a zero "
                   "e poi emetti il documento sostitutivo.", "ok")
@@ -218,7 +219,7 @@ def documento(pid):
             flash("Verifica il conto chiuso a saldo zero, le schedine di tutti gli ospiti e conferma la simulazione.", "err")
         else:
             numero="LAB-"+p.codice+(f"-R{len(catena)}" if catena else "")
-            db.session.add(DocumentoLab(prenotazione_id=p.id,numero=numero,data=date.today(),snapshot=json.dumps(s,ensure_ascii=False)))
+            db.session.add(DocumentoLab(prenotazione_id=p.id,numero=numero,data=oggi_lavoro(),snapshot=json.dumps(s,ensure_ascii=False)))
             try:
                 db.session.commit()
             except IntegrityError:      # stesso numero emesso da una richiesta simultanea: vale quello
