@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -92,13 +92,18 @@ def create_app(config=None):
 
     @app.context_processor
     def contesto():
-        from flask import g
+        from flask import g, request
         nome, corso_attivo = '', False
         if g.get('utente') is not None:
             from corso import attivo
             from hotel import par
             nome, corso_attivo = par('nome_struttura'), attivo()
-        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_attiva(), 'esterno_consentito': esterno_consentito()}
+        academy_on=academy_attiva()
+        guida_a=None
+        if academy_on and g.get('utente') and g.utente.ruolo in ('admin','reception') and not g.utente.gestore and request.blueprint not in ('academy_a','accesso','piattaforma','abbonamento'):
+            from academy_parte_a import guida
+            guida_a=guida(g.utente.id)
+        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a}
 
     return app
 
