@@ -232,3 +232,19 @@ def test_percorso_intero(app, scenario):
         assert set(progressi(uid))=={f'A{i:02}' for i in range(1,13)}
         assert oggi_lavoro()==g+timedelta(days=1)
         assert Impostazione.leggi('tutor_passo') is None
+
+def test_istruzioni_laboratori_non_contraddittorie(app,tenuta):
+    crea_spazio('Formazione storica','formazione',admin=('Allievo storico','storico','password-test'))
+    client=accedi(app.test_client(),'storico')
+    c=accedi(app.test_client(),'parte-a')
+    post(c,'/academy/parte-a/prepara')
+    for path,vecchio in [('manutenzione','135 euro di costo consuntivo'),
+                        ('pos','Registra due menu da 22 euro'),
+                        ('conti','Crea due intestatari fittizi, Azienda Demo e Ospite Demo'),
+                        ('gruppi','Alla partenza fai check-out collettivo')]:
+        url='/laboratorio-avanzato/'+path
+        assert vecchio in client.get(url).data.decode()
+        response=c.get(url)
+        assert response.status_code==200
+        assert vecchio not in response.data.decode(), path
+        assert 'Segui Virgilio Academy' in response.data.decode()

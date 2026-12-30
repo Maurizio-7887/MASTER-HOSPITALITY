@@ -403,7 +403,7 @@ def guida(uid, lezione=None):
               'Verifica che il nuovo stato sia salvato nel PMS e non solo selezionato nel menu.')
         link('Housekeeping','front.housekeeping')
     elif l.codice=='A08':
-        passi(f'Camera {usc.camera.numero if usc.camera else "—"}. Descrizione esatta: {TICKET}. Dal {fmt(g+timedelta(days=1))} al {fmt(g+timedelta(days=2))}. Assegnatario: Tecnico Demo. Priorità alta. Costo preventivato 120,00 €.',
+        passi(f'Camera {usc.camera.numero if usc.camera else "—"} (ID {usc.camera_id}). Descrizione esatta: {TICKET}. Dal {fmt(g+timedelta(days=1))} al {fmt(g+timedelta(days=2))}. Assegnatario: Tecnico Demo. Priorità alta. Costo preventivato 120,00 €.',
               'In Front office avanzato → Manutenzione crea l’intervento. Osserva gli eventuali conflitti prenotazioni segnalati; il tecnico completa il lavoro, perciò non occorre spostare soggiorni futuri.',
               'Chiudi l’intervento con costo consuntivo 95,00 €. Scostamento: −25,00 €, risparmio sul preventivo; verifica che sia Chiuso.')
         link('Manutenzione','laboratorio_avanzato.manutenzione')
