@@ -893,3 +893,61 @@ class QuotaBonificoH5Lab(PerSpazio, db.Model):
     movimento_id = db.Column(db.Integer, db.ForeignKey('movimenti_banca_h5_lab.id'), nullable=False)
     incasso_id = db.Column(db.Integer, db.ForeignKey('incassi_agenzia_lab.id'), nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id','incasso_id'),)
+
+
+# ---------------- Listino Academy (Parte B, solo tabelle additive) ----------------
+
+class StagioneAcademy(PerSpazio, db.Model):
+    __tablename__ = 'academy_stagioni_listino'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    dal = db.Column(db.Date, nullable=False)
+    al = db.Column(db.Date, nullable=False)  # inclusa
+    priorita = db.Column(db.Integer, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','nome'), db.CheckConstraint('al >= dal AND priorita BETWEEN 0 AND 999'),)
+
+
+class TariffaAcademy(PerSpazio, db.Model):
+    __tablename__ = 'academy_tariffe_listino'
+    id = db.Column(db.Integer, primary_key=True)
+    stagione_id = db.Column(db.Integer, db.ForeignKey('academy_stagioni_listino.id', ondelete='CASCADE'), nullable=False)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id', ondelete='CASCADE'), nullable=False)
+    piano_id = db.Column(db.Integer, db.ForeignKey('piani_tariffari.id', ondelete='CASCADE'), nullable=False)
+    prezzo = db.Column(db.Numeric(12,2), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','stagione_id','tipo_id','piano_id'), db.CheckConstraint('prezzo > 0'),)
+
+
+class ChiusuraPartenzaAcademy(PerSpazio, db.Model):
+    __tablename__ = 'academy_chiusure_partenza'
+    id = db.Column(db.Integer, primary_key=True)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id', ondelete='CASCADE'), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    chiusa = db.Column(db.Boolean, nullable=False, default=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id','tipo_id','data'),)
+
+
+class StopSaleCanaleAcademy(PerSpazio, db.Model):
+    __tablename__ = 'academy_stop_canale'
+    id = db.Column(db.Integer, primary_key=True)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id', ondelete='CASCADE'), nullable=False)
+    canale_id = db.Column(db.Integer, db.ForeignKey('canali.id', ondelete='CASCADE'), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    chiuso = db.Column(db.Boolean, nullable=False, default=True)
+    __table_args__ = (db.UniqueConstraint('spazio_id','tipo_id','canale_id','data'),)
+
+
+class CopiaTariffeAcademy(PerSpazio, db.Model):
+    __tablename__ = 'academy_copie_listino'
+    id = db.Column(db.Integer, primary_key=True)
+    origine_id = db.Column(db.Integer, db.ForeignKey('academy_stagioni_listino.id', ondelete='CASCADE'), nullable=False)
+    destinazione_id = db.Column(db.Integer, db.ForeignKey('academy_stagioni_listino.id', ondelete='CASCADE'), nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+class CasoAcademyB(PerSpazio, db.Model):
+    __tablename__ = 'academy_casi_b'
+    id = db.Column(db.Integer, primary_key=True)
+    dati = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_b'),)

@@ -1,7 +1,7 @@
 """Channel Manager didattico bidirezionale: snapshot ARI e inbox OTA simulata.
 Nessuna chiamata a Booking/Expedia: per connettori reali servono accordi/API autorizzate.
 """
-from academy import oggi_lavoro
+from academy import oggi_lavoro, academy_attiva
 from datetime import date, timedelta
 from flask import Blueprint, jsonify, request, render_template_string, g
 from models import Canale, PianoTariffario, Prenotazione, TipoCamera, Restrizione, Impostazione, db
@@ -12,21 +12,43 @@ bp = Blueprint('channel', __name__)
 def _admin():
     return g.utente.ruolo in ('admin', 'revenue')
 
-def snapshot(da, giorni=14):
+def snapshot(da, giorni=14, canale_id=None, piano_id=None):
     giorni = max(1, min(60, int(giorni)))
     tipi = TipoCamera.query.order_by(TipoCamera.ordine).all()
     regole = Restrizione.query.filter(Restrizione.data >= da, Restrizione.data < da + timedelta(days=giorni)).all()
+    from listino_academy import attivo, restrizioni as regole_academy
+    from models import ChiusuraPartenzaAcademy
+    from hotel import prezzo_notte
+    from servizi_h4_h9 import disponibilita_diretta
+    nuovo=attivo()
+    canale=Canale.query.filter_by(id=canale_id,attivo=True).first() if nuovo and canale_id is not None else None
+    piano=PianoTariffario.query.filter_by(id=piano_id,attivo=True).first() if nuovo and piano_id is not None else None
+    if nuovo:
+        if canale_id is not None and not canale or piano_id is not None and not piano:
+            raise ValueError('Canale o piano non disponibile nello spazio.')
+        piano=piano or PianoTariffario.query.filter_by(codice='RO',attivo=True).first()
     out=[]
     for i in range(giorni):
         d = da + timedelta(days=i)
         for t in tipi:
             disp = disponibili_per_notte(t.id, d, d+timedelta(days=1))[d]
             applicabili = [r for r in regole if r.data == d and (not r.tipo_id or r.tipo_id == t.id)]
-            out.append({'data':d.isoformat(), 'tipo_id':t.id, 'tipo':t.nome,
+            riga={'data':d.isoformat(), 'tipo_id':t.id, 'tipo':t.nome,
                         'disponibili':max(0,disp), 'prezzo':prezzo_camera(t,d),
                         'stop_sell':disp<=0 or any(r.chiuso for r in applicabili),
                         'chiuso_arrivo':any(r.chiuso_arrivo for r in applicabili),
-                        'min_notti':max([1] + [r.min_notti or 1 for r in applicabili])})
+                        'min_notti':max([1] + [r.min_notti or 1 for r in applicabili])}
+            if nuovo:
+                if piano:
+                    riga['prezzo']=prezzo_notte(t,piano,d,t.posti_base,0)[0]
+                    riga['piano_id']=piano.id
+                if canale:
+                    riga['canale_id']=canale.id
+                    if canale.tipo!='agenzia':
+                        riga['disponibili']=disponibilita_diretta(t.id,d,d+timedelta(days=1),oggi_lavoro())[d]['vendibili']
+                    riga['stop_sell']=riga['stop_sell'] or riga['disponibili']<=0 or bool(regole_academy(t.id,d,d+timedelta(days=1),True,canale.id))
+                riga['chiuso_partenza']=bool(ChiusuraPartenzaAcademy.query.filter_by(tipo_id=t.id,data=d,chiusa=True).first())
+            out.append(riga)
     return out
 
 @bp.route('/api/channel-manager/inventario')
@@ -40,7 +62,11 @@ def inventario():
             raise ValueError()
     except ValueError:
         return jsonify({'ok':False,'error':'Date o giorni non validi'}),400
-    return jsonify({'ok':True,'modalita':'simulazione', 'righe':snapshot(da,gg)})
+    try:
+        righe=snapshot(da,gg,request.args.get('canale_id',type=int),request.args.get('piano_id',type=int))
+    except ValueError as exc:
+        return jsonify({'ok':False,'error':str(exc)}),400
+    return jsonify({'ok':True,'modalita':'simulazione', 'righe':righe})
 
 @bp.route('/api/channel-manager/prenotazione', methods=['POST'])
 def prenotazione():
@@ -75,7 +101,8 @@ def prenotazione():
                               'email':str(body.get('email') or '')})
         p=crea_prenotazione(ospite,tipo.id,piano.id,canale.id,arrivo,partenza,adulti,bambini,
                            stato='confermata',rif_canale=ref,note='Importata dal Channel Manager simulato')
-        Impostazione.scrivi('corso_ota_importazioni', str(int(Impostazione.leggi('corso_ota_importazioni') or '0') + 1))
+        if not academy_attiva():
+            Impostazione.scrivi('corso_ota_importazioni', str(int(Impostazione.leggi('corso_ota_importazioni') or '0') + 1))
         db.session.commit()
         from corso import controlla_dopo_operazione
         controlla_dopo_operazione()
@@ -99,7 +126,8 @@ def cancellazione():
         if p.stato=='cancellata':
             return jsonify({'ok':True,'duplicato':True,'codice':p.codice})
         cancella(p)
-        Impostazione.scrivi('corso_ota_cancellazioni', str(int(Impostazione.leggi('corso_ota_cancellazioni') or '0') + 1))
+        if not academy_attiva():
+            Impostazione.scrivi('corso_ota_cancellazioni', str(int(Impostazione.leggi('corso_ota_cancellazioni') or '0') + 1))
         db.session.commit()
         from corso import controlla_dopo_operazione
         controlla_dopo_operazione()
@@ -115,26 +143,29 @@ def pagina():
     canali=Canale.query.filter_by(tipo='ota',attivo=True).all()
     tipi=TipoCamera.query.all()
     piani=PianoTariffario.query.filter_by(attivo=True).all()
-    return render_template_string(PAGINA, canali=canali,tipi=tipi,piani=piani,oggi=oggi_lavoro().isoformat())
+    from listino_academy import attivo
+    return render_template_string(PAGINA, canali=canali,tipi=tipi,piani=piani,oggi=oggi_lavoro().isoformat(),
+        listino_b=attivo(), canali_ari=Canale.query.filter_by(attivo=True).all() if attivo() else [],
+        dati=request.args)
 
 PAGINA="""{% extends 'base.html' %}
 {% block titolo %}Channel Manager · MASTER HOSPITALITY{% endblock %}
 {% block corpo %}
 <h1>Channel Manager · Laboratorio OTA</h1><p><b>SIMULAZIONE DIDATTICA</b> — nessun collegamento reale a Booking.com o Expedia. I cambiamenti alle prenotazioni aggiornano il PMS e la disponibilità.</p>
 <p><a href="/oggi">← Torna al gestionale</a> · <a href="/ota-lab">OTA Lab (invio e timeout)</a> · <a href="/revenue">DynaPrice</a> · <a href="/revenue/ml">Machine Learning</a></p>
-<section class="card"><h2>1. Disponibilità e tariffe ARI</h2><label>Dal <input type="date" id="da" value="{{oggi}}"></label><button onclick="aggiorna()">Sincronizza simulazione</button><div class="scroll"><table><thead><tr><th>Data</th><th>Camera</th><th>Disponibili</th><th>Tariffa €</th><th>Vendita</th><th>Arrivi</th><th>Min. notti</th></tr></thead><tbody id="righe"></tbody></table></div></section>
+<section class="card"><h2>1. Disponibilità e tariffe ARI</h2><label>Dal <input type="date" id="da" value="{{dati.get('da',oggi)}}"></label>{% if listino_b %}<label>Canale ARI <select id="ari-canale">{% for c in canali_ari %}<option value="{{c.id}}" {{'selected' if dati.get('canale_id',type=int)==c.id}}>{{c.nome}}</option>{% endfor %}</select></label><label>Piano ARI <select id="ari-piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if dati.get('piano_id',type=int)==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>{% endif %}<button onclick="aggiorna()">Sincronizza simulazione</button><div class="scroll"><table><thead><tr><th>Data</th><th>Camera</th><th>Disponibili</th><th>Tariffa €</th><th>Vendita</th><th>Arrivi</th>{% if listino_b %}<th>Partenze</th>{% endif %}<th>Min. notti</th></tr></thead><tbody id="righe"></tbody></table></div></section>
 <section class="card"><h2>2. Ricevi una prenotazione OTA simulata</h2>
 <p>Le commissioni sono definite in Struttura → Canali. Ripetere lo stesso riferimento non crea duplicati.</p>
-<label>Canale <select id="canale">{% for c in canali %}<option value="{{c.id}}">{{c.nome}}</option>{% endfor %}</select></label>
-<label>Camera <select id="tipo">{% for t in tipi %}<option value="{{t.id}}">{{t.nome}}</option>{% endfor %}</select></label>
-<label>Piano <select id="piano">{% for p in piani %}<option value="{{p.id}}">{{p.nome}}</option>{% endfor %}</select></label>
-<label>Arrivo <input type="date" id="arrivo" value="{{oggi}}"></label>
-<label>Partenza <input type="date" id="partenza"></label>
-<label>Rif. OTA <input id="ref" placeholder="OTA-10001"></label>
-<label>Cognome <input id="cognome" placeholder="Rossi"></label>
-<label>Nome <input id="nome" placeholder="Mario"></label>
+<label>Canale <select id="canale">{% for c in canali %}<option value="{{c.id}}" {{'selected' if dati.get('canale_id',type=int)==c.id}}>{{c.nome}}</option>{% endfor %}</select></label>
+<label>Camera <select id="tipo">{% for t in tipi %}<option value="{{t.id}}" {{'selected' if dati.get('tipo_id',type=int)==t.id}}>{{t.nome}}</option>{% endfor %}</select></label>
+<label>Piano <select id="piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if dati.get('piano_id',type=int)==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>
+<label>Arrivo <input type="date" id="arrivo" value="{{dati.get('arrivo',oggi)}}"></label>
+<label>Partenza <input type="date" id="partenza" value="{{dati.get('partenza','')}}"></label>
+<label>Rif. OTA <input id="ref" placeholder="OTA-10001" value="{{dati.get('riferimento','')}}"></label>
+<label>Cognome <input id="cognome" placeholder="Rossi" value="{{dati.get('cognome','')}}"></label>
+<label>Nome <input id="nome" placeholder="Mario" value="{{dati.get('nome','')}}"></label>
 <button onclick="invia(false)">Importa prenotazione</button><button onclick="invia(true)">Ricevi cancellazione OTA</button><p id="msg" role="status"></p></section>
 <script>
-async function aggiorna(){let r=await fetch('/api/channel-manager/inventario?da='+encodeURIComponent(document.querySelector('#da').value));let j=await r.json();let tbody=document.querySelector('#righe');tbody.replaceChildren();for(let x of (j.righe||[])){let tr=document.createElement('tr');for(let v of [x.data,x.tipo,x.disponibili,x.prezzo,x.stop_sell?'STOP SELL':'Aperta',x.chiuso_arrivo?'Chiusi':'Aperti',x.min_notti]){let td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);}tbody.appendChild(tr);}}
+async function aggiorna(){let q=new URLSearchParams({da:document.querySelector('#da').value});if(document.querySelector('#ari-canale')){q.set('canale_id',document.querySelector('#ari-canale').value);q.set('piano_id',document.querySelector('#ari-piano').value);}let r=await fetch('/api/channel-manager/inventario?'+q);let j=await r.json();let tbody=document.querySelector('#righe');tbody.replaceChildren();for(let x of (j.righe||[])){let tr=document.createElement('tr');for(let v of [x.data,x.tipo,x.disponibili,x.prezzo,x.stop_sell?'STOP SELL':'Aperta',x.chiuso_arrivo?'Chiusi':'Aperti',...(document.querySelector('#ari-canale')?[x.chiuso_partenza?'Chiuse':'Aperte']:[]),x.min_notti]){let td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);}tbody.appendChild(tr);}}
 async function invia(canc){let v=id=>document.getElementById(id).value;let b={canale_id:v('canale'),tipo_id:v('tipo'),piano_id:v('piano'),arrivo:v('arrivo'),partenza:v('partenza'),riferimento:v('ref'),cognome:v('cognome'),nome:v('nome')};let url=canc?'/api/channel-manager/cancella':'/api/channel-manager/prenotazione';let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let j=await r.json();document.querySelector('#msg').textContent=j.ok?(j.duplicato?'Evento già elaborato: ':'Registrato: ')+j.codice:(j.error||'Errore');aggiorna();if(j.ok) window.tutorDopoModifica();}
 aggiorna();</script>{% endblock %}"""
