@@ -108,15 +108,17 @@ def documento_valido(prenotazione_id):
     return next((d for d, annullo in reversed(documenti_di(prenotazione_id)) if annullo is None), None)
 
 
-def statistiche(da, a, oggi=None, solo_schedine=False):
+def statistiche(da, a, oggi=None, solo_schedine=False, prenotazioni_ids=None):
     """ISTAT laboratorio: arrivi effettivi e pernottamenti trascorsi, per residenza, non cittadinanza."""
     oggi = oggi or oggi_lavoro()
     out = defaultdict(lambda: [0,0])
     incompleti = []
     pren = Prenotazione.query.filter(Prenotazione.stato.in_(('in_casa','partita')),
                                      Prenotazione.checkin_il.is_not(None), Prenotazione.partenza > da,
-                                     Prenotazione.arrivo < a).all()
-    for p in pren:
+                                     Prenotazione.arrivo < a)
+    if prenotazioni_ids is not None:
+        pren=pren.filter(Prenotazione.id.in_(tuple(prenotazioni_ids)))
+    for p in pren.all():
         if solo_schedine and len(p.alloggiati) < p.persone:
             continue
         arr = p.checkin_il.date()
