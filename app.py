@@ -98,7 +98,7 @@ def create_app(config=None):
             from corso import attivo
             from hotel import par
             nome, corso_attivo = par('nome_struttura'), attivo()
-        return {'oggi': oggi_lavoro().isoformat(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_attiva(), 'esterno_consentito': esterno_consentito()}
+        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_attiva(), 'esterno_consentito': esterno_consentito()}
 
     return app
 

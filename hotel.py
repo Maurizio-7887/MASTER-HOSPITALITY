@@ -311,7 +311,10 @@ def prepara_spostamento(p, camera_id=None, arrivo=None):
         raise Errore('Ospite già in casa: si può cambiare solo la camera')
     nuova_partenza = nuovo_arrivo + timedelta(days=p.notti)
     tipo_dest = cam.tipo_id if cam else p.tipo_id
-    if cambio_data or tipo_dest != p.tipo_id:
+    if tipo_dest != p.tipo_id and p.persone > cam.tipo.posti_max:
+        raise Errore(f'{cam.tipo.nome}: massimo {cam.tipo.posti_max} persone, il soggiorno ne ha {p.persone}')
+    # Le regole di vendita non valgono per chi è già in casa: il cambio camera deve restare possibile.
+    if p.stato != 'in_casa' and (cambio_data or tipo_dest != p.tipo_id):
         verifica_restrizioni(tipo_dest, nuovo_arrivo, nuova_partenza)
     if cam and cam not in camere_libere(None, nuovo_arrivo, nuova_partenza, p.id):
         raise Errore(f'La camera {cam.numero} è occupata in quelle date')
@@ -485,6 +488,8 @@ def check_in(p, oggi=None):
     if len(p.alloggiati) < p.persone:
         raise Errore(f'Registrati {len(p.alloggiati)} alloggiati su {p.persone} persone')
     p.stato, p.checkin_il = 'in_casa', istante_lavoro(oggi)
+    if academy_attiva():
+        Impostazione.scrivi('academy_checkin', '1')
 
 
 def cambia_durata_in_casa(p, partenza, oggi=None):
@@ -535,6 +540,8 @@ def check_out(p, forza=False):
     blocca_spazio()
     verifica_checkout(p, forza)
     p.stato, p.checkout_il = 'partita', istante_lavoro()
+    if academy_attiva():
+        Impostazione.scrivi('academy_checkout', '1')
     if p.camera:
         p.camera.stato = 'sporca'
 

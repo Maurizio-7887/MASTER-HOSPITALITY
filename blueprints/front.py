@@ -1,6 +1,6 @@
 """Front office: la giornata, il planner delle camere, prenotazioni, scheda e conto, ospiti, housekeeping,
 alloggiati e imposta di soggiorno."""
-from academy import oggi_lavoro, academy_attiva, avanza_giornata
+from academy import oggi_lavoro, academy_attiva, aiuto_colleghi, avanza_giornata
 from datetime import date, datetime, timedelta
 import secrets
 from sqlalchemy.exc import IntegrityError
@@ -40,9 +40,10 @@ def _tutor():
 
 # ---------------- la giornata ----------------
 
-def _solo_allievo():
+def _solo_allievo(anche_academy=False):
     from corso import attivo
-    if (not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not attivo() or academy_attiva()
+    percorso = anche_academy if academy_attiva() else attivo()
+    if (not _csrf() or not g.get('spazio') or g.spazio.tipo != 'formazione' or not percorso
             or g.utente.ruolo != 'admin' or g.utente.gestore):
         abort(403)
 
@@ -65,9 +66,13 @@ def aggiorna_hotel():
 @bp.route('/oggi/colleghi', methods=['POST'])
 def colleghi():
     """I colleghi completano arrivi e partenze dimostrativi di oggi: solo dopo che l'allievo ha imparato a farli."""
-    _solo_allievo()
+    _solo_allievo(anche_academy=True)
     from corso import _int
-    if _int('tutor_max') < 15:
+    if academy_attiva():
+        if not aiuto_colleghi():
+            flash('Prima registra tu almeno un check-in e un check-out, poi i colleghi potranno aiutarti.', 'err')
+            return redirect(url_for('front.cruscotto'))
+    elif _int('tutor_max') < 15:
         flash('Prima impara tu: completa la lezione 4 (check-in, conto e check-out), poi i colleghi potranno aiutarti.', 'err')
         return redirect(url_for('front.cruscotto'))
     if not request.form.get('conferma'):
@@ -164,7 +169,7 @@ def cruscotto():
     from models import ValutazioneCorso, ChiusuraGiornataLab
     valutazione=ValutazioneCorso.query.first() if g.get('spazio') and g.spazio.tipo=='formazione' else None
     chiusura=ChiusuraGiornataLab.query.filter_by(giorno=oggi).first()
-    return render_template('front/oggi.html', valutazione=valutazione, chiusura=chiusura, caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
+    return render_template('front/oggi.html', aiuto_colleghi=aiuto_colleghi(), valutazione=valutazione, chiusura=chiusura, caso_didattico=caso, arrivi=arrivi, partenze=partenze, in_casa=in_casa, mancati=mancati, opzioni=opzioni,
                            preventivi=preventivi, sporche=sporche, venduto=venduto, totale=totale, prossimi=prossimi, mese=mese,
                            nuove=nuove, oggi_d=oggi, vuoto=not TipoCamera.query.first())
 

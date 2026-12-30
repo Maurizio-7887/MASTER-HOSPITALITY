@@ -4,13 +4,13 @@ I colleghi (simulati) completano le pratiche dimostrative rimaste in sospeso e l
 rimaste vuote, con la stessa stagionalità dell'hotel iniziale. Le prenotazioni inserite dall'allievo non si toccano:
 se sono in sospeso si elencano e le gestisce lui.
 """
-from academy import oggi_lavoro
+from academy import oggi_lavoro, academy_attiva
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 import random
 
 import hotel as h
-from models import (OCCUPANO, Addebito, Alloggiato, Camera, Canale, Evento, NotteVenduta, Ospite, PianoTariffario,
+from models import (OCCUPANO, Addebito, Alloggiato, Camera, Canale, Evento, Impostazione, NotteVenduta, Ospite, PianoTariffario,
                     Prenotazione, ResidenzaLab, Restrizione, Stagione, TariffaGiorno, db)
 
 PREFISSO = 'LAB-VITA-'
@@ -21,6 +21,8 @@ SOGLIA = 0.5          # si interviene solo dove l'occupazione è meno della met�
 
 def automatica(p):
     """Prenotazione dimostrativa: creata dai dati iniziali o da questo modulo, mai dall'allievo."""
+    if academy_attiva():      # in Academy contano solo i dati caricati con lo scenario
+        return p.id <= int(Impostazione.leggi('academy_demo_fino') or 0)
     return (p.rif_canale or '').startswith(PREFISSO) or (p.ospite.email or '').endswith('@example.com')
 
 
@@ -226,7 +228,6 @@ def riprendi(oggi=None):
     h.scadi_opzioni(oggi)
     fatti = completa_pratiche(oggi)
     # Una volta al giorno: ripremere il pulsante non aggiunge altri soggiorni.
-    from models import Impostazione
     fatti['nuovi'] = 0
     if Impostazione.leggi('vita_aggiornata') != oggi.isoformat():
         fatti['nuovi'] = riempi_vuoti(oggi)

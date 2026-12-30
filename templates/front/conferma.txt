@@ -1,4 +1,6 @@
-Oggetto: Conferma prenotazione {{ p.codice }} — {{ nome }}
+{% if pms_academy %}SIMULAZIONE – NESSUN VALORE FISCALE
+
+{% endif %}Oggetto: Conferma prenotazione {{ p.codice }} — {{ nome }}
 
 Gentile {{ p.ospite.nome or '' }} {{ p.ospite.cognome }},
 
