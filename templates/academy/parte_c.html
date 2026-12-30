@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block titolo %}Master Hospitality Academy · Parte C{% endblock %}
+{% block corpo %}
+<header class="academy-a-head"><div><p class="tu-lez">Master Hospitality Academy</p><h1>Parte C — Adempimenti fiscali e istituzionali</h1><p>6 lezioni operative, tutte senza valore fiscale o invio.</p></div><img src="{{url_for('static',filename='virgilio.webp')}}" alt="Virgilio" class="virgilio-avatar"></header>
+{% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
+<div class="academy-a-layout"><section class="card academy-a-index"><h2>Il tuo percorso</h2><progress max="6" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 6</strong> lezioni verificate</p>
+<ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}"><b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice and percorso.sbloccata else 'In attesa'}}</span></li>{% endfor %}</ol>
+<div class="academy-actions"><a class="btn sec" href="{{url_for('academy_b.pagina')}}">Parte B</a><a class="btn sec" href="{{url_for('academy_c.glossario')}}">Glossario</a><a class="btn sec" href="{{url_for('academy_c.direzione')}}">Parte D</a></div></section>
+<section class="card academy-a-content">
+{% if not percorso.sbloccata %}<h2>Completa prima le Parti A e B</h2><a class="btn" href="{{url_for('academy_b.pagina')}}">Continua Parte B</a>
+{% elif not percorso.pronto %}<h2>Prepara il caso fiscale</h2><p>Il laboratorio utilizza il conto Neri, il movimento POS A09 e la commissione B10. Non crea fatture reali.</p>{% if not utente.gestore %}<form method="post" action="{{url_for('academy_c.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia C01</button></form>{% endif %}
+{% elif percorso.lezione %}<div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>{% include 'academy/_guida_a.html' %}
+{% else %}<h2>Parte C completata</h2><p>30 lezioni operative A–C verificate. Consulta la Parte D e affronta le verifiche finali.</p><a class="btn sec" href="{{url_for('academy_c.fiscale')}}">Registro fiscale</a> <a class="btn sec" href="{{url_for('academy_c.direzione')}}">Parte D</a>
+<p>Quiz: {{'superato' if quiz and quiz.superata else 'da superare'}} · Prova finale: {{'superata' if prova and prova.superata else 'da superare'}}</p><a class="btn" href="{{url_for('academy_c.quiz')}}">Quiz finale</a>{% if quiz and quiz.superata %} <a class="btn" href="{{url_for('academy_c.prova')}}">Prova pratica finale</a>{% endif %}{% endif %}
+</section></div>
+{% endblock %}

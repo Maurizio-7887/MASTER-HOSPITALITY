@@ -1,0 +1,14 @@
+/* Parte A: stile proprio, caricato solo negli spazi Academy. */
+.academy-a-head{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#133e49;color:#fff;padding:22px;border-radius:12px;margin-bottom:12px}
+.academy-a-head .tu-lez{color:#e9c27f}.academy-a-head h1{margin:6px 0}.academy-a-head .virgilio-avatar{width:72px;height:72px;flex-shrink:0}
+.academy-a-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:14px;align-items:start}
+.academy-a-index progress{width:100%;accent-color:#287564}.academy-a-index ol{padding:0;list-style:none;margin:0}
+.academy-a-index li{padding:10px 8px;border-top:1px solid var(--line);font-size:14px}.academy-a-index li span{display:block;font-size:12px;color:var(--mute);margin-top:3px}
+.academy-a-index .fatto{border-left:3px solid #287564}.academy-a-index .corrente{border-left:3px solid #d5a252;background:#f8f2e7}
+.academy-lesson h2{margin-top:5px}.academy-steps{padding-left:22px;line-height:1.55}.academy-steps li{margin-bottom:10px}
+.academy-actions{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.academy-actions a{white-space:normal}.academy-check{border-top:1px solid var(--line);padding-top:12px}
+.academy-check input:not([type=hidden]){display:block;max-width:180px;margin-bottom:8px}.academy-lesson textarea{width:100%;font-family:monospace}
+#tutor.academy-tutor .tu-testa{position:sticky;top:0;z-index:2}#tutor.academy-tutor .academy-lesson h2{font-size:18px}#tutor.academy-tutor .academy-steps{font-size:13px}
+#tutor.academy-tutor .academy-actions{display:grid}#tutor.academy-tutor .academy-actions a{text-align:center}
+@media(max-width:1000px){.academy-a-layout{grid-template-columns:1fr}.academy-a-index{order:2}.academy-a-content{order:1}body.con-tutor #tutor.academy-tutor{height:42vh}}
+nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,255,.5)}

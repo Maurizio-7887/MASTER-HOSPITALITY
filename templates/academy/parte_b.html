@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block titolo %}Master Hospitality Academy · Parte B{% endblock %}
+{% block corpo %}
+<header class="academy-a-head"><div><p class="tu-lez">Master Hospitality Academy</p><h1>Parte B — Tariffe, Revenue e canali</h1><p>12 lezioni operative: configura il listino e verifica vendite e commissioni.</p></div><img src="{{url_for('static',filename='virgilio.webp')}}" alt="Virgilio" class="virgilio-avatar"></header>
+{% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
+<div class="academy-a-layout">
+  <section class="card academy-a-index"><h2>Il tuo percorso</h2><progress max="12" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 12</strong> lezioni verificate</p>
+  <ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}"><b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice and percorso.sbloccata else 'In attesa'}}</span></li>{% endfor %}</ol>
+  <a class="btn sec" href="{{url_for('academy_a.pagina')}}">Parte A</a></section>
+  <section class="card academy-a-content">
+  {% if not percorso.sbloccata %}<h2>Prima completa la Parte A</h2><p>Per affrontare il listino devi avere concluso A01–A12.</p><a class="btn" href="{{url_for('academy_a.pagina')}}">Continua Parte A</a>
+  {% elif not percorso.pronto %}<h2>Prepara il caso tariffario</h2><p>Il PMS sceglie un intervallo futuro libero e un portale estero sintetico. Attiva il nuovo listino e non modifica prezzi di prenotazioni già registrate.</p>
+  {% if not utente.gestore %}<form method="post" action="{{url_for('academy_b.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia B01</button></form>{% endif %}
+  {% elif not percorso.lezione %}<h2>Parte B completata</h2><p>Tutte le 12 lezioni sono state verificate nel PMS.</p><a class="btn" href="{{url_for('academy_c.pagina')}}">Continua Parte C</a> <a class="btn" href="{{url_for('academy_b.listino')}}">Apri listino</a>
+  {% else %}<div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>{% include 'academy/_guida_a.html' %}{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -107,7 +107,12 @@ def prezzo_camera(tipo, data, stagioni=None, tariffe=None):
 
 def prezzo_notte(tipo, piano, data, adulti, bambini=0, stagioni=None, tariffe=None):
     """(prezzo totale della notte, di cui colazione), IVA inclusa."""
-    base = prezzo_camera(tipo, data, stagioni, tariffe) * (1 + (piano.variazione_pct or 0) / 100)
+    from listino_academy import prezzo_listino
+    listino = prezzo_listino(tipo.id, piano.id, data)
+    giornaliero = ((tariffe.get((tipo.id,data)) is not None) if tariffe is not None else
+                   TariffaGiorno.query.filter_by(tipo_id=tipo.id,data=data).first() is not None) if listino is not None else False
+    base = (listino if listino is not None and not giornaliero else
+            prezzo_camera(tipo, data, stagioni, tariffe) * (1 + (piano.variazione_pct or 0) / 100))
     extra = max(0, adulti + bambini - tipo.posti_base) * (tipo.supplemento_persona or 0)
     colaz = (adulti + bambini) * (piano.prezzo_colazione or 0) if piano.colazione else 0
     return round(base + extra + colaz, 2), round(colaz, 2)
@@ -153,7 +158,7 @@ def camere_libere(tipo_id, arrivo, partenza, escludi_id=None):
     return [c for c in camere_attive(tipo_id) if c.id not in prese]
 
 
-def restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False):
+def restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False, canale_id=None):
     """Messaggi di blocco per il soggiorno (soggiorno minimo, chiuso all'arrivo, chiuso alla vendita)."""
     msg = []
     notti = (partenza - arrivo).days
@@ -166,11 +171,12 @@ def restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False):
             msg.append(f'{r.data.strftime("%d/%m")}: arrivi chiusi')
         if not solo_stop_sale and r.data == arrivo and (r.min_notti or 1) > notti:
             msg.append(f'arrivo il {r.data.strftime("%d/%m")}: soggiorno minimo {r.min_notti} notti')
-    return msg
+    from listino_academy import restrizioni as restrizioni_academy
+    return msg + restrizioni_academy(tipo_id,arrivo,partenza,solo_stop_sale,canale_id)
 
 
-def verifica_restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False):
-    msg = restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=solo_stop_sale)
+def verifica_restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False, canale_id=None):
+    msg = restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=solo_stop_sale, canale_id=canale_id)
     if msg:
         raise Errore('Restrizioni: ' + '; '.join(msg))
 
@@ -184,7 +190,7 @@ def spazio_formazione():
 
 # ---------------- preventivo e prenotazione ----------------
 
-def preventivo(tipo_id, piano_id, arrivo, partenza, adulti=2, bambini=0, escludi_id=None):
+def preventivo(tipo_id, piano_id, arrivo, partenza, adulti=2, bambini=0, escludi_id=None, canale_id=None):
     arrivo, partenza = _d(arrivo), _d(partenza)
     tipo, piano = db.session.get(TipoCamera, tipo_id), db.session.get(PianoTariffario, piano_id)
     if not tipo or not piano:
@@ -210,7 +216,7 @@ def preventivo(tipo_id, piano_id, arrivo, partenza, adulti=2, bambini=0, escludi
             'caparra': round(totale * (piano.caparra_pct or 0) / 100, 2),
             'disponibile': min(disp.values()) > 0, 'minimo_disponibili': min(disp.values()),
             'minimo_vendibili_diretti': min(r['vendibili'] for r in commerciale.values()),
-            'restrizioni': restrizioni(tipo.id, arrivo, partenza),
+            'restrizioni': restrizioni(tipo.id, arrivo, partenza, canale_id=canale_id),
             'tassa': tassa_stimata(adulti, len(notti)),
             'condizioni': condizioni(piano)}
 
@@ -242,7 +248,7 @@ def crea_prenotazione(ospite, tipo_id, piano_id, canale_id, arrivo, partenza, ad
         raise Errore('Scegli il canale di vendita')
     if contratto_agenzia_id is not None and (canale.tipo != 'agenzia' or stato != 'confermata'):
         raise Errore('Il contratto agenzia richiede una prenotazione confermata sul canale agenzia.')
-    q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini)
+    q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, canale_id=canale_id)
     if not forza and stato != 'preventivo':
         if not q['disponibile']:
             raise Errore('Nessuna camera disponibile di questa tipologia per tutte le notti')
@@ -315,7 +321,7 @@ def prepara_spostamento(p, camera_id=None, arrivo=None):
         raise Errore(f'{cam.tipo.nome}: massimo {cam.tipo.posti_max} persone, il soggiorno ne ha {p.persone}')
     # Le regole di vendita non valgono per chi è già in casa: il cambio camera deve restare possibile.
     if p.stato != 'in_casa' and (cambio_data or tipo_dest != p.tipo_id):
-        verifica_restrizioni(tipo_dest, nuovo_arrivo, nuova_partenza)
+        verifica_restrizioni(tipo_dest, nuovo_arrivo, nuova_partenza, canale_id=p.canale_id)
     if cam and cam not in camere_libere(None, nuovo_arrivo, nuova_partenza, p.id):
         raise Errore(f'La camera {cam.numero} è occupata in quelle date')
     if cambio_data or tipo_dest != p.tipo_id:
@@ -326,7 +332,7 @@ def prepara_spostamento(p, camera_id=None, arrivo=None):
         if min(disp.values()) <= 0:
             raise Errore('Nessuna disponibilità di quella tipologia nelle date scelte')
     q = preventivo(tipo_dest, p.piano_id, nuovo_arrivo, nuova_partenza,
-                   p.adulti, p.bambini, escludi_id=p.id) if cambio_data else None
+                   p.adulti, p.bambini, escludi_id=p.id, canale_id=p.canale_id) if cambio_data else None
     return cam, nuovo_arrivo, nuova_partenza, tipo_dest, q
 
 
@@ -425,7 +431,7 @@ def conferma(p):
     if p.stato not in ('preventivo', 'opzione'):
         raise Errore('Solo preventivi e opzioni si possono confermare')
     if p.stato == 'preventivo':
-        verifica_restrizioni(p.tipo_id, p.arrivo, p.partenza)
+        verifica_restrizioni(p.tipo_id, p.arrivo, p.partenza, canale_id=p.canale_id)
         verifica_vendita_diretta(p, p.tipo_id, p.arrivo, p.partenza)
         disp = disponibili_per_notte(p.tipo_id, p.arrivo, p.partenza, p.id)
         if min(disp.values()) <= 0:
@@ -505,7 +511,7 @@ def cambia_durata_in_casa(p, partenza, oggi=None):
         return p
     verifica_contratto_agenzia(p,p.tipo_id,p.arrivo,nuova,oggi)
     if nuova > p.partenza:
-        verifica_restrizioni(p.tipo_id, p.partenza, nuova, solo_stop_sale=True)
+        verifica_restrizioni(p.tipo_id, p.partenza, nuova, solo_stop_sale=True, canale_id=p.canale_id)
         blocca_spazio()
         verifica_vendita_diretta(p, p.tipo_id, p.partenza, nuova, oggi)
         if not p.camera or p.camera not in camere_libere(p.tipo_id, p.partenza, nuova, p.id):
@@ -651,10 +657,10 @@ def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=Fals
     if p.stato not in ('preventivo', 'opzione', 'confermata'):
         raise Errore('Si modificano solo preventivi, opzioni e prenotazioni confermate (per gli ospiti in casa: cambia camera dal planner)')
     verifica_contratto_agenzia(p,tipo_id,_d(arrivo),_d(partenza))
-    q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id)
+    q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id, canale_id=p.canale_id)
     cambia_soggiorno = tipo_id != p.tipo_id or _d(arrivo) != p.arrivo or _d(partenza) != p.partenza
     if cambia_soggiorno:
-        verifica_restrizioni(tipo_id, _d(arrivo), _d(partenza))
+        verifica_restrizioni(tipo_id, _d(arrivo), _d(partenza), canale_id=p.canale_id)
     if p.stato != 'preventivo' and not forza and cambia_soggiorno:
         verifica_vendita_diretta(p, tipo_id, _d(arrivo), _d(partenza))
     if p.stato != 'preventivo' and not forza and not q['disponibile']:

@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block titolo %}Glossario Academy{% endblock %}{% block corpo %}
+<header class="academy-a-head"><div><h1>Glossario operativo Hospitality</h1><p>Termini del PMS, Revenue, fiscalità e controllo di gestione.</p></div><a class="btn sec" href="{{url_for('academy_c.pagina')}}">Parte C</a></header><section class="card"><dl>{% for termine,definizione in voci %}<dt><b>{{termine}}</b></dt><dd>{{definizione}}</dd>{% endfor %}</dl></section>{% endblock %}

@@ -102,6 +102,10 @@ def chiusura_giornata():
     if academy_attiva() and (g.utente.gestore or request.form.get('giorno') != oggi.isoformat()):
         flash('Giornata già chiusa oppure modulo non aggiornato. Ricarica la pagina.', 'err')
         return redirect(url_for('front.cruscotto'))
+    from academy_parte_a import chiusura_consentita
+    if not chiusura_consentita(g.utente.id, oggi):
+        flash('Completa le verifiche Academy A01–A11 prima di chiudere la giornata.', 'err')
+        return redirect(url_for('front.cruscotto'))
     from models import TurnoCassaLab
     turno_cassa = TurnoCassaLab.query.filter_by(giorno=oggi).first()
     if turno_cassa and not turno_cassa.snapshot:
@@ -396,7 +400,7 @@ def api_preventivo():
     a = request.args
     try:
         q = h.preventivo(a.get('tipo_id', type=int), a.get('piano_id', type=int), a.get('arrivo'), a.get('partenza'),
-                         a.get('adulti', type=int) or 1, a.get('bambini', type=int) or 0, a.get('escludi', type=int))
+                         a.get('adulti', type=int) or 1, a.get('bambini', type=int) or 0, a.get('escludi', type=int), canale_id=a.get('canale_id',type=int))
     except h.Errore as e:
         return jsonify({'ok': False, 'error': str(e)})
     # disponibilità e prezzo di tutte le tipologie, per proporre alternative
@@ -404,7 +408,7 @@ def api_preventivo():
     for t in TipoCamera.query.order_by(TipoCamera.ordine).all():
         try:
             x = h.preventivo(t.id, a.get('piano_id', type=int), a.get('arrivo'), a.get('partenza'), a.get('adulti', type=int) or 1,
-                             a.get('bambini', type=int) or 0)
+                             a.get('bambini', type=int) or 0, canale_id=a.get('canale_id',type=int))
             alternative.append({'tipo_id': t.id, 'nome': t.nome, 'totale': x['totale'], 'disponibili': x['minimo_disponibili']})
         except h.Errore:
             continue

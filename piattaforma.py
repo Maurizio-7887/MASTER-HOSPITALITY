@@ -221,7 +221,25 @@ def docente():
             v=r['valutazione']
             w.writerow([safe(x) for x in (r['spazio'],', '.join(r['utenti']),r['massimo'],r['totale'],round(r['secondi']/60,1),v.voto if v else '',v.stato if v else '',v.commento if v else '')])
         return Response('\ufeff'+out.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename="hospitality_valutazioni.csv"'})
-    return render_template('piattaforma/docente.html', righe=righe)
+    from academy_docente import riepilogo
+    return render_template('piattaforma/docente.html', righe=righe, academy=riepilogo())
+
+
+@bp.route('/docente/academy-sblocca', methods=['POST'])
+def academy_sblocca():
+    """L'allievo che ha reso irrecuperabile una pratica del caso può proseguire: decide il docente, con motivo."""
+    from accesso import _csrf_ok
+    from academy_docente import sblocca
+    if not g.get('utente') or not g.utente.gestore or not _csrf_ok():
+        abort(403)
+    try:
+        sblocca(request.form.get('spazio_id', type=int), request.form.get('utente_id', type=int), request.form.get('codice', ''),
+                request.form.get('motivo'), g.utente.nome)
+        flash(f"Lezione {request.form.get('codice')} sbloccata.", 'ok')
+    except ValueError as e:
+        db.session.rollback()
+        flash(str(e), 'err')
+    return redirect(url_for('piattaforma.docente'))
 
 
 @bp.route('/spazi/torna')
