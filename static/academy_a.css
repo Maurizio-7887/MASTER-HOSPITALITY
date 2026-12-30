@@ -11,3 +11,4 @@
 #tutor.academy-tutor .tu-testa{position:sticky;top:0;z-index:2}#tutor.academy-tutor .academy-lesson h2{font-size:18px}#tutor.academy-tutor .academy-steps{font-size:13px}
 #tutor.academy-tutor .academy-actions{display:grid}#tutor.academy-tutor .academy-actions a{text-align:center}
 @media(max-width:1000px){.academy-a-layout{grid-template-columns:1fr}.academy-a-index{order:2}.academy-a-content{order:1}body.con-tutor #tutor.academy-tutor{height:42vh}}
+nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,255,.5)}

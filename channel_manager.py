@@ -84,6 +84,10 @@ def prenotazione():
         if not isinstance(body['riferimento'], str) or not 3 <= len(ref) <= 40:
             raise Errore('Riferimento OTA obbligatorio (3-40 caratteri)')
         esistente=Prenotazione.query.filter_by(canale_id=canale.id,rif_canale=ref).first()
+        if esistente and academy_attiva() and esistente.stato == 'cancellata':
+            # In Academy l'allievo deve poter ripetere l'importazione annullata per errore.
+            esistente = Prenotazione.query.filter(Prenotazione.canale_id==canale.id, Prenotazione.rif_canale==ref,
+                                                  Prenotazione.stato!='cancellata').first()
         if esistente:
             return jsonify({'ok':True,'duplicato':True,'codice':esistente.codice,'id':esistente.id})
         arrivo=date.fromisoformat(body['arrivo'])
@@ -146,19 +150,19 @@ def pagina():
     from listino_academy import attivo
     return render_template_string(PAGINA, canali=canali,tipi=tipi,piani=piani,oggi=oggi_lavoro().isoformat(),
         listino_b=attivo(), canali_ari=Canale.query.filter_by(attivo=True).all() if attivo() else [],
-        dati=request.args)
+        dati=request.args, scelti={k: request.args.get(k, type=int) for k in ('canale_id', 'tipo_id', 'piano_id')})
 
 PAGINA="""{% extends 'base.html' %}
 {% block titolo %}Channel Manager · MASTER HOSPITALITY{% endblock %}
 {% block corpo %}
 <h1>Channel Manager · Laboratorio OTA</h1><p><b>SIMULAZIONE DIDATTICA</b> — nessun collegamento reale a Booking.com o Expedia. I cambiamenti alle prenotazioni aggiornano il PMS e la disponibilità.</p>
 <p><a href="/oggi">← Torna al gestionale</a> · <a href="/ota-lab">OTA Lab (invio e timeout)</a> · <a href="/revenue">DynaPrice</a> · <a href="/revenue/ml">Machine Learning</a></p>
-<section class="card"><h2>1. Disponibilità e tariffe ARI</h2><label>Dal <input type="date" id="da" value="{{dati.get('da',oggi)}}"></label>{% if listino_b %}<label>Canale ARI <select id="ari-canale">{% for c in canali_ari %}<option value="{{c.id}}" {{'selected' if dati.get('canale_id',type=int)==c.id}}>{{c.nome}}</option>{% endfor %}</select></label><label>Piano ARI <select id="ari-piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if dati.get('piano_id',type=int)==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>{% endif %}<button onclick="aggiorna()">Sincronizza simulazione</button><div class="scroll"><table><thead><tr><th>Data</th><th>Camera</th><th>Disponibili</th><th>Tariffa €</th><th>Vendita</th><th>Arrivi</th>{% if listino_b %}<th>Partenze</th>{% endif %}<th>Min. notti</th></tr></thead><tbody id="righe"></tbody></table></div></section>
+<section class="card"><h2>1. Disponibilità e tariffe ARI</h2><label>Dal <input type="date" id="da" value="{{dati.get('da',oggi)}}"></label>{% if listino_b %}<label>Canale ARI <select id="ari-canale">{% for c in canali_ari %}<option value="{{c.id}}" {{'selected' if scelti.canale_id==c.id}}>{{c.nome}}</option>{% endfor %}</select></label><label>Piano ARI <select id="ari-piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if scelti.piano_id==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>{% endif %}<button onclick="aggiorna()">Sincronizza simulazione</button><div class="scroll"><table><thead><tr><th>Data</th><th>Camera</th><th>Disponibili</th><th>Tariffa €</th><th>Vendita</th><th>Arrivi</th>{% if listino_b %}<th>Partenze</th>{% endif %}<th>Min. notti</th></tr></thead><tbody id="righe"></tbody></table></div></section>
 <section class="card"><h2>2. Ricevi una prenotazione OTA simulata</h2>
 <p>Le commissioni sono definite in Struttura → Canali. Ripetere lo stesso riferimento non crea duplicati.</p>
-<label>Canale <select id="canale">{% for c in canali %}<option value="{{c.id}}" {{'selected' if dati.get('canale_id',type=int)==c.id}}>{{c.nome}}</option>{% endfor %}</select></label>
-<label>Camera <select id="tipo">{% for t in tipi %}<option value="{{t.id}}" {{'selected' if dati.get('tipo_id',type=int)==t.id}}>{{t.nome}}</option>{% endfor %}</select></label>
-<label>Piano <select id="piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if dati.get('piano_id',type=int)==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>
+<label>Canale <select id="canale">{% for c in canali %}<option value="{{c.id}}" {{'selected' if scelti.canale_id==c.id}}>{{c.nome}}</option>{% endfor %}</select></label>
+<label>Camera <select id="tipo">{% for t in tipi %}<option value="{{t.id}}" {{'selected' if scelti.tipo_id==t.id}}>{{t.nome}}</option>{% endfor %}</select></label>
+<label>Piano <select id="piano">{% for p in piani %}<option value="{{p.id}}" {{'selected' if scelti.piano_id==p.id}}>{{p.nome}}</option>{% endfor %}</select></label>
 <label>Arrivo <input type="date" id="arrivo" value="{{dati.get('arrivo',oggi)}}"></label>
 <label>Partenza <input type="date" id="partenza" value="{{dati.get('partenza','')}}"></label>
 <label>Rif. OTA <input id="ref" placeholder="OTA-10001" value="{{dati.get('riferimento','')}}"></label>
