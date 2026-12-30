@@ -951,3 +951,31 @@ class CasoAcademyB(PerSpazio, db.Model):
     dati = db.Column(db.Text, nullable=False)
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_b'),)
+
+
+# Parte C: registri didattici separati dal giornale fiscale e dai movimenti di cassa.
+class DocumentoAcademyC(PerSpazio, db.Model):
+    __tablename__ = 'academy_documenti_c'
+    id = db.Column(db.Integer, primary_key=True)
+    codice = db.Column(db.String(3), nullable=False)
+    numero = db.Column(db.String(40), nullable=False)
+    giorno = db.Column(db.Date, nullable=False)
+    snapshot = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id','codice'), db.UniqueConstraint('spazio_id','numero'),
+                      db.CheckConstraint("codice IN ('C01','C04','C05')"),)
+
+
+class ValutazioneAcademyC(PerSpazio, db.Model):
+    __tablename__ = 'academy_valutazioni_c'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id', ondelete='CASCADE'), nullable=False, index=True)
+    tipo = db.Column(db.String(8), nullable=False)
+    giorno = db.Column(db.Date, nullable=False)
+    punteggio = db.Column(db.Integer, nullable=False)
+    massimo = db.Column(db.Integer, nullable=False)
+    superata = db.Column(db.Boolean, nullable=False)
+    evidenza = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint("tipo IN ('quiz','prova')"),
+                      db.CheckConstraint('punteggio >= 0 AND punteggio <= massimo AND massimo > 0'),)

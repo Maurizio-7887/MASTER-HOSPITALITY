@@ -11,7 +11,7 @@
   {% if not percorso.sbloccata %}<h2>Prima completa la Parte A</h2><p>Per affrontare il listino devi avere concluso A01–A12.</p><a class="btn" href="{{url_for('academy_a.pagina')}}">Continua Parte A</a>
   {% elif not percorso.pronto %}<h2>Prepara il caso tariffario</h2><p>Il PMS sceglie un intervallo futuro libero e un portale estero sintetico. Attiva il nuovo listino e non modifica prezzi di prenotazioni già registrate.</p>
   {% if not utente.gestore %}<form method="post" action="{{url_for('academy_b.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia B01</button></form>{% endif %}
-  {% elif not percorso.lezione %}<h2>Parte B completata</h2><p>Tutte le 12 lezioni sono state verificate nel PMS.</p><a class="btn" href="{{url_for('academy_b.listino')}}">Apri listino</a>
+  {% elif not percorso.lezione %}<h2>Parte B completata</h2><p>Tutte le 12 lezioni sono state verificate nel PMS.</p><a class="btn" href="{{url_for('academy_c.pagina')}}">Continua Parte C</a> <a class="btn" href="{{url_for('academy_b.listino')}}">Apri listino</a>
   {% else %}<div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>{% include 'academy/_guida_a.html' %}{% endif %}
   </section>
 </div>
