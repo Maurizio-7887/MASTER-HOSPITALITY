@@ -68,7 +68,7 @@ function filtraContratti() {
 async function preventivo() {
   aggiornaNotti();
   filtraContratti();
-  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini'), contratto_agenzia_id: val('contratto_agenzia_id')});
+  const q = new URLSearchParams({tipo_id: val('tipo_id'), piano_id: val('piano_id'), canale_id: val('canale_id'), arrivo: val('arrivo'), partenza: val('partenza'), adulti: val('adulti'), bambini: val('bambini'), contratto_agenzia_id: val('contratto_agenzia_id')});
   const r = await api('GET', '/api/preventivo?' + q);
   const el = document.getElementById('prev');
   if (!r.ok) { el.innerHTML = `<h3>Preventivo</h3><div class="banner err">${esc(r.errore)}</div>`; return; }

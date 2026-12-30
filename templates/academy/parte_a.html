@@ -18,7 +18,7 @@
       <h2>Prepara il caso operativo</h2><p>Virgilio aggiungerà una sola volta le pratiche sintetiche necessarie, comprese una vendita OTA eccedente da risolvere, una partenza da saldare e un gruppo futuro. Non cancella la struttura, i dati o i progressi esistenti.</p>
       {% if not utente.gestore %}<form method="post" action="{{url_for('academy_a.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia A01</button></form>{% else %}<p>Il docente può consultare; l’allievo prepara e verifica nel proprio spazio.</p>{% endif %}
     {% elif not percorso.lezione %}
-      <h2>Parte A completata</h2><p>Tutte le 12 lezioni sono state verificate nel gestionale. I risultati restano registrati nel percorso Academy.</p><a class="btn" href="{{url_for('front.cruscotto')}}">Torna al PMS</a>
+      <h2>Parte A completata</h2><p>Tutte le 12 lezioni sono state verificate nel gestionale. I risultati restano registrati nel percorso Academy.</p>{% if utente.ruolo=='admin' %}<a class="btn" href="{{url_for('academy_b.pagina')}}">Continua Parte B</a>{% endif %}<a class="btn" href="{{url_for('front.cruscotto')}}">Torna al PMS</a>
     {% else %}
       <div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>
       {% include 'academy/_guida_a.html' %}

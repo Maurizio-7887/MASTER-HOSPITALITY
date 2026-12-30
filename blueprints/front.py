@@ -400,7 +400,7 @@ def api_preventivo():
     a = request.args
     try:
         q = h.preventivo(a.get('tipo_id', type=int), a.get('piano_id', type=int), a.get('arrivo'), a.get('partenza'),
-                         a.get('adulti', type=int) or 1, a.get('bambini', type=int) or 0, a.get('escludi', type=int))
+                         a.get('adulti', type=int) or 1, a.get('bambini', type=int) or 0, a.get('escludi', type=int), canale_id=a.get('canale_id',type=int))
     except h.Errore as e:
         return jsonify({'ok': False, 'error': str(e)})
     # disponibilità e prezzo di tutte le tipologie, per proporre alternative
@@ -408,7 +408,7 @@ def api_preventivo():
     for t in TipoCamera.query.order_by(TipoCamera.ordine).all():
         try:
             x = h.preventivo(t.id, a.get('piano_id', type=int), a.get('arrivo'), a.get('partenza'), a.get('adulti', type=int) or 1,
-                             a.get('bambini', type=int) or 0)
+                             a.get('bambini', type=int) or 0, canale_id=a.get('canale_id',type=int))
             alternative.append({'tipo_id': t.id, 'nome': t.nome, 'totale': x['totale'], 'disponibili': x['minimo_disponibili']})
         except h.Errore:
             continue

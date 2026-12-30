@@ -53,7 +53,7 @@ def caso():
 
 
 def progressi(uid):
-    return {r.codice: json.loads(r.evidenza) for r in ProgressoAcademy.query.filter_by(utente_id=uid).all()}
+    return {r.codice: json.loads(r.evidenza) for r in ProgressoAcademy.query.filter_by(utente_id=uid).filter(ProgressoAcademy.codice.in_(tuple(INDICE))).all()}
 
 
 def prossimo(uid):

@@ -1,5 +1,5 @@
 """Laboratorio sincronizzazione OTA (solo didattico; nessuna API esterna)."""
-from academy import oggi_lavoro, istante_lavoro
+from academy import oggi_lavoro, istante_lavoro, academy_attiva
 from datetime import date, datetime
 from flask import Blueprint, g, jsonify, request, render_template_string
 from models import Canale, Impostazione, OTAEvento, db
@@ -19,6 +19,8 @@ def canale_valido(value):
     return c if c and c.tipo=='ota' and c.attivo else None
 
 def registra_progresso(chiave):
+    if academy_attiva():
+        return
     Impostazione.scrivi(chiave,str(int(Impostazione.leggi(chiave) or 0)+1))
 
 @bp.route('/api/ota-lab/eventi')
@@ -44,7 +46,7 @@ def sincronizza():
     except (TypeError,ValueError):
         return jsonify({'ok':False,'error':'Date o intervallo non validi'}),400
     errore=d.get('simula_errore') is True
-    righe=snapshot(da,giorni)
+    righe=snapshot(da,giorni,canale_id=canale.id)
     msg=('Timeout simulato: aggiornamento del portale NON riuscito.'
          if errore else f'{len(righe)} righe ARI inviate al canale didattico {canale.nome}.')
     ev=OTAEvento(canale_id=canale.id,tipo='errore' if errore else 'ari',
