@@ -71,12 +71,16 @@ def _arriva(p, rnd):
 def _parte(p, rnd, oggi):
     _schedine(p, rnd)
     saldo = h.conto(p)['saldo']
+    if h.spazio_formazione() and saldo < -0.009:
+        # Un rimborso richiede una decisione dell'allievo, non un'uscita automatica.
+        return False
     if saldo > 0.009:
         h.registra_pagamento(p, saldo, 'carta', 'Saldo al check-out (colleghi)', p.partenza)
     p.stato = 'partita'
     p.checkout_il = datetime.combine(p.partenza, time(rnd.randint(8, 11), rnd.randint(0, 59)))
     if p.camera and p.partenza == oggi:
         p.camera.stato = 'sporca'
+    return True
 
 
 def completa_pratiche(oggi=None, compreso_oggi=False):
@@ -86,8 +90,10 @@ def completa_pratiche(oggi=None, compreso_oggi=False):
     arrivi, partenze = in_sospeso(oggi, compreso_oggi)
     for p in partenze:
         if automatica(p):
-            _parte(p, random.Random('P' + p.codice), oggi)
-            fatti['partenze'] += 1
+            if _parte(p, random.Random('P' + p.codice), oggi):
+                fatti['partenze'] += 1
+            else:
+                fatti['allievo'] += 1
         else:
             fatti['allievo'] += 1
     for p in arrivi:
@@ -102,8 +108,10 @@ def completa_pratiche(oggi=None, compreso_oggi=False):
             continue
         fatti['arrivi'] += 1
         if p.partenza < oggi or (compreso_oggi and p.partenza == oggi):
-            _parte(p, rnd, oggi)
-            fatti['partenze'] += 1
+            if _parte(p, rnd, oggi):
+                fatti['partenze'] += 1
+            else:
+                fatti['allievo'] += 1
     db.session.flush()
     return fatti
 

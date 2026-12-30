@@ -22,7 +22,7 @@
 <form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="crea"><label>Intestatario fittizio <input name="nome" required maxlength="120"></label><button {% if not abilitato %}disabled{% endif %}>Crea conto</button></form>
 {% for gruppo in ['notti','extra'] %}<h2>{{gruppo|capitalize}}</h2>
 {% for x in r[gruppo] %}<div class="card"><p>{{x.data if gruppo=='notti' else x.descrizione}} — {{(x.totale/100)|euro(2)}} · residuo {{(x.residuo/100)|euro(2)}}</p>
-{% if r.conti %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="{{gruppo}}"><input type="hidden" name="riga" value="{{x.id}}">
+{% if x.compensato %}<p>Storno: importi compensati automaticamente.</p>{% elif r.conti %}<form method="post"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="prenotazione" value="{{pid}}"><input type="hidden" name="azione" value="{{gruppo}}"><input type="hidden" name="riga" value="{{x.id}}">
 <label>Modalità <select name="modo"><option value="manuale">Centesimi</option><option value="quote">Pesi positivi (zero esclude)</option></select></label>
 {% for c in r.conti %}<label>{{c.intestatario}} <input name="q_{{c.id}}" type="number" min="0" step="1" value="0" required></label>{% endfor %}<button {% if not abilitato %}disabled{% endif %}>Attribuisci riga</button></form>{% endif %}</div>{% endfor %}{% endfor %}
 <h2>Quadratura servizi</h2>{% for c in r.conti %}<p>{{c.intestatario}}: {{(c.centesimi/100)|euro(2)}}</p>{% endfor %}

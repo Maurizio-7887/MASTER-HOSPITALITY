@@ -47,3 +47,52 @@ def test_four_spaces_concurrently():
             with nello_spazio(sid):
                 assert TipoCamera.query.filter_by(codice="CI").count() == 1
                 db.session.remove()
+
+
+def test_storno_concorrente_postgres():
+    """Un solo storno anche con due richieste concorrenti sul DB CI usa-e-getta."""
+    from datetime import date, timedelta
+    from app import create_app
+    from models import db, Spazio, TipoCamera, Camera, PianoTariffario, Canale, Ospite, Prenotazione, StornoAddebitoLab
+    from spazi import nello_spazio
+    import hotel as h
+    url = os.environ["HOSPITALITY_TEST_DATABASE_URL"]
+    assert url.startswith("postgresql+psycopg2://") and url.endswith("/hospitality_ci")
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": url,
+                      "ADMIN_USERNAME": "admin_ci", "ADMIN_PASSWORD": "ci-only-password"})
+    with app.app_context():
+        spazio = Spazio(nome="Storno CI", tipo="formazione")
+        db.session.add(spazio)
+        db.session.commit()
+        sid = spazio.id
+        with nello_spazio(sid):
+            t=TipoCamera(codice="STD",nome="Doppia",posti_base=2,posti_max=2,prezzo_base=100)
+            piano=PianoTariffario(codice="RO",nome="Solo camera")
+            canale=Canale(nome="Diretto CI",tipo="diretto")
+            ospite=Ospite(cognome="Ospite CI")
+            db.session.add_all([t,piano,canale,ospite])
+            db.session.flush()
+            db.session.add(Camera(numero="101",tipo_id=t.id))
+            db.session.flush()
+            p=h.crea_prenotazione(ospite,t.id,piano.id,canale.id,date.today(),date.today()+timedelta(days=1))
+            a=h.aggiungi_addebito(p,"Cena",40)
+            db.session.commit()
+            pid, aid = p.id, a.id
+    barrier=Barrier(2,timeout=30)
+    def worker(_):
+        with app.app_context(), nello_spazio(sid):
+            p=Prenotazione.query.filter_by(id=pid).one()
+            barrier.wait()
+            try:
+                h.storna_addebito(p,aid,"Doppia registrazione")
+                db.session.commit()
+                return True
+            except h.Errore:
+                db.session.rollback()
+                return False
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(worker,range(2))) == [False,True]
+    with app.app_context(), nello_spazio(sid):
+        assert StornoAddebitoLab.query.filter_by(originale_id=aid).count()==1
+        p=Prenotazione.query.filter_by(id=pid).one()
+        assert len(p.addebiti)==2 and sum(a.totale for a in p.addebiti)==0

@@ -59,6 +59,38 @@ function disegna() {
     location.href = `/prenotazioni/nuova?camera_id=${c.parentElement.dataset.camera}&arrivo=${c.dataset.g}`));
 }
 
+// Il preventivo non sposta nulla; la conferma invia il token della fotografia prezzi.
+let spostamentoInCorso = false;
+function scegliPrezzo(anteprima) {
+  const dialogo = document.getElementById('pl-prezzo');
+  document.getElementById('pl-prezzo-attuale').textContent = euro(anteprima.prezzo_attuale);
+  document.getElementById('pl-prezzo-nuovo').textContent = euro(anteprima.prezzo_nuovo);
+  return new Promise(resolve => {
+    dialogo.returnValue = 'annulla';
+    dialogo.addEventListener('close', () => resolve(dialogo.returnValue), {once: true});
+    dialogo.showModal();
+  });
+}
+
+async function confermaSpostamento(p, corpo) {
+  if (spostamentoInCorso) return;
+  spostamentoInCorso = true;
+  try {
+    const url = `/api/prenotazioni/${p.id}/sposta`;
+    if (corpo.arrivo) {
+      const anteprima = await api('POST', url, {...corpo, anteprima: true});
+      if (!anteprima.ok) return toast(anteprima.errore);
+      const scelta = await scegliPrezzo(anteprima.dati);
+      if (!['mantieni', 'ricalcola'].includes(scelta)) return;
+      corpo.scelta_prezzo = scelta;
+      corpo.token_anteprima = anteprima.dati.token_anteprima;
+    }
+    const res = await api('POST', url, corpo);
+    if (!res.ok) return toast(res.errore);
+    toast('Prenotazione spostata'); await carica(); tutorDopoModifica();
+  } finally { spostamentoInCorso = false; }
+}
+
 function trascinabile(bar, p) {
   bar.addEventListener('pointerdown', ev => {
     ev.preventDefault();
@@ -82,9 +114,7 @@ function trascinabile(bar, p) {
       const corpo = {camera_id: +riga.dataset.camera};
       if (giorniSpost) corpo.arrivo = giornoDa(p.arrivo, giorniSpost);
       if (corpo.camera_id === p.camera_id && !corpo.arrivo) return;
-      const res = await api('POST', `/api/prenotazioni/${p.id}/sposta`, corpo);
-      if (!res.ok) return toast(res.errore);
-      toast('Prenotazione spostata'); await carica(); tutorDopoModifica();
+      await confermaSpostamento(p, corpo);
     };
     document.addEventListener('pointermove', muovi); document.addEventListener('pointerup', fine);
   });

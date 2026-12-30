@@ -344,9 +344,9 @@ TABELLE_DATI = [OTAEvento, Alloggiato, Pagamento, Addebito, NotteVenduta, Prenot
 
 def svuota():
     """Cancella tutti i dati alberghieri dello spazio corrente (prima i figli, poi i padri)."""
-    from models import CapacitaStorica, TutorRisposta, DocumentoLab, ResidenzaLab, RettificaDocumentoLab, InvioPagamento, ChiusuraGiornataLab
+    from models import CapacitaStorica, TutorRisposta, DocumentoLab, ResidenzaLab, RettificaDocumentoLab, InvioPagamento, ChiusuraGiornataLab, StornoAddebitoLab
     from models import DettaglioCreditoLab, NotaCreditoLab, EsitoFiscaleLab, OperazioneFiscaleLab, EvidenzaAvanzataLab, RettificaCassaLab, TurnoCassaLab
-    for m in [RettificaCassaLab, TurnoCassaLab, EvidenzaAvanzataLab, OperazioneFiscaleLab, DettaglioCreditoLab, NotaCreditoLab, EsitoFiscaleLab, ChiusuraGiornataLab, RettificaDocumentoLab, InvioPagamento, DocumentoLab, ResidenzaLab, CapacitaStorica, TutorRisposta] + list(TABELLE_DATI):
+    for m in [StornoAddebitoLab, RettificaCassaLab, TurnoCassaLab, EvidenzaAvanzataLab, OperazioneFiscaleLab, DettaglioCreditoLab, NotaCreditoLab, EsitoFiscaleLab, ChiusuraGiornataLab, RettificaDocumentoLab, InvioPagamento, DocumentoLab, ResidenzaLab, CapacitaStorica, TutorRisposta] + list(TABELLE_DATI):
         m.query.delete(synchronize_session=False)
 
 
