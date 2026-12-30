@@ -1,6 +1,6 @@
 # Checkpoint 3 — PMS Academy, Parte A (A01–A12)
 
-Base: `feature/pms-academy` (Blocco 2); nessun merge di `gestionale-completo`.
+Base: `feature/pms-academy` (Blocco 2 + rifiniture 6f30b646); nessun merge di `gestionale-completo`.
 Il percorso opera solo nello spazio Academy attivo, sintetico e di tipo formazione.
 Preparare il caso mediante **Virgilio Academy → Prepara e inizia A01**: il POST
 è protetto da CSRF, è ripetibile e aggiunge solo i record del caso, in una
@@ -23,7 +23,7 @@ tra gli utenti del medesimo spazio, mentre le verifiche sono individuali.
 | A09 | Fondo 100; POS immediato 27,50; degustazione in camera 30 | Movimento di cassa e addebito separato, senza duplicare incasso |
 | A10 | Due intestatari Neri, ripartizione pernottamento/extra/imposta/incassi | Due prospetti quadrati, zero saldi e totali individuali corretti |
 | A11 | Due camere future, gruppo Toscana Meeting e CSV nominativo | Due prenotazioni collegate e confermate, rooming list coerente; non si anticipano i soggiorni |
-| A12 | No show Irene Assente, altre pratiche sospese e chiusura cassa | No show, nessun arrivo/partenza pendente, fotografia con fondo 100 e scarto zero, data avanzata |
+| A12 | No show Irene Assente, altre pratiche sospese (anche aiuto colleghi per i soli demo Logge) e chiusura cassa | No show, nessun arrivo/partenza pendente, fotografia con fondo 100 e scarto zero, data avanzata |
 
 Le date, gli ID delle camere, i saldi e i link sono ricavati dal caso nel PMS.
 I testi operativi riportano i dati sintetici necessari; non serve un input del

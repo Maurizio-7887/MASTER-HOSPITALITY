@@ -436,7 +436,7 @@ def guida(uid, lezione=None):
         ns=_p(d['no_show']); turno=TurnoCassaLab.query.filter_by(giorno=g).first()
         soldi=(turno.fondo if turno else Decimal('100.00'))+totali_metodi(g)['contanti']
         passi(f'Il cliente Irene Assente ({ns.codice}) non si presenta il {fmt(g)}. Apri la scheda e premi No show; il PMS calcola la penale del piano.',
-              'Se restano arrivi dimostrativi non registrati nella giornata del caso, l’istruzione di fine turno è considerarli mancati arrivi e registrarne il No show; non modificare pratiche delle date future. Gli ospiti già in casa restano in casa.',
+              'Se restano arrivi dimostrativi non registrati nella giornata del caso, l’istruzione di fine turno è considerarli mancati arrivi e registrarne il No show; non modificare pratiche delle date future. Gli ospiti già in casa restano in casa. All’Hotel Le Logge puoi anche usare il pulsante di aiuto dei colleghi per le sole pratiche dimostrative iniziali.',
               'Per le altre partenze sospese, apri le schede elencate qui sotto: incassa il saldo positivo con carta, oppure rimborsa il credito con carta e nota «Rimborso LAB A12»; con saldo zero fai Check-out. Gli importi sono aggiornati dal gestionale dopo ogni operazione.',
               f'Il fondo cassa è 100,00 €. Contanti attesi al momento: {euro(soldi)} (fondo + incassi netti in contanti). In Cassa LAB conta esattamente questo importo, senza scostamenti, e chiudi il turno del {fmt(g)}.',
               'Ritorna su Oggi: la data deve essere avanzata al giorno successivo o oltre. Non chiudere di nuovo il modulo del giorno appena concluso; premi Verifica.')

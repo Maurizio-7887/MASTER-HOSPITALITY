@@ -103,7 +103,7 @@ def create_app(config=None):
         if academy_on and g.get('utente') and g.utente.ruolo in ('admin','reception') and not g.utente.gestore and request.blueprint not in ('academy_a','accesso','piattaforma','abbonamento'):
             from academy_parte_a import guida
             guida_a=guida(g.utente.id)
-        return {'oggi': oggi_lavoro().isoformat(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a}
+        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a}
 
     return app
 

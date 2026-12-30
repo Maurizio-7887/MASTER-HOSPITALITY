@@ -2,6 +2,7 @@
 <style>body{font:14px/1.45 system-ui,sans-serif;color:#000;margin:30px auto;max-width:760px;padding:0 16px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin-top:14px}
 th,td{border-bottom:1px solid #ccc;padding:5px 6px;text-align:left}td.n,th.n{text-align:right}tr.t td{font-weight:700;border-top:2px solid #000}.m{color:#555;font-size:12px}
 .testa{display:flex;justify-content:space-between;gap:20px}@media print{button{display:none}}</style></head><body>
+{% if pms_academy %}<p><b>SIMULAZIONE – NESSUN VALORE FISCALE</b></p>{% endif %}
 <button onclick="window.print()" style="float:right">Stampa / salva PDF</button>
 <div class="testa"><div><h1>{{ struttura.nome_struttura }}</h1><div class="m">{{ struttura.categoria }} · {{ struttura.comune }}</div></div>
 <div style="text-align:right"><b>Riepilogo del conto</b><br>{{ p.codice }}<br>{{ p.ospite.nominativo }}<br>Camera {{ p.camera.numero if p.camera else '—' }}</div></div>

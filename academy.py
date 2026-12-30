@@ -54,6 +54,14 @@ def avanza_giornata(giorno):
         raise ValueError('Giornata già chiusa oppure modulo non aggiornato.')
 
 
+def aiuto_colleghi():
+    """None: scenario senza pratiche dimostrative; False: l'allievo deve ancora provare; True: disponibile."""
+    from models import Impostazione
+    if not academy_attiva() or not int(Impostazione.leggi('academy_demo_fino') or 0):
+        return None
+    return Impostazione.leggi('academy_checkin') == '1' and Impostazione.leggi('academy_checkout') == '1'
+
+
 def esterno_consentito(spazio_id=None):
     """Unico controllo per ogni adattatore esterno. Anche un'Academy disattivata resta sintetica.
     Le pagine pubbliche non percorrono il normale middleware: risolvi anche l'identità in sessione.
@@ -87,6 +95,8 @@ def carica_scenario(scenario):
     if scenario == 'academy_logge':
         carica_demo(oggi=INIZIO, commit=False, utenti_demo=False)
         Impostazione.scrivi("nome_struttura", "Hotel Le Logge")
+        # Confine tra pratiche dimostrative e pratiche dell'allievo.
+        Impostazione.scrivi('academy_demo_fino', db.session.query(db.func.max(Prenotazione.id)).scalar() or 0)
         return
     struttura_iniziale('Tenuta Valdichiana', commit=False)
     for k, v in [('categoria', 'Agriturismo'), ('comune', 'Cortona'), ('tassa_importo', 4),
