@@ -1,0 +1,20 @@
+{% if percorso.pronto and percorso.lezione %}
+<div class="academy-lesson">
+  <span class="tu-lez">{{percorso.lezione.codice}} · Parte A</span>
+  <h2>{{percorso.lezione.titolo}}</h2>
+  <p>{{percorso.lezione.obiettivo}}</p>
+  <ol class="academy-steps">{% for passo in percorso.passi %}<li>{{passo}}</li>{% endfor %}</ol>
+  {% if percorso.csv %}<label>Rooming list (copia tutta la tabella)<textarea readonly rows="4" onclick="this.select()">{{percorso.csv}}</textarea></label>{% endif %}
+  {% if percorso.pending %}<h3>Pratiche sospese rilevate</h3><ul>{% for r in percorso.pending %}<li><a href="{{r.url}}">{{r.testo}}</a></li>{% endfor %}</ul>{% endif %}
+  <div class="academy-actions">{% for nome,url in percorso.link %}<a class="btn sec" href="{{url}}">{{nome}}</a>{% endfor %}</div>
+  {% if not utente.gestore %}
+  <form method="post" action="{{url_for('academy_a.verifica_lezione')}}" class="academy-check">
+    <input type="hidden" name="_csrf" value="{{csrf_token()}}">
+    <input type="hidden" name="codice" value="{{percorso.lezione.codice}}">
+    {% if percorso.risposta %}<label>Imposta di soggiorno in euro<input name="risposta" inputmode="decimal" required placeholder="0,00"></label>{% endif %}
+    <button>Verifica nel PMS</button>
+    <p class="mute">Virgilio legge i dati realmente salvati. Non basta aver aperto una pagina.</p>
+  </form>
+  {% endif %}
+</div>
+{% endif %}

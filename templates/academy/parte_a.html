@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block titolo %}Master Hospitality Academy · Parte A{% endblock %}
+{% block corpo %}
+<header class="academy-a-head">
+  <div><p class="tu-lez">Master Hospitality Academy · Esercitazione</p><h1>Parte A — Operazioni di hotel e agriturismo</h1><p>12 lezioni con Virgilio, dal preventivo alla chiusura della giornata.</p></div>
+  <img src="{{url_for('static',filename='virgilio.webp')}}" alt="Virgilio" class="virgilio-avatar">
+</header>
+<div class="banner"><b>SIMULAZIONE – NESSUN VALORE FISCALE.</b> Usa solo i dati fittizi indicati. Le operazioni restano nel tuo spazio, senza invii esterni.</div>
+{% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
+<div class="academy-a-layout">
+  <section class="card academy-a-index"><h2>Il tuo percorso</h2>
+    <progress max="12" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 12</strong> lezioni verificate</p>
+    <ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}">
+      <b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice else 'In attesa'}}</span>
+      </li>{% endfor %}</ol></section>
+  <section class="card academy-a-content">
+    {% if not percorso.pronto %}
+      <h2>Prepara il caso operativo</h2><p>Virgilio aggiungerà una sola volta le pratiche sintetiche necessarie, comprese una vendita OTA eccedente da risolvere, una partenza da saldare e un gruppo futuro. Non cancella la struttura, i dati o i progressi esistenti.</p>
+      {% if not utente.gestore %}<form method="post" action="{{url_for('academy_a.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia A01</button></form>{% else %}<p>Il docente può consultare; l’allievo prepara e verifica nel proprio spazio.</p>{% endif %}
+    {% elif not percorso.lezione %}
+      <h2>Parte A completata</h2><p>Tutte le 12 lezioni sono state verificate nel gestionale. I risultati restano registrati nel percorso Academy.</p><a class="btn" href="{{url_for('front.cruscotto')}}">Torna al PMS</a>
+    {% else %}
+      <div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>
+      {% include 'academy/_guida_a.html' %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

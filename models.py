@@ -58,6 +58,27 @@ class AcquisizioneAcademy(PerSpazio, db.Model):
     giorno = db.Column(db.Date, nullable=False, index=True)
 
 
+class CasoAcademyA(PerSpazio, db.Model):
+    """Caso operativo sintetico preparato una sola volta nello spazio Academy."""
+    __tablename__ = 'academy_casi_a'
+    id = db.Column(db.Integer, primary_key=True)
+    dati = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_a'),)
+
+
+class ProgressoAcademy(PerSpazio, db.Model):
+    """Esiti per allievo e codice A01…C06, indipendenti dal tutor storico."""
+    __tablename__ = 'academy_progressi'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id', ondelete='CASCADE'), nullable=False, index=True)
+    codice = db.Column(db.String(3), nullable=False)
+    giorno = db.Column(db.Date, nullable=False)
+    evidenza = db.Column(db.Text, nullable=False)
+    completato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'codice', name='uq_academy_progresso'),)
+
+
 class Utente(db.Model):
     """Ruoli: admin (direzione, tutto), revenue (tutto tranne utenti), reception (front office), piani (housekeeping)."""
     __tablename__ = 'utenti'
