@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 import secrets
 from sqlalchemy.exc import IntegrityError
 
-from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, url_for, current_app
 
 import hotel as h
 from models import (METODI, REP_ADDEBITO, STATI, Addebito, Alloggiato, Camera, Canale, OCCUPANO, Ospite, PianoTariffario,
@@ -242,13 +242,49 @@ def api_sposta(pid):
     p = db.get_or_404(Prenotazione, pid)
     d = request.get_json(silent=True) or {}
     try:
+        if not isinstance(d, dict):
+            raise h.Errore('Richiesta non valida')
         h.blocca_spazio()
         db.session.refresh(p)
-        h.sposta(p, d.get('camera_id'), d.get('arrivo'))
+        camera_id, arrivo = d.get('camera_id'), d.get('arrivo')
+        if camera_id is not None and (type(camera_id) is not int or camera_id <= 0):
+            raise h.Errore('Camera non valida')
+        cam, da, al, tipo, q = h.prepara_spostamento(p, camera_id, arrivo)
+        if q is not None:
+            from itsdangerous import URLSafeSerializer, BadSignature
+            serial = URLSafeSerializer(current_app.secret_key, salt='planner-spostamento-v1')
+            snapshot = [p.spazio_id, p.id, p.stato, p.camera_id, p.arrivo.isoformat(),
+                        p.partenza.isoformat(), p.tipo_id, p.piano_id, p.adulti, p.bambini,
+                        p.importo, p.caparra, [[n.id, n.prezzo, n.colazione] for n in p.notti_vendute],
+                        cam.id if cam else None, da.isoformat(), al.isoformat(), tipo, q['notti'], q['caparra']]
+            if d.get('anteprima') is True:
+                risposta = {'ok': True, 'prezzo_attuale': p.importo, 'prezzo_nuovo': q['totale'],
+                            'token_anteprima': serial.dumps(snapshot)}
+                db.session.rollback()
+                return jsonify(risposta)
+            scelta = d.get('scelta_prezzo')
+            # I vecchi client degli spazi non formativi conservano la semantica storica.
+            if scelta is None and not h.spazio_formazione():
+                scelta = 'mantieni'
+            else:
+                if scelta not in ('mantieni', 'ricalcola'):
+                    raise h.Errore('Visualizza l’anteprima e scegli mantieni o ricalcola.')
+                try:
+                    valido = serial.loads(d.get('token_anteprima') or '') == snapshot
+                except (BadSignature, TypeError):
+                    valido = False
+                if not valido:
+                    raise h.Errore('Anteprima non più valida: controlla di nuovo i prezzi.')
+        else:
+            scelta = d.get('scelta_prezzo', 'mantieni')
+            if d.get('anteprima') is True:
+                db.session.rollback()
+                return jsonify({'ok': True, 'cambio_data': False})
+        h.sposta(p, camera_id, arrivo, scelta_prezzo=scelta)
         db.session.commit()
-    except h.Errore as e:
+    except (h.Errore, IntegrityError) as e:
         db.session.rollback()
-        return jsonify({'ok': False, 'error': str(e)}), 400
+        return jsonify({'ok': False, 'error': str(e) if isinstance(e, h.Errore) else 'Operazione concorrente: ricarica il planner.'}), 400
     _tutor()
     return jsonify({'ok': True})
 
@@ -386,7 +422,7 @@ def scheda(pid):
         try:
             h.blocca_spazio()
             db.session.refresh(p)
-            if az in ('addebito', 'elimina_addebito', 'pagamento', 'alloggiato', 'alloggiato_da_ospite', 'elimina_alloggiato', 'modifica', 'durata'):
+            if az in ('addebito', 'elimina_addebito', 'storna_addebito', 'pagamento', 'alloggiato', 'alloggiato_da_ospite', 'elimina_alloggiato', 'modifica', 'durata'):
                 h.blocca_conto_emesso(p)
             if az == 'conferma':
                 h.conferma(p)
@@ -401,7 +437,7 @@ def scheda(pid):
                 h.check_in(p)
                 msg = f'Check-in fatto: camera {p.camera.numero}'
             elif az == 'check_out':
-                h.check_out(p, forza=bool(f.get('forza')) and g.utente.ruolo == 'admin')
+                h.check_out(p, forza=not h.spazio_formazione() and bool(f.get('forza')) and g.utente.ruolo == 'admin')
                 msg = 'Check-out fatto: la camera passa da rifare'
             elif az == 'camera':
                 cid = f.get('camera_id', type=int)
@@ -432,7 +468,12 @@ def scheda(pid):
                                     float((f.get('quantita') or '1').replace(',', '.')), rep, float(f.get('iva') or 10),
                                     float((f.get('costo') or '0').replace(',', '.')))
                 msg = 'Addebito registrato'
+            elif az == 'storna_addebito':
+                h.storna_addebito(p, f.get('id', type=int), f.get('motivo'))
+                msg = 'Addebito stornato: la riga originale resta nel conto'
             elif az == 'elimina_addebito':
+                if h.spazio_formazione():
+                    raise h.Errore('In formazione non si eliminano addebiti: usa lo storno con motivo.')
                 a = db.get_or_404(Addebito, f.get('id', type=int))
                 if a.prenotazione_id != p.id:
                     abort(404)
@@ -493,7 +534,20 @@ def scheda(pid):
     from adempimenti_lab import documenti_di, documento_valido
     from dynaprice import rischio
     risk = rischio(p) if p.stato in ('opzione', 'confermata') else None
-    return render_template('front/scheda.html', p=p, c=c, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
+    from models import StornoAddebitoLab
+    formazione = h.spazio_formazione()
+    stati_storno = {}
+    if formazione:
+        for a in p.addebiti:
+            if a.descrizione.startswith(('POS LAB ', 'STORNO POS LAB ')):
+                stati_storno[a.id] = 'POS: gestisci dalla comanda'
+        for s in StornoAddebitoLab.query.filter(StornoAddebitoLab.originale_id.in_([a.id for a in p.addebiti])).all():
+            stati_storno[s.originale_id] = 'Stornato'
+            stati_storno[s.storno_id] = 'Rettifica'
+    from models import ContoPaganteLab
+    conto_congelato = ContoPaganteLab.query.filter_by(prenotazione_id=p.id).filter(ContoPaganteLab.chiuso_il.isnot(None)).first() is not None
+    return render_template('front/scheda.html', p=p, c=c, formazione=formazione,
+                           stati_storno=stati_storno, conto_congelato=conto_congelato, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
                            rischio=risk, oggi_d=date.today(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
 

@@ -322,6 +322,17 @@ class Addebito(PerSpazio, db.Model):
         return round((self.quantita or 0) * (self.prezzo or 0), 2)
 
 
+class StornoAddebitoLab(PerSpazio, db.Model):
+    """Relazione immutabile tra la riga originale e la rettifica: nessuna colonna legacy."""
+    __tablename__ = 'storni_addebiti_lab'
+    id = db.Column(db.Integer, primary_key=True)
+    originale_id = db.Column(db.Integer, db.ForeignKey('addebiti.id', ondelete='CASCADE'), nullable=False, unique=True)
+    storno_id = db.Column(db.Integer, db.ForeignKey('addebiti.id', ondelete='CASCADE'), nullable=False, unique=True)
+    motivo = db.Column(db.String(500), nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.CheckConstraint('originale_id <> storno_id'),)
+
+
 METODI = {'contanti': 'Contanti', 'carta': 'Carta', 'bonifico': 'Bonifico', 'ota': 'Incassato dal portale', 'altro': 'Altro'}
 
 

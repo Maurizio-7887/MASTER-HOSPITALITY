@@ -7,5 +7,14 @@
 <p class="mute" style="margin-top:-6px">Trascina una barra per cambiare camera o date · clic su una barra per aprire la prenotazione · clic su una casella vuota per prenotare quella camera da quel giorno.
 <span class="pallino s-pulita"></span> pulita <span class="pallino s-sporca"></span> da rifare <span class="pallino s-ispezionata"></span> ispezionata <span class="pallino s-fuori_servizio"></span> fuori servizio · barra rigata = opzione, bordo verde = in casa</p>
 <div class="pl-wrap" id="pl-wrap"><div class="pl" id="pl"></div></div>
+<dialog id="pl-prezzo" aria-labelledby="pl-prezzo-titolo">
+<form method="dialog">
+<h2 id="pl-prezzo-titolo">Spostamento: prezzo del soggiorno</h2>
+<p>Prezzo attuale: <strong id="pl-prezzo-attuale"></strong></p>
+<p>Prezzo nelle nuove date: <strong id="pl-prezzo-nuovo"></strong></p>
+<p class="mute">Scegli se mantenere il prezzo pattuito o applicare il nuovo listino. Gli incassi già registrati non cambiano.</p>
+<div class="bar"><button value="mantieni">Mantieni prezzo</button><button value="ricalcola">Ricalcola prezzo</button><button class="sec" value="annulla">Annulla</button></div>
+</form>
+</dialog>
 {% endblock %}
 {% block script %}<script src="{{ url_for('static', filename='planner.js') }}"></script>{% endblock %}

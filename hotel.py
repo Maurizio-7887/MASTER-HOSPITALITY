@@ -152,7 +152,7 @@ def camere_libere(tipo_id, arrivo, partenza, escludi_id=None):
     return [c for c in camere_attive(tipo_id) if c.id not in prese]
 
 
-def restrizioni(tipo_id, arrivo, partenza):
+def restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False):
     """Messaggi di blocco per il soggiorno (soggiorno minimo, chiuso all'arrivo, chiuso alla vendita)."""
     msg = []
     notti = (partenza - arrivo).days
@@ -161,11 +161,24 @@ def restrizioni(tipo_id, arrivo, partenza):
             continue
         if r.chiuso:
             msg.append(f'{r.data.strftime("%d/%m")}: chiuso alla vendita')
-        if r.data == arrivo and r.chiuso_arrivo:
+        if not solo_stop_sale and r.data == arrivo and r.chiuso_arrivo:
             msg.append(f'{r.data.strftime("%d/%m")}: arrivi chiusi')
-        if r.data == arrivo and (r.min_notti or 1) > notti:
+        if not solo_stop_sale and r.data == arrivo and (r.min_notti or 1) > notti:
             msg.append(f'arrivo il {r.data.strftime("%d/%m")}: soggiorno minimo {r.min_notti} notti')
     return msg
+
+
+def verifica_restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=False):
+    msg = restrizioni(tipo_id, arrivo, partenza, solo_stop_sale=solo_stop_sale)
+    if msg:
+        raise Errore('Restrizioni: ' + '; '.join(msg))
+
+
+def spazio_formazione():
+    from models import Spazio
+    from spazi import spazio_corrente
+    spazio = db.session.get(Spazio, spazio_corrente())
+    return spazio is not None and spazio.tipo == 'formazione'
 
 
 # ---------------- preventivo e prenotazione ----------------
@@ -280,34 +293,58 @@ def assegna_camera(p):
     return None
 
 
-def sposta(p, camera_id=None, arrivo=None):
-    """Planner: sposta la prenotazione su un'altra camera e/o un'altra data (stessa durata, stesso prezzo per notte)."""
+def prepara_spostamento(p, camera_id=None, arrivo=None):
+    """Stesse verifiche per anteprima e conferma; nessuna mutazione del soggiorno."""
     blocca_conto_emesso(p)
     if p.stato in ('partita', 'cancellata', 'no_show'):
         raise Errore('Prenotazione chiusa: non si può spostare')
-    cam = db.session.get(Camera, camera_id) if camera_id else p.camera
+    cam = Camera.query.filter_by(id=camera_id).first() if camera_id else p.camera
+    if camera_id and not cam:
+        raise Errore('Camera non disponibile nello spazio corrente')
     nuovo_arrivo = _d(arrivo) if arrivo else p.arrivo
-    if p.stato == 'in_casa' and nuovo_arrivo != p.arrivo:
+    cambio_data = nuovo_arrivo != p.arrivo
+    if p.stato == 'in_casa' and cambio_data:
         raise Errore('Ospite già in casa: si può cambiare solo la camera')
     nuova_partenza = nuovo_arrivo + timedelta(days=p.notti)
     tipo_dest = cam.tipo_id if cam else p.tipo_id
+    if cambio_data or tipo_dest != p.tipo_id:
+        verifica_restrizioni(tipo_dest, nuovo_arrivo, nuova_partenza)
     if cam and cam not in camere_libere(None, nuovo_arrivo, nuova_partenza, p.id):
         raise Errore(f'La camera {cam.numero} è occupata in quelle date')
-    if nuovo_arrivo != p.arrivo or tipo_dest != p.tipo_id:
-        blocca_spazio()
+    if cambio_data or tipo_dest != p.tipo_id:
         verifica_contratto_agenzia(p,tipo_dest,nuovo_arrivo,nuova_partenza)
         if p.stato != 'preventivo':
             verifica_vendita_diretta(p, tipo_dest, nuovo_arrivo, nuova_partenza)
         disp = disponibili_per_notte(tipo_dest, nuovo_arrivo, nuova_partenza, p.id)
         if min(disp.values()) <= 0:
             raise Errore('Nessuna disponibilità di quella tipologia nelle date scelte')
-    if tipo_dest != p.tipo_id:   # cambio camera su un'altra tipologia (upgrade): il prezzo resta quello venduto
+    q = preventivo(tipo_dest, p.piano_id, nuovo_arrivo, nuova_partenza,
+                   p.adulti, p.bambini, escludi_id=p.id) if cambio_data else None
+    return cam, nuovo_arrivo, nuova_partenza, tipo_dest, q
+
+
+def sposta(p, camera_id=None, arrivo=None, scelta_prezzo='mantieni'):
+    """Planner: mantiene le notti vendute o le ricalcola su richiesta esplicita."""
+    if scelta_prezzo not in ('mantieni', 'ricalcola'):
+        raise Errore('Scegli se mantenere o ricalcolare il prezzo')
+    cam, nuovo_arrivo, nuova_partenza, tipo_dest, q = prepara_spostamento(p, camera_id, arrivo)
+    if q is None and scelta_prezzo == 'ricalcola':
+        raise Errore('Il ricalcolo dal planner richiede un cambio di data')
+    if q is not None and scelta_prezzo == 'ricalcola':
+        from models import QuotaNotteLab
+        if QuotaNotteLab.query.filter(QuotaNotteLab.notte_id.in_([n.id for n in p.notti_vendute])).first():
+            raise Errore('Notti già ripartite tra paganti: mantieni il prezzo per non alterare le quote.')
+    if tipo_dest != p.tipo_id:
         p.tipo = cam.tipo
         p.note = ((p.note or '') + f' [spostata su {cam.tipo.nome}]').strip()[:500]
-    if nuovo_arrivo != p.arrivo:
+    if q is not None:
         delta = nuovo_arrivo - p.arrivo
         for n in p.notti_vendute:
             n.data = n.data + delta
+        if scelta_prezzo == 'ricalcola':
+            for n, nuova in zip(p.notti_vendute, q['notti']):
+                n.prezzo, n.colazione = nuova['prezzo'], nuova['colazione']
+            p.importo, p.caparra = q['totale'], q['caparra']
         p.arrivo, p.partenza = nuovo_arrivo, nuova_partenza
     if cam:
         p.camera_id = cam.id
@@ -381,6 +418,7 @@ def conferma(p):
     if p.stato not in ('preventivo', 'opzione'):
         raise Errore('Solo preventivi e opzioni si possono confermare')
     if p.stato == 'preventivo':
+        verifica_restrizioni(p.tipo_id, p.arrivo, p.partenza)
         verifica_vendita_diretta(p, p.tipo_id, p.arrivo, p.partenza)
         disp = disponibili_per_notte(p.tipo_id, p.arrivo, p.partenza, p.id)
         if min(disp.values()) <= 0:
@@ -458,6 +496,7 @@ def cambia_durata_in_casa(p, partenza, oggi=None):
         return p
     verifica_contratto_agenzia(p,p.tipo_id,p.arrivo,nuova,oggi)
     if nuova > p.partenza:
+        verifica_restrizioni(p.tipo_id, p.partenza, nuova, solo_stop_sale=True)
         blocca_spazio()
         verifica_vendita_diretta(p, p.tipo_id, p.partenza, nuova, oggi)
         if not p.camera or p.camera not in camere_libere(p.tipo_id, p.partenza, nuova, p.id):
@@ -476,14 +515,21 @@ def cambia_durata_in_casa(p, partenza, oggi=None):
     return p
 
 
-def check_out(p, forza=False):
+def verifica_checkout(p, forza=False):
     if p.stato != 'in_casa':
         raise Errore('Il check-out si fa su un ospite in casa')
     if p.partenza > date.today():
         raise Errore('Partenza anticipata: modifica prima la durata del soggiorno e controlla il nuovo conto.')
     c = conto(p)
-    if c['saldo'] > 0.009 and not forza:
+    if spazio_formazione() and c['saldo'] < -0.009:
+        raise Errore(f'Il saldo è a credito: registra un rimborso di {-c["saldo"]:.2f} € prima del check-out.')
+    if c['saldo'] > 0.009 and (spazio_formazione() or not forza):
         raise Errore(f'Il conto non è saldato: restano {c["saldo"]:.2f} €')
+
+
+def check_out(p, forza=False):
+    blocca_spazio()
+    verifica_checkout(p, forza)
     p.stato, p.checkout_il = 'partita', datetime.utcnow()
     if p.camera:
         p.camera.stato = 'sporca'
@@ -556,6 +602,38 @@ def aggiungi_addebito(p, descrizione, prezzo, quantita=1, reparto='extra', iva=1
     return a
 
 
+def storna_addebito(p, addebito_id, motivo, *, da_pos=False):
+    """Rettifica tracciata e indivisibile, con costo, quantità e IVA speculari."""
+    from models import StornoAddebitoLab
+    blocca_conto_emesso(p)
+    if not spazio_formazione():
+        raise Errore('Storno didattico disponibile negli spazi formazione.')
+    a = Addebito.query.filter_by(id=addebito_id, prenotazione_id=p.id).first()
+    if not a:
+        raise Errore('Addebito non disponibile per questo conto.')
+    if (a.descrizione.startswith(('POS LAB ', 'STORNO POS LAB ')) and not da_pos):
+        raise Errore('Per un addebito POS usa lo storno della comanda nel laboratorio POS.')
+    if a.descrizione.startswith('STORNO POS LAB '):
+        raise Errore('Una riga di storno POS non può essere stornata.')
+    if StornoAddebitoLab.query.filter(db.or_(StornoAddebitoLab.originale_id == a.id,
+                                              StornoAddebitoLab.storno_id == a.id)).first():
+        raise Errore('Addebito già stornato oppure riga di storno.')
+    motivo = (motivo or '').strip()
+    if not motivo or len(motivo) > 500:
+        raise Errore('Indica un motivo di storno (massimo 500 caratteri).')
+    if p.stato not in ('confermata', 'in_casa', 'partita'):
+        raise Errore('Conto non disponibile per lo storno.')
+    with db.session.begin_nested():
+        r = Addebito(data=date.today(), descrizione=f'Storno #{a.id}: {motivo}'[:120],
+                    prezzo=-(a.prezzo or 0), quantita=a.quantita, reparto=a.reparto,
+                    iva_pct=a.iva_pct, costo=-(a.costo or 0))
+        p.addebiti.append(r)
+        db.session.flush()
+        db.session.add(StornoAddebitoLab(originale_id=a.id, storno_id=r.id, motivo=motivo))
+        db.session.flush()
+    return r
+
+
 def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=False):
     """Cambia date, persone, tipologia o piano: ricalcola le notti al prezzo di oggi e controlla la disponibilità."""
     blocca_conto_emesso(p)
@@ -563,7 +641,10 @@ def modifica(p, tipo_id, piano_id, arrivo, partenza, adulti, bambini, forza=Fals
         raise Errore('Si modificano solo preventivi, opzioni e prenotazioni confermate (per gli ospiti in casa: cambia camera dal planner)')
     verifica_contratto_agenzia(p,tipo_id,_d(arrivo),_d(partenza))
     q = preventivo(tipo_id, piano_id, arrivo, partenza, adulti, bambini, escludi_id=p.id)
-    if p.stato != 'preventivo' and not forza and (tipo_id != p.tipo_id or _d(arrivo) != p.arrivo or _d(partenza) != p.partenza):
+    cambia_soggiorno = tipo_id != p.tipo_id or _d(arrivo) != p.arrivo or _d(partenza) != p.partenza
+    if cambia_soggiorno:
+        verifica_restrizioni(tipo_id, _d(arrivo), _d(partenza))
+    if p.stato != 'preventivo' and not forza and cambia_soggiorno:
         verifica_vendita_diretta(p, tipo_id, _d(arrivo), _d(partenza))
     if p.stato != 'preventivo' and not forza and not q['disponibile']:
         raise Errore('Nessuna disponibilità per le nuove condizioni')

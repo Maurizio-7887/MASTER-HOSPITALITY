@@ -35,7 +35,10 @@
 <div class="card" id="conto"><h3>Conto</h3>
 <table><tr><th>Data</th><th>Descrizione</th><th class="num">Q.tà</th><th class="num">Prezzo</th><th class="num">Totale</th><th class="num">IVA</th><th></th></tr>
 {% for r in c.righe %}<tr><td>{{ r.data[8:10] }}/{{ r.data[5:7] }}</td><td>{{ r.descrizione }}</td><td class="num">{{ r.quantita|round(1) }}</td><td class="num">{{ r.prezzo|euro(2) }}</td><td class="num">{{ r.totale|euro(2) }}</td><td class="num mute">{{ r.iva|round|int }}%</td>
-<td>{% if r.id and not documento_emesso %}<form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_addebito"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="ancora" value="#conto"><button class="sec mini" title="Elimina">✕</button></form>{% endif %}</td></tr>{% endfor %}
+<td>{% if r.id and not documento_emesso %}{% if formazione %}
+{% if r.id in stati_storno %}<span class="mute">{{ stati_storno[r.id] }}</span>
+{% elif not conto_congelato and p.stato in ('confermata','in_casa','partita') %}<details><summary>Storna</summary><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="storna_addebito"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="ancora" value="#conto"><label>Motivo <input name="motivo" required maxlength="500"></label><button class="sec mini">Conferma storno</button></form></details>{% endif %}
+{% else %}<form method="post" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="elimina_addebito"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="ancora" value="#conto"><button class="sec mini" title="Elimina">✕</button></form>{% endif %}{% endif %}</td></tr>{% endfor %}
 {% if c.tassa.totale %}<tr><td></td><td>Imposta di soggiorno: {{ c.tassa.persone }} pers. × {{ c.tassa.notti }} notti × {{ c.tassa.importo|euro(2) }} <span class="mute">(fuori campo IVA)</span></td><td></td><td></td><td class="num">{{ c.tassa.totale|euro(2) }}</td><td></td><td></td></tr>{% endif %}
 <tr class="tot"><td></td><td>Totale</td><td></td><td></td><td class="num">{{ c.totale|euro(2) }}</td><td class="num mute" title="IVA compresa">{{ c.iva|euro(2) }}</td><td></td></tr>
 {% for x in p.pagamenti %}<tr><td>{{ x.data.strftime('%d/%m') }}</td><td>{{ 'Rimborso' if x.importo < 0 else 'Pagamento' }} · {{ METODI.get(x.metodo, x.metodo) }}{% if x.nota %} · {{ x.nota }}{% endif %}</td><td></td><td></td><td class="num">{{ (-x.importo)|euro(2) }}</td><td></td><td></td></tr>{% endfor %}
@@ -60,7 +63,7 @@
 {% endif %}
 {% if p.stato == 'in_casa' %}<div class="riga-az">
 <form method="post" style="display:inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="check_out"><button class="verde">Check-out</button>
-{% if utente.ruolo == 'admin' and c.saldo > 0.009 %}<label class="in"><input type="checkbox" name="forza" value="1"> esci anche con saldo aperto (fattura differita)</label>{% endif %}</form></div>{% endif %}
+{% if not formazione and utente.ruolo == 'admin' and c.saldo > 0.009 %}<label class="in"><input type="checkbox" name="forza" value="1"> esci anche con saldo aperto (fattura differita)</label>{% endif %}</form></div>{% endif %}
 </div>
 
 <div class="card" id="alloggiati"><h3>Alloggiati ({{ p.alloggiati|length }} di {{ p.persone }})</h3>
