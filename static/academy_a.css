@@ -20,3 +20,4 @@ nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,
 .academy-check label small{display:block}.solo-lettori{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#tutor.academy-tutor .consegne li p{font-size:13px}
 /* Telefono: il riquadro di Virgilio sta in basso, quindi il campo da compilare si centra nella parte libera dello schermo. */
 @media(max-width:1000px){html:has(body.con-tutor #tutor.academy-tutor){scroll-padding:60px 0 44vh}}
+.academy-a-index li a{font-size:12.5px}

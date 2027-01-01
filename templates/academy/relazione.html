@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% block titolo %}Relazione professionale · {{ nome }}{% endblock %}{% block corpo %}
+<div class="relazione">
+<div class="bar no-stampa">{% if docente %}<a class="btn sec" href="{{ url_for('piattaforma.allievo', uid=uid) }}">Torna all’allievo</a>{% if solo or fatte %}<a class="btn sec" href="{{ url_for('piattaforma.allievo_relazione', uid=uid) }}">Tutte le operazioni</a>{% else %}<a class="btn sec" href="{{ url_for('piattaforma.allievo_relazione', uid=uid, fatte=1) }}">Solo quelle svolte</a>{% endif %}{% else %}<a class="btn sec" href="{{ url_for('academy_a.pagina') }}">Torna al percorso</a>{% endif %}<span class="sp"></span><button type="button" onclick="print()">Stampa o salva in PDF</button></div>
+<h1>Relazione professionale del lavoro svolto</h1>
+<p><b>{{ nome }}</b> · {{ corso }} · {{ ora.strftime('%d/%m/%Y %H:%M') }}</p>
+<p class="mute">MASTER HOSPITALITY, simulazione didattica. Ogni scheda è fotografata quando l’operazione viene superata.</p>
+{% if not solo %}<div class="grid kpi-classe">{% for n, v in [('Operazioni svolte', sintesi.fatte ~ ' / ' ~ sintesi.totale), ('Giuste al primo tentativo', sintesi.prima), ('Verifiche sbagliate', sintesi.sbagli), ('Sbloccate dal docente', sintesi.sbloccate)] %}<div class="card"><span>{{ n }}</span><b>{{ v }}</b></div>{% endfor %}</div>
+<h2>Riepilogo</h2><div class="scroll"><table><thead><tr><th>N.</th><th>Operazione</th><th>Esito</th><th>Superata il</th><th class="num">Verifiche sbagliate</th></tr></thead><tbody>
+{% for s in schede %}{% if loop.changed(s.fase) %}<tr><th colspan="5">{{ s.fase }}</th></tr>{% endif %}<tr><td>{{ s.n }}</td><td><a href="#{{ s.codice }}">{{ s.codice }} · {{ s.titolo }}</a></td><td class="{{ {'superata':'ok','sbloccata':'attenzione','in corso':'','da fare':'mute'}[s.stato] }}">{{ s.stato }}</td><td>{{ s.quando.strftime('%d/%m/%Y %H:%M') if s.quando else '' }}</td><td class="num">{{ s.sbagli|length or '' }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% for s in schede %}<section class="card rel-op" id="{{ s.codice }}">
+<h2>{{ s.n }}. {{ s.codice }} · {{ s.titolo }}</h2>
+<p><b>Fase aziendale:</b> {{ s.fase }}</p>
+<p><b>Esito:</b> <span class="{{ {'superata':'ok','sbloccata':'attenzione','in corso':'critico','da fare':'mute'}[s.stato] }}">{{ s.esito }}</span>{% if s.quando %} · {{ s.quando.strftime('%d/%m/%Y %H:%M') }} · data di lavoro {{ s.giorno|dt }}{% endif %}</p>
+<p><b>Finalità e significato aziendale:</b> {{ s.finalita }}</p>
+{% if s.d.passi %}<p><b>Dati previsti dalla consegna:</b></p><ul>{% for x in s.d.passi %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+<p><b>Risultato atteso:</b> {{ s.atteso }}</p>
+{% if s.nota %}<p class="attenzione">{{ s.nota }}</p>{% endif %}
+{% if s.d.controlli %}<h3>Confronto: atteso e registrato</h3><div class="scroll"><table><thead><tr><th>Controllo</th><th>Atteso</th><th>Allievo</th><th>Differenza</th><th>Esito</th></tr></thead><tbody>{% for c in s.d.controlli %}<tr><td>{{ c.nome }}</td><td>{{ c.atteso }}</td><td>{{ c.reale }}</td><td>{{ c.diff }}</td><td>{% if c.ok %}<span class="ok">✓</span>{% else %}<span class="critico">✗</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if s.d.documenti and s.quando %}<h3>Operazione effettivamente registrata</h3>{% for d in s.d.documenti %}<p class="rel-doc"><b>{{ d.titolo }}</b></p><div class="scroll"><table><thead><tr>{% for x in d.testa %}<th>{{ x }}</th>{% endfor %}</tr></thead><tbody>{% for r in d.righe %}<tr>{% for x in r %}<td class="testo">{{ x }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ d.testa|length }}">Nessun movimento.</td></tr>{% endfor %}</tbody></table></div>{% if d.nota %}<p class="mute">{{ d.nota }}</p>{% endif %}{% endfor %}{% endif %}
+{% if s.d.frasi and s.quando %}<h3>Che cosa è successo</h3><ul>{% for x in s.d.frasi %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+{% if s.d.cambi %}<h3>Che cosa è cambiato: prima → dopo</h3>{% if s.d.cambi.cambiati %}<div class="scroll"><table><thead><tr><th>Pratica</th><th>Voce</th><th>Prima</th><th>Dopo</th></tr></thead><tbody>{% for r in s.d.cambi.cambiati %}<tr><td>{{ r[0] }}</td><td>{{ r[1] }}</td><td>{{ r[2] }}</td><td><b>{{ r[3] }}</b></td></tr>{% endfor %}</tbody></table></div>{% else %}<p>Nessuna pratica del corso è cambiata: l’operazione riguarda regole, calcoli o documenti.</p>{% endif %}
+<h3>L’albergo: prima → dopo</h3><div class="scroll"><table><thead><tr><th>Voce</th><th class="num">Prima</th><th class="num">Dopo</th></tr></thead><tbody>{% for r in s.d.cambi.albergo %}<tr><td>{{ r[0] }}</td><td class="num">{{ r[1] }}</td><td class="num">{% if r[1] != r[2] %}<b>{{ r[2] }}</b>{% else %}{{ r[2] }}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if s.sbagli %}<h3>Verifiche sbagliate prima di riuscire</h3><ol>{% for t in s.sbagli %}<li>{{ t.il.strftime('%d/%m/%Y %H:%M') }} · {{ t.messaggio }}</li>{% endfor %}</ol>{% endif %}
+</section>{% endfor %}
+</div>{% endblock %}

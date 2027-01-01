@@ -3,6 +3,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, url_f
 from sqlalchemy.exc import IntegrityError
 
 import academy_parte_e as e
+import academy_relazione as rel
 from academy_registro import tentativo
 from blueprints.academy_b import _accesso
 from models import db
@@ -25,6 +26,7 @@ def prepara_caso():
     _accesso(True)
     try:
         e.prepara(g.utente.id)
+        rel.fotografa()
         db.session.commit()
     except (ValueError, IntegrityError) as x:
         db.session.rollback()
@@ -38,8 +40,10 @@ def verifica_lezione():
     _accesso(True)
     codice = request.form.get('codice', '')
     try:
+        consegna = rel.consegna(g.utente.id, codice)
         stato, msg = e.verifica(g.utente.id, codice, request.form.get('risposta', ''))
         if stato == 200:
+            rel.registra(g.utente.id, codice, consegna, request.form.get('risposta', ''))
             db.session.commit()
             flash(msg, 'ok')
             tentativo(g.utente.id, codice, True)

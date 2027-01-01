@@ -5,6 +5,7 @@ from accesso import _csrf_ok
 from academy import academy_attiva
 from academy_registro import tentativo
 import academy_parte_b as b
+import academy_relazione as rel
 import listino_academy as la
 from models import (db,StagioneAcademy,TariffaAcademy,ChiusuraPartenzaAcademy,StopSaleCanaleAcademy,
                     CopiaTariffeAcademy,TipoCamera,PianoTariffario,Canale,Restrizione)
@@ -28,7 +29,7 @@ def pagina():
 def prepara_caso():
     _accesso(True)
     try:
-        b.prepara(g.utente.id);db.session.commit()
+        b.prepara(g.utente.id);rel.fotografa();db.session.commit()
     except (ValueError,TypeError,IntegrityError) as exc:
         db.session.rollback()
         return render_template('academy/parte_b.html',percorso=b.guida(g.utente.id),errore=str(exc) if isinstance(exc,ValueError) else 'Dati non validi o preparazione in corso.'),409
@@ -40,8 +41,10 @@ def prepara_caso():
 def verifica_lezione():
     _accesso(True)
     try:
+        consegna=rel.consegna(g.utente.id,request.form.get('codice',''))
         status,msg=b.verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
+            rel.registra(g.utente.id,request.form.get('codice',''),consegna,request.form.get('risposta',''))
             db.session.commit();flash(msg,'ok')
             tentativo(g.utente.id,request.form.get('codice',''),True)
             return redirect(url_for('academy_b.pagina'))

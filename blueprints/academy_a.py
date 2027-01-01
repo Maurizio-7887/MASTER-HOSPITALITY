@@ -6,6 +6,7 @@ from academy import academy_attiva
 from academy_registro import tentativo
 from academy_parte_a import guida, prepara, verifica
 from models import db
+import academy_relazione as rel
 import hotel as h
 
 bp=Blueprint('academy_a',__name__,url_prefix='/academy/parte-a')
@@ -29,6 +30,7 @@ def prepara_caso():
     _accesso(True)
     try:
         prepara()
+        rel.fotografa()
         db.session.commit()
     except (ValueError,h.Errore,IntegrityError) as exc:
         db.session.rollback()
@@ -41,8 +43,10 @@ def prepara_caso():
 def verifica_lezione():
     _accesso(True)
     try:
+        consegna=rel.consegna(g.utente.id,request.form.get('codice',''))
         status,msg=verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
+            rel.registra(g.utente.id,request.form.get('codice',''),consegna,request.form.get('risposta',''))
             db.session.commit()
             tentativo(g.utente.id,request.form.get('codice',''),True)
             flash(msg,'ok')

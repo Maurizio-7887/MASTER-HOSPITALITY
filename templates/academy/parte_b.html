@@ -5,7 +5,7 @@
 {% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
 <div class="academy-a-layout">
   <section class="card academy-a-index"><h2>Il tuo percorso</h2><progress max="12" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 12</strong> lezioni verificate</p>
-  <ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}"><b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice and percorso.sbloccata else 'In attesa'}}</span></li>{% endfor %}</ol>
+  <ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}"><b>{{l.codice}}</b> {{l.titolo}}<span>{% if l.codice in percorso.fatti %}<a href="{{url_for('academy_relazione.pagina')}}#{{l.codice}}">Vedi la relazione</a>{% else %}{{'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice and percorso.sbloccata else 'In attesa'}}{% endif %}</span></li>{% endfor %}</ol>
   <a class="btn sec" href="{{url_for('academy_a.pagina')}}">Parte A</a></section>
   <section class="card academy-a-content">
   {% if not percorso.sbloccata %}<h2>Prima completa la Parte A</h2><p>Per affrontare il listino devi avere concluso A01–A12.</p><a class="btn" href="{{url_for('academy_a.pagina')}}">Continua Parte A</a>
