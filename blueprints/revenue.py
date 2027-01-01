@@ -24,7 +24,8 @@ def pagina():
     da = _da()
     n = max(7, min(90, request.args.get('giorni', type=int) or 28))
     gr = dp.griglia(da, n)
-    return render_template('revenue/pagina.html', g=gr, da=da, n=n, GIORNI=GIORNI, curva=dp.CURVA, scala=dp.SCALA,
+    from concorrenti import mediane
+    return render_template('revenue/pagina.html', mediane=mediane(da, da + timedelta(days=n)), g=gr, da=da, n=n, GIORNI=GIORNI, curva=dp.CURVA, scala=dp.SCALA,
                            ai=bool(current_app.config.get('GEMINI_API_KEY')))
 
 

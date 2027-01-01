@@ -22,7 +22,7 @@ RUOLI = {'admin': 'Direzione (amministratore)', 'revenue': 'Revenue manager', 'r
 LIBERI = {'accesso.login', 'accesso.primo_avvio', 'static', 'salute', 'abbonamento.pagina', 'abbonamento.grazie',
           'abbonamento.webhook',
           # pagine per l'ospite: le protegge il codice segreto del link (vedi blueprints/sito.py)
-          'sito.cerca', 'sito.dati', 'sito.fatto', 'sito.preventivo', 'sito.checkin'}
+          'sito.cerca', 'sito.dati', 'sito.fatto', 'sito.preventivo', 'sito.checkin', 'mercato.ics', 'manifesto'}
 # endpoint permessi ai piani (governante, cameriere ai piani)
 PIANI = {'accesso.logout', 'accesso.password', 'front.housekeeping', 'front.api_stato_camera', 'index', 'corso.api_tutor',
          'corso.api_verifica', 'corso.api_vai', 'corso.api_ricomincia'}

@@ -14,11 +14,13 @@ from flask import request, url_for
 import hotel as h
 from academy import esterno_consentito, oggi_lavoro
 from models import (Alloggiato, Canale, CheckinOnline, LinkOspite, MessaggioOspite, ModelloMessaggio, Ospite, PianoTariffario,
-                    Prenotazione, SitoPrenotazioni, Spazio, TipoCamera, db)
+                    Prenotazione, ServizioExtra, ServizioRichiesto, SitoPrenotazioni, Spazio, TipoCamera, db)
 
 RIF_SITO = 'SITO'
 MAX_PRENOTAZIONI_ORA = 20        # dal sito, per struttura: ferma i robot senza toccare la reception
-LINGUE = {'it': 'Italiano', 'en': 'English'}
+LINGUE = {'it': 'Italiano', 'en': 'English'}                     # lingue dei messaggi
+LINGUE_SITO = ('it', 'en', 'fr', 'de', 'es')
+UNITA = {'soggiorno': 'a soggiorno', 'notte': 'a notte', 'persona': 'a persona', 'persona_notte': 'a persona a notte'}
 EVENTI = {'preventivo': 'Preventivo', 'conferma': 'Conferma della prenotazione', 'pre_arrivo': 'Promemoria prima dell’arrivo',
           'post_soggiorno': 'Ringraziamento dopo la partenza'}
 STATI_MESSAGGIO = {'pronto': 'Da inviare', 'inviato': 'Inviato', 'simulato': 'Inviato (simulazione)', 'a_mano': 'Inviato a mano',
@@ -113,9 +115,21 @@ def canale_sito():
     return next((c for c in canali if 'sito' in c.nome.lower() or 'booking engine' in c.nome.lower()), None) or (canali[0] if canali else None)
 
 
+CONDIZIONI = {
+    'fr': ('Non remboursable : la totalité du séjour est due en cas d’annulation ou de non-présentation.',
+           'Annulation gratuite jusqu’à {n} jours avant l’arrivée ; ensuite, ou en cas de non-présentation, la première nuit est due.'),
+    'de': ('Nicht erstattbar: Bei Stornierung oder Nichtanreise ist der gesamte Aufenthalt zu zahlen.',
+           'Kostenlose Stornierung bis {n} Tage vor Anreise; danach oder bei Nichtanreise ist die erste Nacht zu zahlen.'),
+    'es': ('No reembolsable: en caso de cancelación o no presentación se debe toda la estancia.',
+           'Cancelación gratuita hasta {n} días antes de la llegada; después, o en caso de no presentación, se debe la primera noche.'),
+}
+
+
 def condizioni(piano, lingua='it'):
-    if lingua != 'en':
+    if lingua == 'it':
         return h.condizioni(piano)
+    if lingua in CONDIZIONI:
+        return CONDIZIONI[lingua][0] if not piano.rimborsabile else CONDIZIONI[lingua][1].format(n=piano.giorni_cancellazione)
     if not piano.rimborsabile:
         return 'Non-refundable: the full stay is due in case of cancellation or no-show.'
     return (f'Free cancellation up to {piano.giorni_cancellazione} days before arrival; after that, or in case of no-show, '
@@ -148,6 +162,37 @@ def offerte(arrivo, partenza, adulti, bambini):
         out.append({'tipo': t, 'tariffe': tariffe, 'motivo': motivo or 'esaurita',
                     'ultime': min((min(x['q']['minimo_disponibili'], x['q']['minimo_vendibili_diretti']) for x in tariffe), default=0)})
     return out
+
+
+def quantita_servizio(s, notti, persone):
+    return {'soggiorno': 1, 'notte': notti, 'persona': persone, 'persona_notte': persone * notti}[s.unita]
+
+
+def servizi_proposti(notti, persone, lingua='it'):
+    out = []
+    for s in ServizioExtra.query.filter_by(attivo=True).order_by(ServizioExtra.id).all():
+        q = quantita_servizio(s, notti, persone)
+        out.append({'id': s.id, 'nome': s.nome if lingua == 'it' else s.nome_en or s.nome, 'prezzo': s.prezzo, 'unita': s.unita,
+                    'quantita': q, 'totale': round(q * s.prezzo, 2)})
+    return out
+
+
+def chiedi_servizi(p, scelti):
+    for s in ServizioExtra.query.filter(ServizioExtra.attivo.is_(True), ServizioExtra.id.in_(scelti or [0])).order_by(ServizioExtra.id).all():
+        db.session.add(ServizioRichiesto(prenotazione_id=p.id, nome=s.nome, quantita=quantita_servizio(s, p.notti, p.persone), prezzo=s.prezzo,
+                                         reparto=s.reparto, iva_pct=s.iva_pct, costo=s.costo or 0))
+    db.session.flush()
+
+
+def metti_in_conto(p, servizio_id):
+    h.blocca_spazio()
+    db.session.refresh(p)
+    r = ServizioRichiesto.query.filter_by(id=servizio_id, prenotazione_id=p.id).first()
+    if not r or r.in_conto:
+        raise h.Errore('Servizio già messo in conto')
+    h.aggiungi_addebito(p, r.nome, r.prezzo, r.quantita, r.reparto, r.iva_pct, r.costo)
+    r.in_conto = True
+    return r
 
 
 def _ospite_dal_sito(d):
@@ -190,6 +235,7 @@ def prenota(d, tipo_id, piano_id, arrivo, partenza, adulti, bambini, totale_vist
                             note=('Dal sito. ' + d.get('note', '')).strip())
     if p.stato == 'opzione':
         _in_opzione(p)
+    chiedi_servizi(p, d.get('servizi'))
     return p
 
 
@@ -389,7 +435,8 @@ def invia(m):
 def per_scheda(p):
     """Riquadro «Ospite online» nella scheda della prenotazione."""
     r = CheckinOnline.query.filter_by(prenotazione_id=p.id).first()
-    return {'checkin': r, 'persone': json.loads(r.dati) if r and r.stato == 'ricevuto' and r.dati else [],
+    return {'servizi': ServizioRichiesto.query.filter_by(prenotazione_id=p.id).order_by(ServizioRichiesto.id).all(),
+            'checkin': r, 'persone': json.loads(r.dati) if r and r.stato == 'ricevuto' and r.dati else [],
             'eventi': [(e, EVENTI[e]) for e, stati in AMMESSI.items() if p.stato in stati],
             'messaggi': MessaggioOspite.query.filter_by(prenotazione_id=p.id).order_by(MessaggioOspite.id).all(),
             'stati': STATI_MESSAGGIO, 'nomi': EVENTI, 'registrabile': checkin_aperto(p),

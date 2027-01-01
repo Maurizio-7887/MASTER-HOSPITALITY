@@ -1076,3 +1076,65 @@ class MessaggioOspite(PerSpazio, db.Model):
     inviato_il = db.Column(db.DateTime, nullable=True)
     prenotazione = db.relationship('Prenotazione')
     __table_args__ = (db.UniqueConstraint('prenotazione_id', 'evento', name='uq_messaggio_evento'),)
+
+
+class Concorrente(PerSpazio, db.Model):
+    __tablename__ = 'concorrenti'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'nome', name='uq_concorrente_nome'),)
+
+
+class PrezzoConcorrente(PerSpazio, db.Model):
+    """Prezzo pubblico letto per una notte; prezzo vuoto = esaurito o non in vendita."""
+    __tablename__ = 'prezzi_concorrenti'
+    id = db.Column(db.Integer, primary_key=True)
+    concorrente_id = db.Column(db.Integer, db.ForeignKey('concorrenti.id', ondelete='CASCADE'), nullable=False)
+    data = db.Column(db.Date, nullable=False, index=True)
+    prezzo = db.Column(db.Float, nullable=False)
+    rilevato_il = db.Column(db.Date, nullable=False)
+    __table_args__ = (db.UniqueConstraint('concorrente_id', 'data', name='uq_prezzo_concorrente'),)
+
+
+class ServizioExtra(PerSpazio, db.Model):
+    """Servizio proposto a chi prenota dal sito."""
+    __tablename__ = 'servizi_extra'
+    id = db.Column(db.Integer, primary_key=True)
+    nome = db.Column(db.String(80), nullable=False)
+    nome_en = db.Column(db.String(80), default='')
+    prezzo = db.Column(db.Float, nullable=False)
+    unita = db.Column(db.String(14), nullable=False, default='soggiorno')   # soggiorno | notte | persona | persona_notte
+    reparto = db.Column(db.String(12), nullable=False, default='servizi')
+    iva_pct = db.Column(db.Float, nullable=False, default=22)
+    costo = db.Column(db.Float, nullable=False, default=0)
+    attivo = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class ServizioRichiesto(PerSpazio, db.Model):
+    """Scelto dall'ospite sul sito, al prezzo di quel momento. La reception lo mette in conto."""
+    __tablename__ = 'servizi_richiesti'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False, index=True)
+    nome = db.Column(db.String(80), nullable=False)
+    quantita = db.Column(db.Integer, nullable=False)
+    prezzo = db.Column(db.Float, nullable=False)
+    reparto = db.Column(db.String(12), nullable=False)
+    iva_pct = db.Column(db.Float, nullable=False)
+    costo = db.Column(db.Float, nullable=False, default=0)
+    in_conto = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class CalendarioPortale(PerSpazio, db.Model):
+    """Scambio di calendari iCal con un portale, per una tipologia."""
+    __tablename__ = 'calendari_portale'
+    id = db.Column(db.Integer, primary_key=True)
+    canale_id = db.Column(db.Integer, db.ForeignKey('canali.id', ondelete='CASCADE'), nullable=False)
+    tipo_id = db.Column(db.Integer, db.ForeignKey('tipi_camera.id', ondelete='CASCADE'), nullable=False)
+    token = db.Column(db.String(40), nullable=False, unique=True)
+    url = db.Column(db.String(500), default='')
+    chiuse_come_prenotazioni = db.Column(db.Boolean, nullable=False, default=True)
+    letto_il = db.Column(db.DateTime, nullable=True)
+    esito = db.Column(db.String(300), default='')
+    canale = db.relationship('Canale')
+    tipo = db.relationship('TipoCamera')
+    __table_args__ = (db.UniqueConstraint('canale_id', 'tipo_id', name='uq_calendario_portale'),)

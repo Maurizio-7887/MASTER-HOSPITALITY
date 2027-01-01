@@ -40,8 +40,8 @@ def _apri(modello, token):
 
 def _lingua():
     v = request.values.get('lang') or ''
-    if v not in oo.LINGUE:
-        v = 'it' if (request.accept_languages.best_match(['it', 'en'], default='it')) == 'it' else 'en'
+    if v not in oo.LINGUE_SITO:
+        v = request.accept_languages.best_match(oo.LINGUE_SITO, default='en' if request.accept_languages else 'it')
     return v
 
 
@@ -127,7 +127,7 @@ def dati(token):
         if f.get('sito_web'):                    # campo nascosto: lo riempiono solo i robot
             abort(400)
         d = {k: (f.get(k) or '').strip() for k in ('cognome', 'nome', 'email', 'telefono', 'paese', 'note')}
-        d.update(lingua=lingua, marketing=bool(f.get('marketing')))
+        d.update(lingua=lingua, marketing=bool(f.get('marketing')), servizi=[int(x) for x in request.form.getlist('servizi') if x.isdigit()])
         errore = ''
         if not _csrf():
             errore = t['err_sessione']
@@ -151,6 +151,7 @@ def dati(token):
         flash(errore, 'err')
         q = h.preventivo(tipo.id, piano.id, scelta['arrivo'], scelta['partenza'], adulti, bambini, canale_id=canale.id)
     return _pagina('dati', lingua=lingua, token=token, q=q, tipo=tipo, piano=piano, scelta=scelta, torna=torna, f=f,
+                   servizi=oo.servizi_proposti(q['n_notti'], adulti + bambini, lingua), presi=request.form.getlist('servizi'),
                    dal=_giorno(scelta['arrivo']), al=_giorno(scelta['partenza']))
 
 
@@ -161,7 +162,8 @@ def fatto(token):
     p = Prenotazione.query.filter_by(id=ultima[1]).first() if ultima[0] == token else None
     if not p:
         abort(404)
-    return _pagina('fatto', token=token, p=p)
+    from models import ServizioRichiesto
+    return _pagina('fatto', token=token, p=p, richiesti=ServizioRichiesto.query.filter_by(prenotazione_id=p.id).all())
 
 
 def _personale(token, tipo):
@@ -172,7 +174,7 @@ def _personale(token, tipo):
     if not p:
         abort(404)
     lingua = request.values.get('lang')
-    return r, p, lingua if lingua in oo.LINGUE else oo.lingua_di(p)
+    return r, p, lingua if lingua in oo.LINGUE_SITO else (p.ospite.lingua if p.ospite.lingua in oo.LINGUE_SITO else oo.lingua_di(p))
 
 
 @bp.route('/preventivo/<token>', methods=['GET', 'POST'])

@@ -256,9 +256,9 @@ def test_pagine_struttura_e_impostazioni(hotel):
     assert a.get('/ospite-online/impostazioni').status_code == 403 and a.get('/ospite-online').status_code == 200
 
 
-def test_testi_completi_nelle_due_lingue():
+def test_testi_completi_in_tutte_le_lingue():
     from testi_sito import TESTI
-    assert set(TESTI['it']) == set(TESTI['en'])
+    assert set(TESTI) == set(oo.LINGUE_SITO) and all(set(v) == set(TESTI['it']) and all(v.values()) for v in TESTI.values())
     assert set(oo.PREDEFINITI) == {(e, l) for e in oo.EVENTI for l in oo.LINGUE}
     for ogg, testo in oo.PREDEFINITI.values():
         assert set(re.findall(r'\{(\w+)\}', ogg + testo)) <= set(oo.SEGNAPOSTO)

@@ -2,4 +2,5 @@
 <p>{{ t.codice }} <b style="font-size:20px">{{ p.codice }}</b></p>
 <p>{{ p.tipo.nome }} · {{ p.piano.nome }}<br>{{ p.arrivo|dt }} → {{ p.partenza|dt }} · <b>{{ p.importo|euro(2) }}</b></p>
 {% if p.stato == 'opzione' %}<div class="banner">{{ t.caparra }}: <b>{{ p.caparra|euro(2) }}</b>. {{ t.entro }} <b>{{ p.opzione_fino|dt }}</b>.<br>{{ (s.istruzioni_caparra if s) or t.istruzioni }}<br>{{ t.senza }}</div>{% endif %}
+{% if richiesti %}<p>{{ t.extra }}: {% for x in richiesti %}{{ x.quantita }} × {{ x.nome }} ({{ (x.quantita * x.prezzo)|euro(2) }}){{ ', ' if not loop.last }}{% endfor %}.<br><span class="mute">{{ t.extra_nota }}</span></p>{% endif %}
 <p class="mute">{{ condizioni(p.piano) }}</p><p>{{ t.conserva }}</p></div>

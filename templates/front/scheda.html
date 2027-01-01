@@ -114,7 +114,7 @@
 <div><button>Ricalcola e salva</button></div></form>
 <p class="mute">Il prezzo viene ricalcolato con le tariffe di oggi.</p></details>
 {% endif %}
-{% if online.eventi or online.messaggi or online.persone %}{% include 'messaggi/_scheda.html' %}{% endif %}
+{% if online.eventi or online.messaggi or online.persone or online.servizi %}{% include 'messaggi/_scheda.html' %}{% endif %}
 <div class="card"><h3>Notti vendute</h3>
 <table>{% for n in p.notti_vendute %}<tr><td>{{ n.data|dt }} <span class="mute">{{ ['lun','mar','mer','gio','ven','sab','dom'][n.data.weekday()] }}</span></td><td class="num">{{ n.prezzo|euro(2) }}</td><td class="num mute">{% if n.colazione %}colaz. {{ n.colazione|euro(2) }}{% endif %}</td></tr>{% endfor %}</table></div>
 <div class="card"><h3>Note e riferimenti</h3>
