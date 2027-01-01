@@ -126,3 +126,7 @@ le variabili `SMTP_*`; senza, si usa «Apri nella mia posta». Codice: `ospite_o
 **Servizi extra**: proposti dal sito, messi in conto dalla reception. **Calendari portali** (`calendari.py`): scambio iCal delle sole date
 occupate, lettura a richiesta, solo verso Airbnb, Booking, Vrbo e Tripadvisor; nei corsi solo da file. Il sito è in cinque lingue e il gestionale
 si può aggiungere alla schermata Home del telefono.
+
+**Hotel veri (solo spazi azienda).** `fatture.py`: numerazione, controlli e file XML FPR12 da caricare sul portale dell'intermediario (nessuna firma,
+nessun invio), nota di credito a storno totale, regime ordinario. `alloggiati_web.py`: web service ufficiale della Polizia di Stato (controllo, invio,
+ricevuta, tabelle); credenziali richieste ogni volta e mai salvate. Caparra online: link alla pagina di pagamento dell'hotel; nei corsi è simulata.

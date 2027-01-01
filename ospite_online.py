@@ -13,7 +13,7 @@ from flask import request, url_for
 
 import hotel as h
 from academy import esterno_consentito, oggi_lavoro
-from models import (Alloggiato, Canale, CheckinOnline, LinkOspite, MessaggioOspite, ModelloMessaggio, Ospite, PianoTariffario,
+from models import (Alloggiato, Canale, CheckinOnline, IncassoOnline, LinkOspite, MessaggioOspite, ModelloMessaggio, Ospite, PianoTariffario,
                     Prenotazione, ServizioExtra, ServizioRichiesto, SitoPrenotazioni, Spazio, TipoCamera, db)
 
 RIF_SITO = 'SITO'
@@ -87,6 +87,22 @@ def indirizzo(endpoint, **kw):
     if request.headers.get('X-Forwarded-Proto', '').split(',')[0].strip() == 'https' and u.startswith('http://'):
         u = 'https://' + u[7:]
     return u
+
+
+def url_incasso():
+    """Pagina di pagamento dell'hotel; nei corsi non si apre niente di esterno."""
+    r = None if simulato() else IncassoOnline.query.first()
+    return r.url if r else ''
+
+
+def paga_prova(p):
+    """Solo corso e demo: finge il pagamento della caparra e conferma, come farebbe la reception all'arrivo dei soldi."""
+    h.blocca_spazio()
+    db.session.refresh(p)
+    if not simulato() or p.stato != 'opzione' or not p.caparra:
+        raise h.Errore('Pagamento non previsto per questa prenotazione')
+    h.conferma(p)
+    h.registra_pagamento(p, p.caparra, 'carta', 'Caparra dal sito (simulata)')
 
 
 def scadenza_link(p, tipo):
@@ -368,6 +384,8 @@ def componi(p, evento, con_link=True):
     if p.caparra and p.stato == 'opzione':
         entro = p.opzione_fino.strftime('%d/%m/%Y') if p.opzione_fino else ''
         istr = (sito().istruzioni_caparra if sito() else '') or ''
+        if url_incasso():
+            istr = f'{istr} {"Pay online" if lingua == "en" else "Si paga online qui"}: {url_incasso()}'.strip()
         caparra = (f'\nDeposit required by {entro} to confirm: {_soldi(p.caparra)}. {istr}' if lingua == 'en'
                    else f'\nPer confermare serve la caparra di {_soldi(p.caparra)} entro il {entro}. {istr}').rstrip()
     campi = {'nome_completo': f'{p.ospite.nome or ""} {p.ospite.cognome}'.strip(), 'codice': p.codice,

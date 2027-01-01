@@ -8,6 +8,7 @@
 <div class="form-griglia" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
 {% for k, et in (('indirizzo','Indirizzo'),('telefono','Telefono'),('email','Email della struttura (riceve le risposte)'),('url_privacy','Informativa privacy (https://…)')) %}<div><label for="{{ k }}">{{ et }}</label><input id="{{ k }}" name="{{ k }}" value="{{ s[k] or '' }}" style="width:100%"></div>{% endfor %}</div>
 <label for="descrizione">Presentazione breve</label><textarea id="descrizione" name="descrizione" rows="2" maxlength="600" style="width:100%">{{ s.descrizione or '' }}</textarea>
+<label for="url_incasso">Pagina per pagare la caparra online (facoltativa)</label><input id="url_incasso" name="url_incasso" value="{{ url_incasso }}" placeholder="https://…" style="width:100%"><p class="mute">Il link di pagamento della tua banca, di Stripe, PayPal o Satispay. Il programma non vede le carte: quando i soldi arrivano, registra tu il pagamento e conferma.{% if simulato %} In questo spazio l’ospite vede invece un pagamento simulato.{% endif %}</p>
 <label for="istr">Come versare la caparra</label><textarea id="istr" name="istruzioni_caparra" rows="2" maxlength="500" style="width:100%">{{ s.istruzioni_caparra or '' }}</textarea>
 <div class="riga-az"><button>Salva</button></div></form>
 <h2>Testi dei messaggi</h2><p class="mute">Le parole fra graffe si riempiono da sole: {% for k in SEGNAPOSTO %}<code>{{ '{' ~ k ~ '}' }}</code> {% endfor %}</p>
