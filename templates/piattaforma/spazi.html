@@ -29,6 +29,14 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
 </table></div></div>
 {% endif %}
 
+<div class="card no-stampa" id="classe-academy" style="margin-bottom:14px"><h2 style="margin-top:0">Nuova classe Academy</h2>
+<p class="mute">Uno spazio separato per ogni allievo, con le lezioni di Virgilio e la settimana di lavoro. Nomi utente e password si creano da soli.</p>
+<form id="f-classe"><div class="bar"><div style="flex:1"><label>Nome della classe</label><input name="corso" value="Hotel management" maxlength="60" required style="width:100%"></div>
+<div><label>Albergo</label><select name="dati"><option value="academy_tenuta">Tenuta Valdichiana, 10 alloggi (consigliata)</option><option value="academy_logge">Hotel Le Logge, 24 camere</option></select></div><div><label>Accesso fino al</label><input type="date" name="scadenza"></div></div>
+<label>Allievi, uno per riga: nome e cognome</label><textarea name="nomi" rows="6" style="width:100%" placeholder="Maria Rossi&#10;Luca Bianchi"></textarea>
+<div class="bar"><div><label>Oppure, senza nomi: quanti</label><input type="number" name="numero" min="1" max="60" style="width:90px"></div><button>Crea gli accessi</button><span id="classe-stato" role="status"></span></div></form></div>
+<section id="credenziali-academy" class="card" hidden style="margin-bottom:14px;border-color:var(--ok)"><div class="bar no-stampa"><h2 style="margin:0">Accessi da consegnare</h2><span class="sp"></span><button type="button" class="sec" id="copia-accessi">Copia tutto</button><button type="button" id="stampa-accessi">Stampa</button></div>
+<p class="no-stampa"><b>Stampa o copia adesso:</b> quando lasci questa pagina le password non si vedono più.</p><div id="biglietti"></div></section>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr));margin-bottom:14px">
 <div class="card"><h2 style="margin-top:0">Nuovo spazio cliente</h2>
 <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="nuovo">
@@ -42,9 +50,9 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
   <div><label>Password</label><input name="admin_password" required minlength="8" autocomplete="off"></div></div>
   <button>Crea spazio</button>
 </form></div>
-<div class="card"><h2 style="margin-top:0">Nuova classe (corso)</h2>
+<div class="card"><h2 style="margin-top:0">Classe del vecchio percorso</h2>
 <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="classe">
-  <p class="mute">Crea uno spazio per ogni allievo con l'Hotel Le Logge già avviato e il tutor con gli esercizi guidati del corso.</p>
+  <p class="mute">Crea uno spazio per ogni allievo con l'Hotel Le Logge già avviato e il tutor del vecchio corso. Per l'Academy usa il riquadro qui sopra.</p>
   <div class="bar"><div style="flex:1"><label>Nome del corso</label><input name="corso" value="Corso di hotel management" style="width:100%"></div></div>
   <div class="bar"><div><label>Prefisso nomi utente</label><input name="prefisso" value="allievo" autocapitalize="none"></div>
   <div><label>Numero allievi</label><input type="number" name="numero" min="1" max="60" value="10"></div>
@@ -70,3 +78,41 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
 </tr>{% endfor %}
 </table></div>
 {% endblock %}
+{% block script %}<script>
+(() => {
+  const f = document.getElementById('f-classe'), stato = document.getElementById('classe-stato'), box = document.getElementById('biglietti');
+  const sez = document.getElementById('credenziali-academy'), fatti = [];
+  let inCorso = false;
+  function biglietto(r) {
+    const d = document.createElement('div'); d.className = 'biglietto';
+    for (const [t, v] of [['', r.nome], ['Indirizzo', location.origin], ['Nome utente', r.username], ['Password', r.password]]) {
+      const p = document.createElement('p'), b = document.createElement('b'); b.textContent = v; if (t) p.append(t + ': '); p.append(b); d.append(p);
+    }
+    box.append(d);
+  }
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); if (inCorso) return;
+    const v = n => f.elements[n].value.trim();
+    let nomi = v('nomi').split('\n').map(x => x.trim()).filter(Boolean);
+    if (!nomi.length) nomi = Array(Math.max(0, Math.min(60, +v('numero') || 0))).fill('');
+    if (!nomi.length) { stato.textContent = 'Scrivi i nomi oppure quanti allievi sono.'; return; }
+    if (nomi.length > 60) { stato.textContent = 'Al massimo 60 allievi per volta.'; return; }
+    if (!confirm(`Creo ${nomi.length} ${nomi.length === 1 ? 'accesso' : 'accessi'} per la classe «${v('corso')}». Continuo?`)) return;
+    inCorso = true; const bottone = f.querySelector('button'); bottone.disabled = true; const falliti = []; let ultimo = '';
+    for (let i = 0; i < nomi.length; i++) {
+      stato.textContent = `Creo ${i + 1} di ${nomi.length}…`;
+      const r = await api('POST', '/api/classe/allievo', {corso: v('corso'), dati: v('dati'), scadenza: v('scadenza'), nome: nomi[i]});
+      if (r.ok) { fatti.push(r.dati); sez.hidden = false; biglietto(r.dati); } else { falliti.push(nomi[i] || `allievo ${i + 1}`); ultimo = r.errore; }
+    }
+    inCorso = false; bottone.disabled = false;
+    f.elements.nomi.value = falliti.filter(x => nomi.includes(x)).join('\n');
+    stato.textContent = falliti.length ? `Non creati: ${falliti.join(', ')} (${ultimo}). Controlla l’elenco degli spazi prima di riprovare.` : 'Accessi creati: stampali o copiali adesso.';
+  });
+  document.getElementById('stampa-accessi').onclick = () => print();
+  document.getElementById('copia-accessi').onclick = async () => {
+    const t = ['Allievo\tNome utente\tPassword', ...fatti.map(r => [r.nome, r.username, r.password].join('\t'))].join('\n');
+    try { await navigator.clipboard.writeText(t); toast('Accessi copiati'); } catch (e) { toast('Copia non riuscita: usa Stampa'); }
+  };
+  addEventListener('beforeunload', e => { if (inCorso) e.preventDefault(); });
+})();
+</script>{% endblock %}

@@ -4,6 +4,7 @@ from flask import Blueprint,abort,flash,g,redirect,render_template,request,url_f
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
 from academy import academy_attiva
+from academy_registro import tentativo
 import academy_parte_c as c
 import academy_fiscale as f
 from models import db,DettaglioCreditoLab
@@ -45,8 +46,10 @@ def verifica_lezione():
     try:
         status,msg=c.verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
-            db.session.commit();flash(msg,'ok');return redirect(url_for('academy_c.pagina'))
-        db.session.rollback();return _pagina(msg,status)
+            db.session.commit();flash(msg,'ok');tentativo(g.utente.id,request.form.get('codice',''),True);return redirect(url_for('academy_c.pagina'))
+        db.session.rollback()
+        if status==422: tentativo(g.utente.id,request.form.get('codice',''),False,msg)
+        return _pagina(msg,status)
     except (ValueError,IntegrityError) as exc:
         db.session.rollback();return _pagina(str(exc) if isinstance(exc,ValueError) else 'Verifica concorrente: ricarica.',422)
 

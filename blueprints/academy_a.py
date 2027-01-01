@@ -3,6 +3,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
 from academy import academy_attiva
+from academy_registro import tentativo
 from academy_parte_a import guida, prepara, verifica
 from models import db
 import hotel as h
@@ -43,9 +44,11 @@ def verifica_lezione():
         status,msg=verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
             db.session.commit()
+            tentativo(g.utente.id,request.form.get('codice',''),True)
             flash(msg,'ok')
             return redirect(url_for('academy_a.pagina'))
         db.session.rollback()
+        if status==422: tentativo(g.utente.id,request.form.get('codice',''),False,msg)
         return render_template('academy/parte_a.html',percorso=guida(g.utente.id),errore=msg),status
     except IntegrityError:
         db.session.rollback()

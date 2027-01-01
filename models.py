@@ -962,6 +962,26 @@ class CasoSettimanaAcademy(PerSpazio, db.Model):
     __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_settimana'),)
 
 
+class AttivitaAcademy(PerSpazio, db.Model):
+    """Presenza dell'allievo nel gestionale: ultima pagina aperta e tempo di lavoro stimato."""
+    __tablename__ = 'academy_attivita'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id', ondelete='CASCADE'), nullable=False, unique=True)
+    ultimo = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    secondi = db.Column(db.Integer, default=0, nullable=False)
+
+
+class TentativoAcademy(PerSpazio, db.Model):
+    """Ogni Verifica premuta: serve al docente per capire dove l'allievo si è fermato."""
+    __tablename__ = 'academy_tentativi'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id', ondelete='CASCADE'), nullable=False, index=True)
+    codice = db.Column(db.String(3), nullable=False)
+    riuscito = db.Column(db.Boolean, nullable=False)
+    messaggio = db.Column(db.String(600), default='', nullable=False)
+    il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
 # Parte C: registri didattici separati dal giornale fiscale e dai movimenti di cassa.
 class DocumentoAcademyC(PerSpazio, db.Model):
     __tablename__ = 'academy_documenti_c'

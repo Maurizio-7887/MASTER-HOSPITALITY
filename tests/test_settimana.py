@@ -210,7 +210,7 @@ def test_prerequisiti_e_sblocco(app):
     doc.get('/password')
     with doc.session_transaction() as x:
         t = x['_csrf']
-    assert 'Sblocca giorno 1' in doc.get('/docente').data.decode()
+    assert 'Sblocca giorno 1' in doc.get(f'/docente/allievo/{b.uid}').data.decode()
     sb = lambda codice: doc.post('/docente/academy-sblocca', data=dict(_csrf=t, spazio_id=b.sid, utente_id=b.uid, codice=codice, motivo='Pratica cancellata'),
                                  follow_redirects=True).data.decode()
     sb('S02')

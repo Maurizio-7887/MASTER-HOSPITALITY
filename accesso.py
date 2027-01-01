@@ -91,6 +91,11 @@ def proteggi(app):
                 return jsonify({'ok': False, 'error': msg}), 403
             flash(msg, 'err')
             return redirect(request.referrer or url_for('index'))
+        if g.spazio and g.spazio.tipo == 'formazione' and not u.gestore and ep != 'static':
+            from academy import academy_attiva
+            if academy_attiva():
+                from academy_registro import presenza
+                presenza(u)
         return None
 
     @app.context_processor
