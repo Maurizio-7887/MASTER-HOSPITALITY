@@ -36,7 +36,7 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
   <div><label>Tipo</label><select name="tipo">{% for k, v in TIPI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
   <div class="bar"><div><label>Scadenza abbonamento</label><input type="date" name="scadenza"></div>
   <div style="flex:1"><label>Email</label><input name="email" type="email" style="width:100%"></div></div>
-  <div class="bar"><div><label>Dati iniziali</label><select name="dati">{% for k, v in DATI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div></div>
+  <div class="bar"><div><label>Dati iniziali</label><select name="dati">{% for k, v in DATI.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><small>Per Academy seleziona il tipo Formazione, usa dati sintetici e lascia vuota l’email.</small></div></div>
   <h3 style="margin:10px 0 0;font-size:14px">Amministratore dello spazio</h3>
   <div class="bar"><div><label>Nome e cognome</label><input name="admin_nome" required></div><div><label>Nome utente</label><input name="admin_username" required autocapitalize="none"></div>
   <div><label>Password</label><input name="admin_password" required minlength="8" autocomplete="off"></div></div>

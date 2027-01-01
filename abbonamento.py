@@ -26,6 +26,7 @@ import time
 from datetime import date, datetime, timedelta
 
 import requests
+from academy import esterno_consentito
 from flask import Blueprint, abort, current_app, g, jsonify, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
@@ -64,6 +65,8 @@ def nuovo_codice():
 
 def invia_email(a, oggetto, testo, rispondi_a=None):
     """Invio con le stesse variabili degli altri programmi: SMTP_HOST, SMTP_PORT (465 = SSL), SMTP_USER, SMTP_PASSWORD, SMTP_FROM."""
+    if not esterno_consentito():
+        return False
     import smtplib
     import ssl
     from email.message import EmailMessage
@@ -135,6 +138,8 @@ def configurato():
 
 
 def _stripe(metodo, percorso, dati=None):
+    if not esterno_consentito():
+        raise RuntimeError("SIMULAZIONE Academy: Stripe disabilitato.")
     r = requests.request(metodo, API + percorso, data=dati, auth=(current_app.config['STRIPE_SECRET_KEY'], ''), timeout=20)
     try:
         corpo = r.json()
@@ -151,6 +156,8 @@ def _url(endpoint, **kw):
 
 @bp.route('/abbonati', methods=['GET', 'POST'])
 def pagina():
+    if not esterno_consentito():
+        abort(403, "SIMULAZIONE Academy: abbonamenti disabilitati.")
     from accesso import _csrf_ok, _valida
     errore, dati = '', {}
     if request.method == 'POST':
@@ -257,9 +264,14 @@ def webhook():
     payload = request.get_data()
     if not segreto or not firma_valida(payload, request.headers.get('Stripe-Signature', ''), segreto):
         return jsonify({'ok': False}), 400
+    if not esterno_consentito():
+        return jsonify({'ok': True})
     ev = json.loads(payload)
     tipo, ogg = ev.get('type'), (ev.get('data') or {}).get('object') or {}
     if tipo == 'checkout.session.completed':
+        iscrizione = db.session.get(Iscrizione, ogg.get('client_reference_id') or (ogg.get('metadata') or {}).get('token') or '')
+        if iscrizione and iscrizione.spazio_id and not esterno_consentito(iscrizione.spazio_id):
+            return jsonify({'ok': True})
         fine = None
         if ogg.get('subscription'):
             try:
@@ -272,13 +284,13 @@ def webhook():
         sp = _spazio_abbonamento(ogg.get('subscription'))
         righe = ((ogg.get('lines') or {}).get('data') or [{}])
         fine = max([(r.get('period') or {}).get('end') or 0 for r in righe] + [0])
-        if sp and fine:
+        if sp and fine and esterno_consentito(sp.id):
             sp.scadenza = max(sp.scadenza or date.today(), date.fromtimestamp(fine) + timedelta(days=GRAZIA))
             sp.attivo = True
             db.session.commit()
     elif tipo == 'customer.subscription.deleted':
         sp = _spazio_abbonamento(ogg.get('id'))
-        if sp:
+        if sp and esterno_consentito(sp.id):
             fine = ogg.get('current_period_end') or ogg.get('ended_at')
             sp.scadenza = date.fromtimestamp(fine) if fine else date.today()
             db.session.commit()
@@ -287,6 +299,8 @@ def webhook():
 
 @bp.route('/abbonati/grazie')
 def grazie():
+    if not esterno_consentito():
+        abort(403, "SIMULAZIONE Academy: abbonamenti disabilitati.")
     sp, username, errore = None, None, ''
     sid = request.args.get('session_id', '')
     isc = Iscrizione.query.filter_by(sessione=sid).first() if sid else None
@@ -312,6 +326,8 @@ def grazie():
 @bp.route('/abbonamento/gestisci')
 def gestisci():
     """Portale clienti Stripe: carta, fatture, disdetta (per l'amministratore dello spazio)."""
+    if not esterno_consentito():
+        abort(403, "SIMULAZIONE Academy: abbonamenti disabilitati.")
     if not g.get('utente') or g.utente.ruolo != 'admin' or not g.get('spazio') or not g.spazio.stripe_cliente:
         abort(404)
     try:

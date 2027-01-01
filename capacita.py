@@ -1,4 +1,5 @@
 """Capacità disponibile per data: preserva il passato da cambiamenti odierni."""
+from academy import oggi_lavoro
 from datetime import date
 from models import Camera, CapacitaStorica, NotteVenduta, db
 
@@ -11,7 +12,7 @@ def prima_modifica(oggi=None):
     """Senza storico registrato, conserva la capacità nota prima della prima variazione.
     Il passato preesistente è una stima dichiarata, non uno storico ricostruito.
     """
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     if not CapacitaStorica.query.first():
         prima = db.session.query(db.func.min(NotteVenduta.data)).scalar()
         db.session.add(CapacitaStorica(dal=min(prima or oggi, oggi), camere=attuale(), stimata=True))
@@ -19,7 +20,7 @@ def prima_modifica(oggi=None):
 
 
 def dopo_modifica(oggi=None):
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     db.session.flush()
     valore = attuale()
     r = CapacitaStorica.query.filter_by(dal=oggi).first()

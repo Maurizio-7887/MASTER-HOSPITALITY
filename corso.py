@@ -4,6 +4,7 @@ Ogni allievo ha il suo spazio con l'Hotel Le Logge già avviato (camere, listini
 future). Il tutor propone un passo alla volta, dice in quale pagina andare e verifica da solo sui dati se il passo è
 fatto. Le domande di controllo di gestione si verificano sul valore calcolato dal programma nello spazio dell'allievo.
 """
+from academy import oggi_lavoro, academy_attiva, configurazione
 from datetime import date, datetime, timedelta
 
 from flask import Blueprint, g, jsonify, request
@@ -17,7 +18,7 @@ bp = Blueprint('corso', __name__)
 
 
 def _oggi():
-    return date.today()
+    return oggi_lavoro()
 
 
 def _int(k, d=0):
@@ -447,7 +448,7 @@ def _avanza(i):
 
 
 def attivo():
-    return Impostazione.leggi('tutor_passo') is not None
+    return not academy_attiva() and Impostazione.leggi('tutor_passo') is not None
 
 
 def controlla_in_silenzio():
@@ -547,6 +548,8 @@ def api_ricomincia():
 def api_attiva():
     """Il docente (o chi vuole esercitarsi) attiva il tutor nello spazio corrente senza ricaricare i dati."""
     from flask import g
+    if configurazione():
+        return jsonify({'ok': False, 'error': 'Academy: il percorso storico resta separato.'}), 403
     if g.utente.ruolo != 'admin':
         return jsonify({'ok': False, 'error': 'Solo l\'amministratore'}), 403
     if not attivo():

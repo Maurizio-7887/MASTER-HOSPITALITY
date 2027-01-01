@@ -4,12 +4,13 @@ I colleghi (simulati) completano le pratiche dimostrative rimaste in sospeso e l
 rimaste vuote, con la stessa stagionalità dell'hotel iniziale. Le prenotazioni inserite dall'allievo non si toccano:
 se sono in sospeso si elencano e le gestisce lui.
 """
+from academy import oggi_lavoro, academy_attiva
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 import random
 
 import hotel as h
-from models import (OCCUPANO, Addebito, Alloggiato, Camera, Canale, Evento, NotteVenduta, Ospite, PianoTariffario,
+from models import (OCCUPANO, Addebito, Alloggiato, Camera, Canale, Evento, Impostazione, NotteVenduta, Ospite, PianoTariffario,
                     Prenotazione, ResidenzaLab, Restrizione, Stagione, TariffaGiorno, db)
 
 PREFISSO = 'LAB-VITA-'
@@ -20,6 +21,8 @@ SOGLIA = 0.5          # si interviene solo dove l'occupazione è meno della met�
 
 def automatica(p):
     """Prenotazione dimostrativa: creata dai dati iniziali o da questo modulo, mai dall'allievo."""
+    if academy_attiva():      # in Academy contano solo i dati caricati con lo scenario
+        return p.id <= int(Impostazione.leggi('academy_demo_fino') or 0)
     return (p.rif_canale or '').startswith(PREFISSO) or (p.ospite.email or '').endswith('@example.com')
 
 
@@ -71,23 +74,29 @@ def _arriva(p, rnd):
 def _parte(p, rnd, oggi):
     _schedine(p, rnd)
     saldo = h.conto(p)['saldo']
+    if h.spazio_formazione() and saldo < -0.009:
+        # Un rimborso richiede una decisione dell'allievo, non un'uscita automatica.
+        return False
     if saldo > 0.009:
         h.registra_pagamento(p, saldo, 'carta', 'Saldo al check-out (colleghi)', p.partenza)
     p.stato = 'partita'
     p.checkout_il = datetime.combine(p.partenza, time(rnd.randint(8, 11), rnd.randint(0, 59)))
     if p.camera and p.partenza == oggi:
         p.camera.stato = 'sporca'
+    return True
 
 
 def completa_pratiche(oggi=None, compreso_oggi=False):
     """I colleghi registrano arrivi e partenze dimostrativi in sospeso. Restituisce i conteggi."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     fatti = dict(arrivi=0, partenze=0, no_show=0, allievo=0)
     arrivi, partenze = in_sospeso(oggi, compreso_oggi)
     for p in partenze:
         if automatica(p):
-            _parte(p, random.Random('P' + p.codice), oggi)
-            fatti['partenze'] += 1
+            if _parte(p, random.Random('P' + p.codice), oggi):
+                fatti['partenze'] += 1
+            else:
+                fatti['allievo'] += 1
         else:
             fatti['allievo'] += 1
     for p in arrivi:
@@ -102,8 +111,10 @@ def completa_pratiche(oggi=None, compreso_oggi=False):
             continue
         fatti['arrivi'] += 1
         if p.partenza < oggi or (compreso_oggi and p.partenza == oggi):
-            _parte(p, rnd, oggi)
-            fatti['partenze'] += 1
+            if _parte(p, rnd, oggi):
+                fatti['partenze'] += 1
+            else:
+                fatti['allievo'] += 1
     db.session.flush()
     return fatti
 
@@ -121,7 +132,7 @@ def riempi_vuoti(oggi=None):
     """Aggiunge soggiorni fittizi soltanto nelle date quasi vuote, dal mese scorso ai prossimi 60 giorni."""
     from seed_demo import NOMI, PESI_PAESI, _scegli
     from spazi import spazio_corrente
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     inizio, fine = (oggi.replace(day=1) - timedelta(days=1)).replace(day=1), oggi + timedelta(days=GIORNI_FUTURI)
     camere = [c for c in h.camere_attive()]
     piani = [p for p in PianoTariffario.query.filter_by(attivo=True).all() if p.codice.upper() in ('FLEX', 'NR', 'RO')] \
@@ -213,11 +224,10 @@ def _soggiorno(rnd, cam, piano, canale, d, notti, oggi, stagioni, tariffe, codic
 def riprendi(oggi=None):
     """Riporta l'hotel a oggi: prima le pratiche dei colleghi, poi le date rimaste vuote."""
     h.blocca_spazio()
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     h.scadi_opzioni(oggi)
     fatti = completa_pratiche(oggi)
     # Una volta al giorno: ripremere il pulsante non aggiunge altri soggiorni.
-    from models import Impostazione
     fatti['nuovi'] = 0
     if Impostazione.leggi('vita_aggiornata') != oggi.isoformat():
         fatti['nuovi'] = riempi_vuoti(oggi)

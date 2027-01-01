@@ -7,6 +7,9 @@ URL = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateC
 
 def chiedi(prompt, max_token=900):
     """Ritorna (testo, errore)."""
+    from academy import esterno_consentito
+    if not esterno_consentito():
+        return None, 'SIMULAZIONE Academy: AI esterna disabilitata.'
     chiave = current_app.config.get('GEMINI_API_KEY')
     if not chiave:
         return None, 'AI non configurata: imposta la variabile GEMINI_API_KEY'

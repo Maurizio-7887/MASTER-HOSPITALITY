@@ -1,6 +1,6 @@
 """Servizio H3 per extra; il chiamante gestisce autorizzazione, commit e rollback."""
 from decimal import Decimal, ROUND_HALF_UP
-from models import db, Prenotazione, Addebito, ContoPaganteLab, QuotaAddebitoLab
+from models import db, Prenotazione, Addebito, ContoPaganteLab, QuotaAddebitoLab, StornoAddebitoLab
 from spazi import spazio_corrente
 from hotel import blocca_spazio
 from adempimenti_lab import documento_valido
@@ -32,10 +32,28 @@ def crea_conto(prenotazione_id, intestatario):
     return conto
 
 
+def _storno_di(extra_id):
+    return StornoAddebitoLab.query.filter_by(storno_id=extra_id).first()
+
+
+def _stornato(extra_id):
+    return StornoAddebitoLab.query.filter_by(originale_id=extra_id).first()
+
+
+def _quote_extra(extra_id):
+    """Le rettifiche seguono le quote dell'originale, senza scrivere quote negative."""
+    storno = _storno_di(extra_id)
+    origine = storno.originale_id if storno else extra_id
+    segno = -1 if storno else 1
+    return [(q.conto_id, segno*q.centesimi) for q in QuotaAddebitoLab.query.filter_by(addebito_id=origine).all()]
+
+
 def assegna_extra(addebito_id, conti_ids, valori, proporzionale=False):
     """Sostituisce integralmente le quote di un extra, senza alterarne il ricavo."""
     blocca_spazio()
     extra = _trova(Addebito, addebito_id)
+    if _storno_di(extra.id) or _stornato(extra.id):
+        raise ValueError('Riga stornata: le quote originali e la rettifica si compensano automaticamente.')
     if documento_valido(extra.prenotazione_id):
         raise ValueError('Documento originale già emesso.')
     ids = list(conti_ids)
@@ -69,16 +87,19 @@ def riepilogo_extra(prenotazione_id):
     righe = []
     for extra in Addebito.query.filter_by(prenotazione_id=p.id).order_by(Addebito.id).all():
         totale = int((Decimal(str(extra.totale))*100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
-        quote = QuotaAddebitoLab.query.filter_by(addebito_id=extra.id).all()
+        quote = _quote_extra(extra.id)
+        compensato = bool(_stornato(extra.id) or _storno_di(extra.id))
         assegnato = 0
-        for q in quote:
-            if q.conto_id not in saldi:
+        for conto_id, quota in quote:
+            if conto_id not in saldi:
                 raise ValueError('Quota associata a un conto estraneo al soggiorno.')
-            saldi[q.conto_id] += q.centesimi
-            assegnato += q.centesimi
+            saldi[conto_id] += quota
+            assegnato += quota
+        # Senza quote preesistenti, le due righe si annullano senza assegnazioni.
+        residuo = 0 if compensato and not quote else totale-assegnato
         righe.append(dict(id=extra.id, descrizione=extra.descrizione, totale=totale,
-                          assegnato=assegnato, residuo=totale-assegnato,
-                          quadrato=totale==assegnato))
+                          assegnato=assegnato, residuo=residuo,
+                          quadrato=residuo==0, compensato=compensato))
     return dict(conti=[dict(id=c.id, intestatario=c.intestatario, centesimi=saldi[c.id]) for c in conti],
                 righe=righe, totale=sum(r['totale'] for r in righe),
                 assegnato=sum(saldi.values()), residuo=sum(r['residuo'] for r in righe),
@@ -189,7 +210,7 @@ def quadratura_finale(prenotazione_id):
 def chiudi_conti(prenotazione_id):
     """Emette prospetti individuali LAB, senza creare ricavi o incassi."""
     import json
-    from datetime import datetime
+    from academy import istante_lavoro
     from models import DocumentoPaganteLab, NotteVenduta, QuotaNotteLab
     from hotel import conto
     blocca_spazio()
@@ -216,9 +237,9 @@ def chiudi_conti(prenotazione_id):
             if q and q.centesimi:
                 righe.append(dict(descrizione='Pernottamento', data=n.data.isoformat(), centesimi=q.centesimi, aliquota=originale_notte['iva']))
         for x in r['extra']:
-            q = QuotaAddebitoLab.query.filter_by(conto_id=c.id, addebito_id=x['id']).first()
-            if q and q.centesimi:
-                righe.append(dict(descrizione=x['descrizione'], centesimi=q.centesimi, aliquota=_trova(Addebito, x['id']).iva_pct))
+            quota = dict(_quote_extra(x['id'])).get(c.id, 0)
+            if quota:
+                righe.append(dict(descrizione=x['descrizione'], centesimi=quota, aliquota=_trova(Addebito, x['id']).iva_pct))
         if sum(x['centesimi'] for x in righe)!=saldo['centesimi']:
             raise ValueError('Dettaglio individuale non quadrato.')
         gruppi = {}
@@ -234,7 +255,7 @@ def chiudi_conti(prenotazione_id):
             iva.append(dict(aliquota=str(aliquota), imponibile=netto, imposta=lordo-netto, lordo=lordo))
         snapshot = dict(saldo, righe=righe, iva=iva, prenotazione=p.id, avviso='SIMULAZIONE DIDATTICA - NON INVIARE')
         d = DocumentoPaganteLab(conto_id=c.id, numero=f'LAB-H3-{p.id}-{c.id}', snapshot=json.dumps(snapshot, ensure_ascii=False))
-        c.chiuso_il = datetime.utcnow()
+        c.chiuso_il = istante_lavoro()
         db.session.add(d)
         documenti.append(d)
     # Riconcilia l'imponibile per aliquota con il riepilogo fiscale PMS.
@@ -252,8 +273,9 @@ def chiudi_conti(prenotazione_id):
         if sum(v['lordo'] for v in quote) != lordo:
             raise ValueError('Lordo per aliquota non riconciliato.')
         if lordo:
-            importi = ripartisci(netto, [v['lordo'] for v in quote])
-            for v, imp in zip(quote, importi):
+            positive = [v for v in quote if v['lordo'] > 0]
+            importi = ripartisci(netto, [v['lordo'] for v in positive])
+            for v, imp in zip(positive, importi):
                 v['imponibile'], v['imposta'] = imp, v['lordo']-imp
     for d, s in zip(documenti, snapshots):
         d.snapshot = json.dumps(s, ensure_ascii=False)

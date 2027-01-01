@@ -1,4 +1,5 @@
 """Servizi dei laboratori: il chiamante gestisce commit e rollback."""
+from academy import oggi_lavoro
 import json
 from datetime import datetime
 from models import (db, GruppoLab, GruppoPrenotazioneLab, ContrattoAgenziaLab,
@@ -160,7 +161,8 @@ def chiudi_comanda(ident,metodo=None):
     return c
 
 def storna_comanda(ident,motivo):
-    from hotel import aggiungi_addebito
+    from hotel import aggiungi_addebito, spazio_formazione, storna_addebito
+    from models import Addebito
     blocca_spazio()
     c=trova(ComandaLab,ident)
     if c.stato=="stornata":
@@ -168,13 +170,22 @@ def storna_comanda(ident,motivo):
     if c.stato!="chiusa":
         raise ValueError("Chiudere prima la comanda.")
     motivo=testo(motivo,500)
+    if spazio_formazione() and not motivo:
+        raise ValueError("Indica il motivo dello storno.")
     if c.modalita=="camera":
         p=trova(Prenotazione,c.prenotazione_id)
         if p.stato!="in_casa":
             raise ValueError("Storno camera consentito soltanto durante il soggiorno.")
         for i,r in enumerate(json.loads(c.righe_json),1):
-            aggiungi_addebito(p,f"STORNO POS LAB {c.id}/{i}",-float(denaro(r["prezzo"])),
-                r["quantita"],reparto="ristorante",iva=float(r["iva"]))
+            if spazio_formazione():
+                descrizione = f"POS LAB {c.id}/{i} "+testo(r.get("descrizione"),80)
+                a = Addebito.query.filter_by(prenotazione_id=p.id, descrizione=descrizione).one_or_none()
+                if not a:
+                    raise ValueError("Riga originale POS non disponibile: controlla il conto.")
+                storna_addebito(p, a.id, motivo, da_pos=True)
+            else:
+                aggiungi_addebito(p,f"STORNO POS LAB {c.id}/{i}",-float(denaro(r["prezzo"])),
+                    r["quantita"],reparto="ristorante",iva=float(r["iva"]))
     if c.modalita=="immediato":
         from models import MovimentoPosLab
         originale=MovimentoPosLab.query.filter_by(comanda_id=c.id,tipo="incasso").first()
@@ -252,7 +263,7 @@ def scostamento_manutenzione(m):
 def registra_movimento_pos(c,metodo,tipo):
     from datetime import date
     from models import MovimentoPosLab, TurnoCassaLab, ChiusuraGiornataLab, METODI
-    oggi=date.today()
+    oggi=oggi_lavoro()
     turno=TurnoCassaLab.query.filter_by(giorno=oggi).first()
     if not turno or turno.snapshot or ChiusuraGiornataLab.query.filter_by(giorno=oggi).first():
         raise ValueError("Serve un turno di cassa aperto e giornata non chiusa.")
@@ -290,7 +301,7 @@ def importa_rooming(ident,csv_testo):
 
 def movimento_gruppo(ident,azione):
     from models import RoomingGruppoLab
-    from hotel import check_in,check_out
+    from hotel import check_in,check_out,verifica_checkout,spazio_formazione
     blocca_spazio()
     g=trova(GruppoLab,ident)
     if azione=="checkout" and g.stato=="chiuso":
@@ -305,6 +316,11 @@ def movimento_gruppo(ident,azione):
             if p.stato!="in_casa":
                 check_in(p)
     elif azione=="checkout":
+        # Prima valida tutti i conti: nessun componente del gruppo parte in caso di errore.
+        if spazio_formazione():
+            for p in ps:
+                if p.stato!="partita":
+                    verifica_checkout(p)
         for p in ps:
             if p.stato!="partita":
                 check_out(p)

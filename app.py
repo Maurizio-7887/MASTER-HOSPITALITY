@@ -1,5 +1,6 @@
 """MASTER HOSPITALITY — gestionale per hotel e B&B: prenotazioni e planner, front office, housekeeping,
 DynaPrice (revenue management con previsione e prezzo dinamico a margine garantito) e controllo di gestione."""
+from academy import oggi_lavoro, academy_attiva, esterno_consentito
 from datetime import date, timedelta
 import os
 
@@ -43,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -91,13 +92,27 @@ def create_app(config=None):
 
     @app.context_processor
     def contesto():
-        from flask import g
+        from flask import g, request
         nome, corso_attivo = '', False
         if g.get('utente') is not None:
             from corso import attivo
             from hotel import par
             nome, corso_attivo = par('nome_struttura'), attivo()
-        return {'oggi': date.today().isoformat(), 'nome_struttura': nome, 'corso_attivo': corso_attivo}
+        academy_on=academy_attiva()
+        guida_a=None
+        guida_b=None
+        guida_c=None
+        if academy_on and g.get('utente') and g.utente.ruolo in ('admin','reception') and not g.utente.gestore and request.blueprint not in ('academy_a','accesso','piattaforma','abbonamento'):
+            from academy_parte_a import guida
+            guida_a=guida(g.utente.id)
+            if g.utente.ruolo=='admin' and not guida_a.get('lezione') and request.endpoint!='academy_b.pagina':
+                from academy_parte_b import guida as guida_parte_b
+                guida_b=guida_parte_b(g.utente.id)
+                if not guida_b.get('lezione') and (request.blueprint!='academy_c' or request.endpoint in ('academy_c.fiscale','academy_c.istat')):
+                    from academy_parte_c import guida as guida_parte_c
+                    guida_c=guida_parte_c(g.utente.id)
+        guida_operativa=guida_a if guida_a and guida_a.get('pronto') and guida_a.get('lezione') else (guida_b if guida_b and guida_b.get('pronto') and guida_b.get('lezione') else guida_c)
+        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
 
     return app
 

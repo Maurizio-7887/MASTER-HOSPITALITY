@@ -1,4 +1,5 @@
 """Laboratorio sincronizzazione OTA (solo didattico; nessuna API esterna)."""
+from academy import oggi_lavoro, istante_lavoro, academy_attiva
 from datetime import date, datetime
 from flask import Blueprint, g, jsonify, request, render_template_string
 from models import Canale, Impostazione, OTAEvento, db
@@ -18,6 +19,8 @@ def canale_valido(value):
     return c if c and c.tipo=='ota' and c.attivo else None
 
 def registra_progresso(chiave):
+    if academy_attiva():
+        return
     Impostazione.scrivi(chiave,str(int(Impostazione.leggi(chiave) or 0)+1))
 
 @bp.route('/api/ota-lab/eventi')
@@ -36,14 +39,14 @@ def sincronizza():
     d=request.get_json(silent=True) or {}
     try:
         canale=canale_valido(d.get('canale_id'))
-        da=date.fromisoformat(d.get('da') or date.today().isoformat())
+        da=date.fromisoformat(d.get('da') or oggi_lavoro().isoformat())
         giorni=int(d.get('giorni',14))
         if not canale or giorni<1 or giorni>60:
             return jsonify({'ok':False,'error':'Canale OTA o intervallo non valido'}),400
     except (TypeError,ValueError):
         return jsonify({'ok':False,'error':'Date o intervallo non validi'}),400
     errore=d.get('simula_errore') is True
-    righe=snapshot(da,giorni)
+    righe=snapshot(da,giorni,canale_id=canale.id)
     msg=('Timeout simulato: aggiornamento del portale NON riuscito.'
          if errore else f'{len(righe)} righe ARI inviate al canale didattico {canale.nome}.')
     ev=OTAEvento(canale_id=canale.id,tipo='errore' if errore else 'ari',
@@ -72,7 +75,7 @@ def recupera():
     if ev.stato!='errore':
         return jsonify({'ok':False,'error':'Non e un errore da recuperare'}),400
     ev.stato='risolto'
-    ev.risolto_il=datetime.utcnow()
+    ev.risolto_il=istante_lavoro()
     ev.messaggio='Risolto: ARI ritrasmesso nel simulatore'
     registra_progresso('corso_ota_recuperi')
     db.session.commit()
@@ -85,7 +88,7 @@ def pagina():
     if not autorizzato():
         return 'Ruolo non autorizzato',403
     return render_template_string(HTML,canali=Canale.query.filter_by(tipo='ota',attivo=True).all(),
-                                  oggi=date.today().isoformat())
+                                  oggi=oggi_lavoro().isoformat())
 
 HTML = """{% extends 'base.html' %}
 {% block titolo %}OTA Lab · MASTER HOSPITALITY{% endblock %}

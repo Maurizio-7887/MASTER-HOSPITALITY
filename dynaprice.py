@@ -11,6 +11,7 @@ Per ogni notte e tipologia:
 
 Ogni numero è spiegato in pagina: il modulo serve a decidere e a insegnare a decidere.
 """
+from academy import oggi_lavoro, academy_attiva, acquisizione
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 
@@ -82,7 +83,7 @@ def _storico_per_giorno_settimana(oggi, tipi_camere):
 
 def griglia(da, n_giorni=28, oggi=None):
     """La tabella di DynaPrice: una riga per notte, con i dati per tipologia."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     a = da + timedelta(days=n_giorni)
     tipi = TipoCamera.query.order_by(TipoCamera.ordine, TipoCamera.id).all()
     camere = {t.id: len(camere_attive(t.id)) for t in tipi}
@@ -91,16 +92,20 @@ def griglia(da, n_giorni=28, oggi=None):
     tariffe = {(t.tipo_id, t.data): t.prezzo for t in TariffaGiorno.query.filter(TariffaGiorno.data >= da, TariffaGiorno.data < a)}
     origine = {(t.tipo_id, t.data): t.origine for t in TariffaGiorno.query.filter(TariffaGiorno.data >= da, TariffaGiorno.data < a)}
     sette = datetime.combine(oggi - timedelta(days=7), datetime.min.time())
-    notti = (db.session.query(NotteVenduta.data, NotteVenduta.prezzo, Prenotazione.tipo_id, Prenotazione.creato_il)
+    notti = (db.session.query(NotteVenduta.data, NotteVenduta.prezzo, Prenotazione.tipo_id, Prenotazione.creato_il, Prenotazione.id)
              .join(Prenotazione, Prenotazione.id == NotteVenduta.prenotazione_id)
              .filter(Prenotazione.stato.in_(OCCUPANO), NotteVenduta.data >= da, NotteVenduta.data < a).all())
     otb = defaultdict(int)
     ricavo = defaultdict(float)
     pickup = defaultdict(int)
-    for d, prezzo, tid, creato in notti:
+    date_acquisizione = {}
+    if academy_attiva():
+        from models import AcquisizioneAcademy
+        date_acquisizione = dict(db.session.query(AcquisizioneAcademy.prenotazione_id, AcquisizioneAcademy.giorno).all())
+    for d, prezzo, tid, creato, pid in notti:
         otb[(d, tid)] += 1
         ricavo[d] += prezzo or 0
-        if creato and creato >= sette:
+        if (sette.date() <= date_acquisizione[pid] <= oggi if pid in date_acquisizione else creato and creato >= sette):
             pickup[d] += 1
     storico = _storico_per_giorno_settimana(oggi, camere)
     soglie = {t.id: soglia_prezzo(t) for t in tipi}
@@ -187,9 +192,9 @@ def torna_al_listino(tipo_id, da, a):
 def rischio(p, oggi=None):
     """Probabilità stimata che la prenotazione venga cancellata o non si presenti, con i motivi.
     Modello a punteggio: ogni fattore aggiunge o toglie punti percentuali (pesi tipici del settore, modificabili)."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     punti, motivi = 6.0, ['base 6%']
-    anticipo = (p.arrivo - (p.creato_il.date() if p.creato_il else oggi)).days
+    anticipo = (p.arrivo - (acquisizione(p) if academy_attiva() else p.creato_il.date() if p.creato_il else oggi)).days
     if anticipo > 90:
         punti += 14; motivi.append('prenotata con più di 90 giorni di anticipo +14')
     elif anticipo > 45:
@@ -218,7 +223,7 @@ def rischio(p, oggi=None):
 
 
 def cancellazioni_attese(da, a, oggi=None):
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     attese = defaultdict(float)
     q = Prenotazione.query.filter(Prenotazione.stato.in_(('opzione', 'confermata')), Prenotazione.arrivo < a, Prenotazione.partenza > da,
                                   Prenotazione.arrivo >= oggi)
@@ -232,7 +237,7 @@ def cancellazioni_attese(da, a, oggi=None):
 
 
 def a_rischio(oggi=None, limite=60):
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     out = []
     for p in Prenotazione.query.filter(Prenotazione.stato.in_(('opzione', 'confermata')), Prenotazione.arrivo >= oggi).all():
         pr, motivi = rischio(p, oggi)
@@ -251,7 +256,7 @@ def simula_vendite(giorni_vendita=7, seme=None, oggi=None):
     from hotel import Errore, crea_prenotazione, ospite_da_dati, prezzo_camera
     from models import PianoTariffario
     rnd = random.Random(seme)
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     tipi = TipoCamera.query.order_by(TipoCamera.ordine).all()
     piani = PianoTariffario.query.filter_by(attivo=True).all()
     canali = Canale.query.filter_by(attivo=True).all()

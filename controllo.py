@@ -4,6 +4,7 @@ economico per reparti secondo lo schema USALI, margine per canale e per prenotaz
 Ricavi al netto dell'IVA. Costi variabili: costo della camera venduta (pulizia, biancheria, cortesie, energia),
 colazioni, costo degli extra, commissioni dei canali. Costi fissi: mensili per reparto, ripartiti sui giorni del periodo.
 """
+from academy import oggi_lavoro
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -163,7 +164,7 @@ def andamento(da, a):
 
 def periodo(args, oggi=None):
     """Legge da/a dalla richiesta; di default il mese in corso."""
-    oggi = oggi or date.today()
+    oggi = oggi or oggi_lavoro()
     try:
         da = date.fromisoformat(args.get('da')) if args.get('da') else oggi.replace(day=1)
         a = date.fromisoformat(args.get('a')) + timedelta(days=1) if args.get('a') else None

@@ -58,8 +58,8 @@ const AL = new Date('{{ a }}T12:00:00'); AL.setDate(AL.getDate() - 1);
 document.getElementById('al').value = AL.toISOString().slice(0, 10);
 document.getElementById('csv').href = `/controllo/prenotazioni.csv?da={{ da }}&a=${AL.toISOString().slice(0, 10)}`;
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-function mese(n) { const o = new Date(); const da = new Date(o.getFullYear(), o.getMonth() + n, 1), a = new Date(o.getFullYear(), o.getMonth() + n + 1, 0); location.href = `/controllo?da=${iso(da)}&a=${iso(a)}`; }
-function anno() { const o = new Date(); location.href = `/controllo?da=${o.getFullYear()}-01-01&a=${o.getFullYear()}-12-31`; }
+function mese(n) { const o = new Date('{{ oggi }}T12:00:00'); const da = new Date(o.getFullYear(), o.getMonth() + n, 1), a = new Date(o.getFullYear(), o.getMonth() + n + 1, 0); location.href = `/controllo?da=${iso(da)}&a=${iso(a)}`; }
+function anno() { const o = new Date('{{ oggi }}T12:00:00'); location.href = `/controllo?da=${o.getFullYear()}-01-01&a=${o.getFullYear()}-12-31`; }
 async function commento() { const el = document.getElementById('commento'); el.textContent = 'Sto analizzando i dati…';
   const r = await api('POST', '/api/controllo/commento', {da: '{{ da }}', a: AL.toISOString().slice(0, 10)}); el.textContent = r.ok ? r.dati.testo : r.errore; }
 const S = {{ serie|tojson }};

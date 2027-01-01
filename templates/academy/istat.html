@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block titolo %}Campione ISTAT Academy{% endblock %}{% block corpo %}
+<h1>Campione ISTAT C02 — soggiorno Neri</h1><p>Arrivi effettivi e pernottamenti trascorsi per residenza. Il campione non rappresenta l’intero hotel.</p>
+{% if missing %}<div class="banner err">Residenze incomplete: torna alla prenotazione Neri e completale.</div>{% endif %}
+<section class="card"><table><thead><tr><th>Paese</th><th>Regione</th><th>Arrivi</th><th>Presenze</th></tr></thead><tbody>{% for paese,reg,arr,pres in rows %}<tr><td>{{paese}}</td><td>{{reg}}</td><td>{{arr}}</td><td>{{pres}}</td></tr>{% endfor %}</tbody></table>
+{% if not missing %}<a class="btn" href="?formato=csv">Scarica CSV LAB non fiscale</a>{% endif %} <a class="btn sec" href="{{url_for('academy_c.pagina')}}">Parte C</a></section>
+{% endblock %}

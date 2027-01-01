@@ -1,3 +1,4 @@
+from academy import oggi_lavoro
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 import csv
@@ -9,7 +10,7 @@ from hotel import blocca_spazio
 CAMPI=("giorno","disponibili","occupate","arrivi","partenze","italiani","stranieri","non_rilevati","occupazione_pct","capacita_stimata")
 
 def giornaliero(dal,al,oggi=None):
-    oggi=oggi or date.today()
+    oggi=oggi or oggi_lavoro()
     giorni=intervallo(dal,al)
     if al>oggi:
         raise ValueError("Selezionare solo giornate concluse (fine esclusa).")

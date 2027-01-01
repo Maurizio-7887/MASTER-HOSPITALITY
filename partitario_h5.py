@@ -1,3 +1,4 @@
+from academy import oggi_lavoro
 from datetime import date
 from decimal import Decimal
 from models import db, PartitaAgenziaLab, IncassoAgenziaLab, Prenotazione
@@ -27,7 +28,7 @@ def apri(contratto_id,prenotazione_id,scadenza,aliquota,fonte):
         base=r["base"],commissione=r["commissione"],iva=iva,aliquota=a,fonte=fonte,scadenza=scadenza))
 
 def saldo(p,oggi=None):
-    oggi=oggi or date.today()
+    oggi=oggi or oggi_lavoro()
     mov=IncassoAgenziaLab.query.filter_by(partita_id=p.id).order_by(IncassoAgenziaLab.data,IncassoAgenziaLab.id).all()
     from models import StornoIncassoH5Lab
     annullati={x.incasso_id for x in StornoIncassoH5Lab.query.all()}
@@ -52,7 +53,7 @@ def incassa(ident,data,importo,riferimento):
             raise ValueError("Riferimento bancario già utilizzato.")
         return old
     pren=trova(Prenotazione,p.prenotazione_id)
-    if data<pren.partenza or data>date.today() or not 0<importo<=saldo(p)["residuo"]:
+    if data<pren.partenza or data>oggi_lavoro() or not 0<importo<=saldo(p)["residuo"]:
         raise ValueError("Data o importo incasso non valido.")
     return salva(IncassoAgenziaLab(partita_id=ident,data=data,importo=importo,riferimento=riferimento))
 
@@ -67,7 +68,7 @@ def registra_banca(data,riferimento,importo):
     blocca_spazio()
     riferimento=testo(riferimento)
     importo=denaro(importo)
-    if data>date.today() or importo<=0:
+    if data>oggi_lavoro() or importo<=0:
         raise ValueError("Movimento bancario non valido.")
     old=MovimentoBancaH5Lab.query.filter_by(riferimento=riferimento).first()
     if old:
