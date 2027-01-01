@@ -151,6 +151,9 @@ def prepara(uid):
     conti.partenza = g + timedelta(days=4)
     conti.importo = round(sum(x.prezzo for x in conti.notti_vendute), 2)
     db.session.flush()
+    # Al giorno 2 Marta Gallo cambia camera: deve essercene un'altra libera e pronta per tutto il suo soggiorno.
+    if not any(c.id != gallo.camera_id and c.stato in ('pulita', 'ispezionata') for c in h.camere_libere(None, gallo.arrivo, gallo.partenza, gallo.id)):
+        raise ValueError('Stanotte l’hotel è pieno: chiudi la giornata da «Oggi», poi comincia la settimana domani.')
     d = dict(inizio=str(g), ferri=ferri.id, gallo=gallo.id, gallo_camera=gallo.camera_id, minibar=minibar.id, conti=conti.id,
              moretti=moretti.id, weber=weber.id, riva=riva.id, piano=ro.id, diretto=diretto.id, tentativi={})
     db.session.add(CasoSettimanaAcademy(dati=json.dumps(d, ensure_ascii=False)))

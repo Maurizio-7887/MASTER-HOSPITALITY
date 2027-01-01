@@ -20,3 +20,5 @@
 .sito fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 14px 14px;margin:0 0 14px}
 .sito legend{font-weight:700;padding:0 6px}
 @media (max-width:640px){.sito .camera{grid-template-columns:1fr}.sito .tariffa{flex-direction:column;gap:8px}.sito .tariffa .prezzo{text-align:left}.sito .tariffa .btn{width:100%}.sito .ricerca div:last-child{grid-column:1/-1}}
+.virgilio-ospite{border-left:4px solid #d5a252}.virgilio-ospite .academy-steps{font-size:14px}
+.riga-virgilio{max-width:992px;margin:16px auto 0;padding:0 16px}

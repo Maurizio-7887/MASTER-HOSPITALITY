@@ -133,6 +133,11 @@ def calendari():
                 x.url = cal.controlla_url(f['url']) if f.get('url', '').strip() else ''
                 x.chiuse_come_prenotazioni = bool(f.get('chiuse'))
                 return 'Salvato'
+            if az == 'prova':
+                if not oo.simulato():
+                    raise h.Errore('Il calendario di prova esiste solo nei corsi')
+                cal.importa(x, cal.prova(x))
+                return f'Calendario di prova letto: {x.esito}'
             if az == 'file':
                 up = request.files.get('file')
                 dati = up.read(cal.MAX_BYTE + 1) if up else b''

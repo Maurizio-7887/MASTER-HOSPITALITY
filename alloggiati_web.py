@@ -69,7 +69,15 @@ def _vero(x):
     return x is not None and (x.findtext(_q('esito')) or '').strip().lower() == 'true'
 
 
+def _prova():
+    """Corsi e demo: si usa il portale finto, mai quello vero."""
+    return not attive()
+
+
 def _token(cred):
+    if _prova():
+        import questura_prova
+        return questura_prova.token(cred)
     if not all(cred.get(k) for k in ('utente', 'password', 'wskey')):
         raise h.Errore('Scrivi utente, password e chiave web service')
     try:
@@ -85,6 +93,9 @@ def _token(cred):
 
 
 def _righe(metodo, cred, token, righe):
+    if _prova():
+        import questura_prova
+        return questura_prova.righe(righe)
     r = _chiama(metodo, [('Utente', cred['utente']), ('token', token), ('ElencoSchedine', righe)])
     gen = next(r.iter(_q(f'{metodo}Result')), None)
     if gen is None:
@@ -113,13 +124,22 @@ def a_meta(giorno):
     return [p for p in Prenotazione.query.filter(Prenotazione.id.in_(ids or {0})).all() if any(a.id not in fatte for a in p.alloggiati)]
 
 
+def pronte(giorno):
+    """(soggiorni senza errori, [(id, codice, errore)] degli altri): chi è a posto parte, gli altri si correggono."""
+    from adempimenti_lab import schedine
+    pren, _ = da_inviare(giorno)
+    _, errori = schedine(pren, giorno)
+    male = {x[0] for x in errori}
+    return [p for p in pren if p.id not in male], errori
+
+
 def trasmetti(giorno, cred, invio=False):
     """Controlla o invia le schedine del giorno. Ritorna [(alloggiato, ok, errore)]."""
     from adempimenti_lab import schedine
     h.blocca_spazio()
-    pren, _ = da_inviare(giorno)
-    righe, errori = schedine(pren, giorno)
-    if errori:
+    pren, errori = pronte(giorno)
+    righe, _ = schedine(pren, giorno)
+    if not righe and errori:
         raise h.Errore('Prima correggi le schedine: ' + '; '.join(f'{c}: {m}' for _, c, m in errori[:3]))
     persone = [a for p in pren for a in p.alloggiati]
     if not righe or len(righe) != len(persone):
@@ -185,6 +205,12 @@ def ricevuta(giorno, cred):
 
 def aggiorna_tabelle(cred):
     token = _token(cred)
+    if _prova():
+        import questura_prova
+        t = TabellaAlloggiati.query.filter_by(tipo='Luoghi').first() or TabellaAlloggiati(tipo='Luoghi')
+        t.csv, t.aggiornata_il = questura_prova.luoghi(), datetime.utcnow()
+        db.session.add(t)
+        return
     for tipo in ('Luoghi', 'Tipi_Documento'):
         r = _chiama('Tabella', [('Utente', cred['utente']), ('token', token), ('tipo', tipo)], attesa=90)
         gen = next(r.iter(_q('TabellaResult')), None)

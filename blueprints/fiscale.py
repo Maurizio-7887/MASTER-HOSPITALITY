@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 import alloggiati_web as aw
 import fatture as ft
 import hotel as h
+import ospite_online as oo
 from academy import oggi_lavoro
 from models import DatiFattura, FatturaHotel, Prenotazione, SchedinaInviata, TabellaAlloggiati, db
 
@@ -16,7 +17,7 @@ bp = Blueprint('fiscale', __name__)
 
 @bp.before_request
 def _accesso():
-    if not ft.attive():
+    if not ft.attive() and not (request.endpoint == 'fiscale.questura' and oo.simulato()):
         abort(404)
     if g.utente.ruolo not in ('admin', 'revenue', 'reception'):
         abort(403)
@@ -113,6 +114,11 @@ def questura():
                 esiti, inviato = aw.trasmetti(giorno, cred, invio=az == 'invia')
                 if az == 'invia' and not inviato:
                     flash('Ci sono schedine da correggere: non è stato inviato niente.', 'err')
+            elif az == 'ricevuta' and oo.simulato():
+                import questura_prova
+                questura_prova.token(cred)
+                return Response(questura_prova.ricevuta(giorno, SchedinaInviata.query.filter_by(giorno=giorno, stato='acquisita').count()), mimetype='text/plain',
+                                headers={'Content-Disposition': f'attachment; filename="ricevuta_PROVA_{giorno}.txt"'})
             elif az == 'ricevuta':
                 return Response(aw.ricevuta(giorno, cred), mimetype='application/pdf',
                                 headers={'Content-Disposition': f'attachment; filename="ricevuta_alloggiati_{giorno}.pdf"', 'Cache-Control': 'no-store'})
@@ -133,10 +139,11 @@ def questura():
         if esiti is None:
             return redirect(url_for('fiscale.questura', data=giorno))
     from adempimenti_lab import schedine
-    pren, _ = aw.da_inviare(giorno)
-    righe, errori = schedine(pren, giorno)
+    pren, errori = aw.pronte(giorno)
+    righe, _ = schedine(pren, giorno)
+    from questura_prova import CREDENZIALI
     fatte = SchedinaInviata.query.filter_by(giorno=giorno).all()
-    r = Response(render_template('fiscale/questura.html', giorno=giorno, pren=pren, errori=errori, n=len(righe), a_meta=aw.a_meta(giorno), esiti=esiti, inviato=inviato,
+    r = Response(render_template('fiscale/questura.html', giorno=giorno, prova=oo.simulato(), credenziali=CREDENZIALI, pren=pren, errori=errori, n=len(righe), a_meta=aw.a_meta(giorno), esiti=esiti, inviato=inviato,
                                  acquisite=sum(x.stato == 'acquisita' for x in fatte), incerte=sum(x.stato == 'incerta' for x in fatte),
                                  tabelle=TabellaAlloggiati.query.filter_by(tipo='Luoghi').first()))
     r.headers['Cache-Control'] = 'no-store'

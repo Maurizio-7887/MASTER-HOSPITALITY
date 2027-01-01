@@ -64,6 +64,16 @@ def esporta(cal):
     return '\r\n'.join(out + ['END:VCALENDAR', ''])
 
 
+def prova(cal):
+    """Calendario inventato di un portale: una prenotazione, sempre la stessa per questo collegamento."""
+    oggi = oggi_lavoro()
+    gia = Prenotazione.query.filter_by(rif_canale=_rif(cal, 'PROVA-1')).first()
+    dal = gia.arrivo if gia else next((oggi + timedelta(days=i) for i in range(40, 120)
+                                      if min(h.disponibili_per_notte(cal.tipo_id, oggi + timedelta(days=i), oggi + timedelta(days=i + 2)).values()) > 0), oggi + timedelta(days=40))
+    return (f'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:PROVA-1\r\nDTSTART;VALUE=DATE:{dal:%Y%m%d}\r\nDTEND;VALUE=DATE:{dal + timedelta(days=2):%Y%m%d}\r\n'
+            'SUMMARY:Reserved\r\nEND:VEVENT\r\nEND:VCALENDAR')
+
+
 def leggi(testo):
     if 'BEGIN:VCALENDAR' not in testo:
         raise h.Errore('Il file non è un calendario iCal (.ics)')

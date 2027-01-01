@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi, mercato, fiscale
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp, mercato.bp, fiscale.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_e, academy_settimana, sito, messaggi, mercato, fiscale
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_e.bp, academy_settimana.bp, sito.bp, messaggi.bp, mercato.bp, fiscale.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -121,12 +121,28 @@ def create_app(config=None):
                 if not guida_b.get('lezione') and (request.blueprint!='academy_c' or request.endpoint in ('academy_c.fiscale','academy_c.istat')):
                     from academy_parte_c import guida as guida_parte_c
                     guida_c=guida_parte_c(g.utente.id)
+        # Chi sta facendo la Parte E la vede anche nelle pagine del PMS; aprendo un'altra parte il pannello torna a quella.
+        in_e = False
+        if academy_on and g.get('utente') and g.utente.ruolo == 'admin' and not g.utente.gestore:
+            from flask import session
+            if request.blueprint == 'academy_e':
+                session['academy_parte'] = 'E'
+            elif request.blueprint in ('academy_a', 'academy_settimana') or request.endpoint in ('academy_b.pagina', 'academy_c.pagina'):
+                session.pop('academy_parte', None)
+            in_e = session.get('academy_parte') == 'E'
         guida_operativa=guida_a if guida_a and guida_a.get('pronto') and guida_a.get('lezione') else (guida_b if guida_b and guida_b.get('pronto') and guida_b.get('lezione') else guida_c)
+        if in_e:
+            from academy_parte_e import guida as guida_parte_e
+            e = guida_parte_e(g.utente.id)
+            if e['pronto'] and e['lezione']:
+                guida_operativa = e
+            else:
+                in_e = False
         settimana = None
         if academy_on and g.get('utente') and g.utente.ruolo == 'admin' and not g.utente.gestore \
                 and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
             from academy_settimana import vista
-            settimana = vista(g.utente.id)
+            settimana = None if in_e else vista(g.utente.id)
         campi = None
         if academy_on and g.get('utente') and g.utente.ruolo in ('admin', 'reception') and not g.utente.gestore \
                 and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
