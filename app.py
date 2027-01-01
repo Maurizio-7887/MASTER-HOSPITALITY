@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi, mercato
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp, mercato.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -67,6 +67,16 @@ def create_app(config=None):
         if g.get('utente') is not None and g.utente.ruolo == 'piani':
             return redirect(url_for('front.housekeeping'))
         return redirect(url_for('front.cruscotto'))
+
+    @app.route('/manifest.webmanifest')
+    def manifesto():
+        # Permette «Aggiungi alla schermata Home»: il gestionale si apre come un'app, sempre online.
+        r = jsonify(name='MASTER HOSPITALITY', short_name='Hospitality', start_url='/', scope='/', display='standalone', lang='it',
+                    background_color='#12303a', theme_color='#12303a',
+                    icons=[{'src': url_for('static', filename=f'icona-{n}.png'), 'sizes': f'{n}x{n}', 'type': 'image/png',
+                            'purpose': 'any maskable'} for n in (192, 512)])
+        r.mimetype = 'application/manifest+json'
+        return r
 
     @app.route('/salute')
     def salute():

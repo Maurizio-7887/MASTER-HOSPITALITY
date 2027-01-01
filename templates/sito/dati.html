@@ -5,6 +5,7 @@
 <div class="trappola" aria-hidden="true"><label>Web<input name="sito_web" autocomplete="off" tabindex="-1"></label></div>
 <div class="campi">{% for k, tipo, auto, obbl in (('nome','text','given-name',1),('cognome','text','family-name',1),('email','email','email',1),('telefono','tel','tel',0),('paese','text','country-name',0)) %}
 <div><label for="{{ k }}">{{ t[k] }}{{ ' *' if obbl }}</label><input id="{{ k }}" type="{{ tipo }}" name="{{ k }}" value="{{ f.get(k, '') }}" autocomplete="{{ auto }}" maxlength="60" {{ 'required' if obbl }}></div>{% endfor %}</div>
+{% if servizi %}<fieldset><legend>{{ t.extra }}</legend>{% for x in servizi %}<label class="in"><input type="checkbox" name="servizi" value="{{ x.id }}" {{ 'checked' if x.id|string in presi }}> <span><b>{{ x.nome }}</b> · {{ x.totale|euro(2) }}{% if x.quantita > 1 %} <span class="mute">({{ x.quantita }} × {{ x.prezzo|euro(2) }})</span>{% endif %}</span></label>{% endfor %}<p class="mute">{{ t.extra_nota }}</p></fieldset>{% endif %}
 <label for="note">{{ t.note }}</label><textarea id="note" name="note" rows="3" maxlength="400">{{ f.get('note', '') }}</textarea>
 <label class="in"><input type="checkbox" name="condizioni" value="1" required> <span>{{ t.accetto }}</span></label>
 <label class="in"><input type="checkbox" name="marketing" value="1"> <span>{{ t.offerte }}</span></label>

@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block titolo %}Accesso{% endblock %} — Master Hospitality</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"></head>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#12303a"><link rel="apple-touch-icon" href="{{ url_for('static', filename='icona-192.png') }}"><link rel="icon" href="{{ url_for('static', filename='icona-192.png') }}">
+</head>
 <body class="pag-accesso">
 {% block layout %}
 <form class="login card" method="post">

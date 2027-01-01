@@ -121,3 +121,8 @@ Menu Ricevimento → **Sito e messaggi**. Pagina di prenotazione pubblica (itali
 preventivo da accettare online, check-in online e messaggi agli ospiti. I dati dei documenti restano in attesa della reception e si svuotano
 appena registrati. Negli spazi di corso e demo i link si aprono solo a chi è collegato e nessuna email parte. Nei soli spazi azienda l'invio usa
 le variabili `SMTP_*`; senza, si usa «Apri nella mia posta». Codice: `ospite_online.py`, `blueprints/sito.py`, `blueprints/messaggi.py`.
+
+**Concorrenti** (`concorrenti.py`): prezzi rilevati a mano o incollati da Excel, mediana, indice e posizione; non cambia le tariffe da solo.
+**Servizi extra**: proposti dal sito, messi in conto dalla reception. **Calendari portali** (`calendari.py`): scambio iCal delle sole date
+occupate, lettura a richiesta, solo verso Airbnb, Booking, Vrbo e Tripadvisor; nei corsi solo da file. Il sito è in cinque lingue e il gestionale
+si può aggiungere alla schermata Home del telefono.

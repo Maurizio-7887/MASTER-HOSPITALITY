@@ -53,6 +53,10 @@ def dalla_scheda(pid):
             n = oo.registra_checkin(p)
             db.session.commit()
             flash(f'{n} alloggiati registrati. Controlla i documenti e poi fai il check-in.', 'ok')
+        elif (az or '').startswith('servizio-') and az[9:].isdigit():
+            r = oo.metti_in_conto(p, int(az[9:]))
+            db.session.commit()
+            flash(f'{r.nome} messo in conto.', 'ok')
         elif az == 'link':
             if not oo.checkin_aperto(p):
                 raise h.Errore('Il check-in online serve solo per prenotazioni confermate senza alloggiati')

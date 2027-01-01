@@ -6,6 +6,7 @@
 <title>{% block titolo %}Master Hospitality{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% if pms_academy %}<link rel="stylesheet" href="{{url_for('static',filename='academy_a.css')}}">{% endif %}
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#12303a"><link rel="apple-touch-icon" href="{{ url_for('static', filename='icona-192.png') }}"><link rel="icon" href="{{ url_for('static', filename='icona-192.png') }}">
 </head>
 {% set sett_lato = settimana and settimana.n and request.blueprint not in ('academy_settimana','academy_a','academy_b','academy_c') %}{% set guida_lato = guida_operativa and guida_operativa.pronto and guida_operativa.lezione and not sett_lato and request.blueprint!='academy_settimana' %}<body{% if sett_lato or guida_lato %} class="con-tutor"{% endif %}{% if corso_attivo %} data-tutor="1" data-tutor-spazio="{{ g.spazio_id }}"{% endif %}>
 <nav>
@@ -32,6 +33,9 @@
   <a href="/ota-lab" class="{{ 'on' if request.path.startswith('/ota-lab') }}">OTA Lab</a>
   <a href="/channel-manager" class="{{ 'on' if request.path.startswith('/channel-manager') }}">Channel Manager</a>
   <a href="/revenue" class="{{ 'on' if request.path.startswith('/revenue') }}">DynaPrice</a>
+  <a href="/concorrenti" class="{{ 'on' if request.path.startswith('/concorrenti') }}">Concorrenti</a>
+  <a href="/calendari" class="{{ 'on' if request.path.startswith('/calendari') }}">Calendari portali</a>
+  <a href="/servizi-extra" class="{{ 'on' if request.path.startswith('/servizi-extra') }}">Servizi extra</a>
   <a href="/revenue/ml" class="{{ 'on' if request.path.startswith('/revenue/ml') }}">Machine Learning</a>
   <a href="/controllo" class="{{ 'on' if request.path.startswith('/controllo') }}">Controllo</a>
   </div></details>
