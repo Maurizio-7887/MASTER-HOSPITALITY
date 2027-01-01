@@ -79,6 +79,17 @@ class ProgressoAcademy(PerSpazio, db.Model):
     __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'codice', name='uq_academy_progresso'),)
 
 
+class RelazioneAcademy(PerSpazio, db.Model):
+    """Relazione di un'operazione, fotografata quando viene superata. La riga X00 conserva l'ultima fotografia dell'albergo."""
+    __tablename__ = 'academy_relazioni'
+    id = db.Column(db.Integer, primary_key=True)
+    utente_id = db.Column(db.Integer, db.ForeignKey('utenti.id', ondelete='CASCADE'), nullable=True, index=True)
+    codice = db.Column(db.String(3), nullable=False)
+    dati = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'utente_id', 'codice', name='uq_academy_relazione'),)
+
+
 class Utente(db.Model):
     """Ruoli: admin (direzione, tutto), revenue (tutto tranne utenti), reception (front office), piani (housekeeping)."""
     __tablename__ = 'utenti'

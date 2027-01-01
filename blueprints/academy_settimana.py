@@ -2,6 +2,7 @@
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from sqlalchemy.exc import IntegrityError
 
+import academy_relazione as rel
 import academy_settimana as s
 from academy_registro import tentativo
 from blueprints.academy_b import _accesso
@@ -25,6 +26,7 @@ def prepara():
     _accesso(True)
     try:
         s.prepara(g.utente.id)
+        rel.fotografa()
         db.session.commit()
     except (ValueError, IntegrityError) as e:
         db.session.rollback()
@@ -37,9 +39,13 @@ def prepara():
 def rapporto():
     _accesso(True)
     try:
-        stato, msg = s.rapporto(g.utente.id, request.form.get('turno', type=int), request.form)
-        db.session.commit()       # anche un tentativo sbagliato si conta
         n = request.form.get('turno', type=int)
+        codice = s.CODICI[n - 1] if n in range(1, 8) else ''
+        consegna = rel.consegna(g.utente.id, codice) if codice else None
+        stato, msg = s.rapporto(g.utente.id, n, request.form)
+        if stato == 200:
+            rel.registra(g.utente.id, codice, consegna, request.form.to_dict())
+        db.session.commit()       # anche un tentativo sbagliato si conta
         if stato in (200, 422) and n in range(1, 8):
             tentativo(g.utente.id, s.CODICI[n - 1], stato == 200, '' if stato == 200 else msg)
     except IntegrityError:

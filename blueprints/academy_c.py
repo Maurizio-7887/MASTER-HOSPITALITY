@@ -6,6 +6,7 @@ from accesso import _csrf_ok
 from academy import academy_attiva
 from academy_registro import tentativo
 import academy_parte_c as c
+import academy_relazione as rel
 import academy_fiscale as f
 from models import db,DettaglioCreditoLab
 
@@ -34,7 +35,7 @@ def pagina():
 def prepara_caso():
     _accesso(True)
     try:
-        c.prepara(g.utente.id);db.session.commit()
+        c.prepara(g.utente.id);rel.fotografa();db.session.commit()
     except (ValueError,TypeError,IntegrityError) as exc:
         db.session.rollback();return _pagina(str(exc) if isinstance(exc,ValueError) else 'Preparazione non valida.',409)
     flash('Parte C pronta: inizia la simulazione fiscale.','ok')
@@ -44,8 +45,10 @@ def prepara_caso():
 def verifica_lezione():
     _accesso(True)
     try:
+        consegna=rel.consegna(g.utente.id,request.form.get('codice',''))
         status,msg=c.verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
+            rel.registra(g.utente.id,request.form.get('codice',''),consegna,request.form.get('risposta',''))
             db.session.commit();flash(msg,'ok');tentativo(g.utente.id,request.form.get('codice',''),True);return redirect(url_for('academy_c.pagina'))
         db.session.rollback()
         if status==422: tentativo(g.utente.id,request.form.get('codice',''),False,msg)

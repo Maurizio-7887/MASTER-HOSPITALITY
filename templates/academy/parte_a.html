@@ -11,7 +11,7 @@
   <section class="card academy-a-index"><h2>Il tuo percorso</h2>
     <progress max="12" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 12</strong> lezioni verificate</p>
     <ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}">
-      <b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice else 'In attesa'}}</span>
+      <b>{{l.codice}}</b> {{l.titolo}}<span>{% if l.codice in percorso.fatti %}<a href="{{url_for('academy_relazione.pagina')}}#{{l.codice}}">Vedi la relazione</a>{% else %}{{'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice else 'In attesa'}}{% endif %}</span>
       </li>{% endfor %}</ol><p class="mute">Il docente vede lezioni svolte, verifiche sbagliate, ultimo accesso e tempo di lavoro.</p></section>
   <section class="card academy-a-content">
     {% if not percorso.pronto %}

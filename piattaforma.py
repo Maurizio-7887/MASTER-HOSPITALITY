@@ -4,7 +4,7 @@ import csv
 import io
 import secrets
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy.exc import IntegrityError
@@ -289,6 +289,25 @@ def allievo(uid):
     if not d:
         abort(404)
     return render_template('piattaforma/allievo.html', a=d)
+
+
+@bp.route('/docente/allievo/<int:uid>/relazione')
+def allievo_relazione(uid):
+    """La relazione professionale di un allievo, tutta o una sola operazione (?op=A05)."""
+    from academy_docente import dettaglio
+    from academy_registro import ora_italiana
+    import academy_relazione as r
+    d = dettaglio(uid)
+    if not d:
+        abort(404)
+    solo, fatte = request.args.get('op', ''), request.args.get('fatte') == '1'
+    if solo and solo not in r.TESTI:
+        abort(404)
+    with nello_spazio(d['sid']):
+        schede = r.relazione(uid, docente=True, solo=solo)
+    conti = r.sintesi(schede)
+    return render_template('academy/relazione.html', schede=[x for x in schede if x['quando']] if fatte else schede, sintesi=conti, nome=d['nome'], corso=d['classe'],
+                           ora=ora_italiana(datetime.utcnow()), docente=True, uid=uid, solo=solo, fatte=fatte)
 
 
 @bp.route('/docente/allievo/<int:uid>/azione', methods=['POST'])
