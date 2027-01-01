@@ -20,7 +20,9 @@ bp = Blueprint('accesso', __name__)
 
 RUOLI = {'admin': 'Direzione (amministratore)', 'revenue': 'Revenue manager', 'reception': 'Reception', 'piani': 'Governante / piani'}
 LIBERI = {'accesso.login', 'accesso.primo_avvio', 'static', 'salute', 'abbonamento.pagina', 'abbonamento.grazie',
-          'abbonamento.webhook'}
+          'abbonamento.webhook',
+          # pagine per l'ospite: le protegge il codice segreto del link (vedi blueprints/sito.py)
+          'sito.cerca', 'sito.dati', 'sito.fatto', 'sito.preventivo', 'sito.checkin'}
 # endpoint permessi ai piani (governante, cameriere ai piani)
 PIANI = {'accesso.logout', 'accesso.password', 'front.housekeeping', 'front.api_stato_camera', 'index', 'corso.api_tutor',
          'corso.api_verifica', 'corso.api_vai', 'corso.api_ricomincia'}

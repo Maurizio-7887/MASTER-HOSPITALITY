@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block titolo %}Impostazioni sito e messaggi — Master Hospitality{% endblock %}{% block corpo %}
+<p><a href="{{ url_for('messaggi.pagina') }}">← Sito e messaggi</a></p><h1>Impostazioni sito e messaggi</h1>
+<form class="card" method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><h2>Pagina di prenotazione</h2>
+<p class="mute">Mostra camere libere e prezzi veri, con le stesse regole della reception. {% if simulato %}In questo spazio la vede solo chi è collegato.{% else %}Quando è accesa chi ha il link può prenotare.{% endif %}</p>
+{% if s.attivo and url %}<label>Indirizzo da mettere sul sito dell’hotel</label><div class="bar"><input readonly value="{{ url }}" onfocus="this.select()" style="flex:1"><a class="btn sec" href="{{ url }}" target="_blank" rel="noopener">Apri</a></div>{% endif %}
+<label class="in"><input type="checkbox" name="attivo" value="1" {{ 'checked' if s.attivo }}> Pagina accesa</label>
+<label class="in"><input type="checkbox" name="invio_auto" value="1" {{ 'checked' if s.invio_auto }}> Invia da sola la conferma a chi prenota dal sito</label>
+<div class="form-griglia" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+{% for k, et in (('indirizzo','Indirizzo'),('telefono','Telefono'),('email','Email della struttura (riceve le risposte)'),('url_privacy','Informativa privacy (https://…)')) %}<div><label for="{{ k }}">{{ et }}</label><input id="{{ k }}" name="{{ k }}" value="{{ s[k] or '' }}" style="width:100%"></div>{% endfor %}</div>
+<label for="descrizione">Presentazione breve</label><textarea id="descrizione" name="descrizione" rows="2" maxlength="600" style="width:100%">{{ s.descrizione or '' }}</textarea>
+<label for="istr">Come versare la caparra</label><textarea id="istr" name="istruzioni_caparra" rows="2" maxlength="500" style="width:100%">{{ s.istruzioni_caparra or '' }}</textarea>
+<div class="riga-az"><button>Salva</button></div></form>
+<h2>Testi dei messaggi</h2><p class="mute">Le parole fra graffe si riempiono da sole: {% for k in SEGNAPOSTO %}<code>{{ '{' ~ k ~ '}' }}</code> {% endfor %}</p>
+{% for e, nome in EVENTI.items() %}{% for l, ln in LINGUE.items() %}{% set mm = modello(e, l) %}<details class="card"><summary><b>{{ nome }}</b> · {{ ln }}</summary><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="azione" value="modello"><input type="hidden" name="evento" value="{{ e }}"><input type="hidden" name="lingua" value="{{ l }}">
+<label>Oggetto<input name="oggetto" value="{{ mm[0] }}" maxlength="200" style="width:100%"></label><label>Testo<textarea name="testo" rows="12" style="width:100%">{{ mm[1] }}</textarea></label>
+<div class="riga-az"><button>Salva</button><button class="sec" name="ripristina" value="1">Torna al testo iniziale</button></div></form></details>{% endfor %}{% endfor %}{% endblock %}

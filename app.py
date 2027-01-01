@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)

@@ -1,0 +1,20 @@
+{% extends 'sito/_base.html' %}{% block corpo %}
+<h1>{{ t.diretta }}</h1>{% if s.descrizione %}<p>{{ s.descrizione }}</p>{% endif %}
+<form class="card ricerca" method="get"><input type="hidden" name="lang" value="{{ lingua }}">
+<div><label for="arrivo">{{ t.arrivo }}</label><input id="arrivo" type="date" name="arrivo" value="{{ d.arrivo }}" min="{{ oggi_d }}" required></div>
+<div><label for="partenza">{{ t.partenza }}</label><input id="partenza" type="date" name="partenza" value="{{ d.partenza }}" min="{{ oggi_d }}" required></div>
+<div><label for="adulti">{{ t.adulti }}</label><select id="adulti" name="adulti">{% for n in range(1, 9) %}<option {{ 'selected' if n == d.adulti }}>{{ n }}</option>{% endfor %}</select></div>
+<div><label for="bambini">{{ t.bambini }}</label><select id="bambini" name="bambini">{% for n in range(0, 7) %}<option {{ 'selected' if n == d.bambini }}>{{ n }}</option>{% endfor %}</select></div>
+<div><button style="width:100%">{{ t.cerca }}</button></div></form>
+{% if errore %}<div class="banner err" role="alert">{{ errore }}</div>
+{% elif righe is none %}<p class="mute">{{ t.inizio }}</p>
+{% else %}{% set libere = righe|selectattr('tariffe')|list %}
+<h2>{{ notti }} {{ t.notte if notti == 1 else t.notti }} · {{ d.adulti + d.bambini }} {{ t.persone }}</h2>
+{% if not libere %}<div class="card">{{ t.vuoto }}</div>{% endif %}
+{% for r in libere %}<section class="card camera"><div><h3>{{ r.tipo.nome }}</h3><p>{{ r.tipo.descrizione or '' }}</p><p class="mute">{{ t.fino }} {{ r.tipo.posti_max }} {{ t.persone }}</p>
+{% if r.ultime <= 2 %}<p class="attenzione"><b>{{ t.ultime }} {{ r.ultime }}</b></p>{% endif %}</div>
+<div>{% for x in r.tariffe %}<div class="tariffa"><div><b>{{ x.piano.nome }}</b><div>{% if x.piano.colazione %}<span class="chip">{{ t.colazione }}</span>{% endif %}<span class="chip">{{ t.gratis if x.piano.rimborsabile else t.fisso }}</span></div>
+<p class="mute" style="margin:6px 0 0">{{ condizioni(x.piano) }}{% if x.q.caparra %} {{ t.caparra }}: {{ x.q.caparra|euro(2) }}.{% endif %}</p></div>
+<div class="prezzo"><b>{{ x.q.totale|euro(2) }}</b><span class="mute">{{ (x.q.totale / x.q.n_notti)|euro(2) }} {{ t.anotte }}</span><br>
+<a class="btn" style="margin-top:6px" href="{{ url_for('sito.dati', token=token, lang=lingua, tipo_id=r.tipo.id, piano_id=x.piano.id, **d) }}">{{ t.scegli }}</a></div></div>{% endfor %}</div></section>{% endfor %}
+{% endif %}{% endblock %}

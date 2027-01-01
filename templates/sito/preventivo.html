@@ -1,0 +1,11 @@
+{% extends 'sito/_base.html' %}{% block titolo %}{{ t.prev }}{% endblock %}{% block corpo %}
+{% if p.stato in ('opzione', 'confermata') %}{% include 'sito/_esito.html' %}
+{% elif p.stato != 'preventivo' %}<div class="card">{{ t.prev_chiuso }}</div>
+{% else %}<div class="card"><h1>{{ t.prev }} {{ p.codice }}</h1>
+<p><b>{{ p.tipo.nome }}</b> · {{ p.piano.nome }}<br>{{ p.arrivo|dt }} → {{ p.partenza|dt }} · {{ p.notti }} {{ t.notte if p.notti == 1 else t.notti }} · {{ p.persone }} {{ t.persone }}</p>
+<table>{% for n in p.notti_vendute %}<tr><td>{{ n.data|dt }}</td><td class="num">{{ n.prezzo|euro(2) }}</td></tr>{% endfor %}<tr class="tot"><td>{{ t.totale }}</td><td class="num">{{ p.importo|euro(2) }}</td></tr>
+{% if p.caparra %}<tr><td>{{ t.caparra }}</td><td class="num">{{ p.caparra|euro(2) }}</td></tr>{% endif %}</table>
+<p class="mute">{{ condizioni(p.piano) }}</p>
+{% if scaduto %}<div class="banner err">{{ t.prev_scaduto }}</div>{% else %}<p>{{ t.prev_valido }} <b>{{ r.scade|dt }}</b>. {{ t.prev_nota }}</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lang" value="{{ lingua }}">
+<label class="in"><input type="checkbox" name="condizioni" value="1" required> <span>{{ t.accetto }}</span></label><button>{{ t.accetta }}</button></form>{% endif %}</div>{% endif %}{% endblock %}
