@@ -214,7 +214,12 @@ def valida(codice, d, fatti, risposta=''):
         return bool(ok), ('Operazione riscontrata nel PMS.' if ok else msg), {**evidenza,**prove}
     if codice=='A01':
         ok=_identita(p,f) and p.stato=='confermata' and p.tipo_id==f['tipo_id'] and p.arrivo==_data(f['arrivo']) and p.partenza==_data(f['partenza']) and _camera_valida(p)
-        return esito(ok,'Non trovo una sola prenotazione Corsi confermata con riferimento, date, piano, canale, occupanti e camera corretti. Apri la scheda e correggi i dati.',prenotazione=p.id if p else None,prezzo=p.importo if p else None)
+        attive=[x for x in Prenotazione.query.filter_by(rif_canale=f['rif']).all() if x.stato not in ('cancellata','no_show')]
+        if not attive: msg=f"Non trovo nessuna prenotazione con riferimento {f['rif']}. Registrala da Prenotazioni → Nuova."
+        elif len(attive)>1: msg=f"Ci sono {len(attive)} pratiche con riferimento {f['rif']}: tienine una sola e cancella le altre dalla loro scheda."
+        elif p.stato in ('preventivo','opzione'): msg=f"La pratica di Corsi è ancora {'un preventivo' if p.stato=='preventivo' else 'una opzione'}: apri la scheda, confermala e poi torna a Verifica."
+        else: msg='La prenotazione di Corsi è confermata, ma qualcosa non coincide: controlla email, date, tipologia, piano, canale, 1 adulto e camera assegnata.'
+        return esito(ok,msg,prenotazione=p.id if p else None,prezzo=p.importo if p else None)
     if codice=='A02':
         dal=_data(f['arrivo'])+timedelta(days=1); al=_data(f['partenza'])+timedelta(days=1)
         if not (_identita(p,f) and p.stato=='confermata' and p.tipo_id==f['tipo_id'] and (p.arrivo,p.partenza)==(dal,al) and _camera_valida(p)):
@@ -354,7 +359,7 @@ def guida(uid, lezione=None):
         q=h.preventivo(f['tipo_id'],f['piano_id'],_data(f['arrivo']),_data(f['partenza']),1,0,escludi_id=p.id if p else None)
         passi(f'Richiesta: Luca Corsi, email {f["email"]}, 1 adulto senza bambini. Arrivo {fmt(_data(f["arrivo"]))}, partenza {fmt(_data(f["partenza"]))}.',
               f'Tipologia {tipo.nome}; piano {piano.nome}; canale {canale.nome}; riferimento {f["rif"]}. Il preventivo corrente è {euro(q["totale"])} per due notti, imposta a parte.',
-              'In Prenotazioni → Nuova, puoi salvare un preventivo e poi confermarlo dalla scheda, oppure registrare direttamente una prenotazione confermata. Non creare duplicati.',
+              'Il pulsante qui sotto compila la richiesta come preventivo: salvala, poi nella scheda premi Conferma. Puoi anche registrarla subito con stato Confermata. Non creare duplicati.',
               'Controlla che il PMS abbia assegnato una camera disponibile. Poi premi Verifica: non basta aver aperto il preventivo.')
         link('Nuova prenotazione con dati del caso','front.nuova',**{k:v for k,v in f.items() if k!='rif'},rif_canale=f['rif'],stato='preventivo')
         scheda('Apri la prenotazione già inserita',p)

@@ -130,3 +130,25 @@ def test_da_oggi_si_torna_alla_lezione_corrente(app):
     segna(B)
     assert 'Continua con Virgilio: C01' in c.get('/oggi').data.decode()
     assert 'Continua con Virgilio' not in accedi(app.test_client()).get('/oggi').data.decode()
+
+
+def test_a01_spiega_che_il_preventivo_va_confermato(app):
+    from academy_parte_a import caso
+    sid = crea_spazio('Preventivi', 'formazione', dati='academy_tenuta', admin=('Elio Allievo', 'elio-acc', 'password-test')).id
+    c = accedi(app.test_client(), 'elio-acc')
+    t = _token(c)
+    c.post('/academy/parte-a/prepara', data={'_csrf': t})
+
+    def verifica():
+        return c.post('/academy/parte-a/verifica', data={'_csrf': t, 'codice': 'A01'})
+
+    assert 'Non trovo nessuna prenotazione' in verifica().data.decode()
+    with nello_spazio(sid):
+        f = caso()['a01']
+    c.post('/prenotazioni/nuova', data={'_csrf': t, **{k: str(v) for k, v in f.items() if k != 'rif'}, 'rif_canale': f['rif'], 'stato': 'preventivo'})
+    r = verifica()
+    assert r.status_code == 422 and 'ancora un preventivo' in r.data.decode()
+    with nello_spazio(sid):
+        pid = Prenotazione.query.filter_by(rif_canale=f['rif']).one().id
+    c.post(f'/prenotazioni/{pid}', data={'_csrf': t, 'azione': 'conferma'})
+    assert verifica().status_code == 302
