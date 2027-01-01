@@ -1,0 +1,10 @@
+<div class="academy-lesson">
+  <span class="tu-lez">Giorno {{sett.n}} di 7 · {{sett.date[sett.n-1]|dt}}</span>
+  <h2>{{sett.lezione.titolo}}</h2>
+  <p>{{sett.lezione.obiettivo}}</p>
+  <ul class="consegne">{% for v in sett.consegne %}<li class="{{'fatta' if v.fatto}}"><span class="spunta" aria-hidden="true">{{'✓' if v.fatto else '○'}}</span><div><b>{{v.testo}}</b><span class="solo-lettori">{{' (fatto)' if v.fatto else ' (da fare)'}}</span>
+    {% if v.dettaglio and not v.fatto %}<p>{{v.dettaglio}}</p>{% endif %}{% if v.url and not v.fatto %}<a href="{{v.url}}">{{v.nome}}</a>{% endif %}</div></li>{% endfor %}</ul>
+  {% if sett.rapporto %}<p><b>Rapporto approvato.</b> Conta i contanti e chiudi la cassa: comincia il giorno dopo.</p><a class="btn" href="{{url_for('laboratorio_avanzato.cassa')}}">Chiudi la cassa</a>
+  {% elif sett.mancano %}<p class="mute">{{'Manca ancora 1 consegna' if sett.mancano==1 else 'Mancano ancora %d consegne'|format(sett.mancano)}}, poi il rapporto di fine turno.</p>
+  {% elif compatta %}<a class="btn" href="{{url_for('academy_settimana.pagina')}}">Scrivi il rapporto di fine turno</a>{% endif %}
+</div>

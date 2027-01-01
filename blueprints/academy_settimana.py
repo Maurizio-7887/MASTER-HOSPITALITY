@@ -1,0 +1,47 @@
+"""Settimana di lavoro Academy: consegne del turno, rapporto e chiusura."""
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from sqlalchemy.exc import IntegrityError
+
+import academy_settimana as s
+from blueprints.academy_b import _accesso
+from models import db
+
+bp = Blueprint('academy_settimana', __name__, url_prefix='/academy/settimana')
+
+
+def _mostra(errore=None, stato=200):
+    return render_template('academy/settimana.html', sett=s.vista(g.utente.id), errore=errore, risposte=request.form), stato
+
+
+@bp.get('')
+def pagina():
+    _accesso()
+    return _mostra()
+
+
+@bp.post('/prepara')
+def prepara():
+    _accesso(True)
+    try:
+        s.prepara(g.utente.id)
+        db.session.commit()
+    except (ValueError, IntegrityError) as e:
+        db.session.rollback()
+        return _mostra(str(e) if isinstance(e, ValueError) else 'Preparazione già in corso: ricarica la pagina.', 409)
+    flash('La settimana comincia: leggi le consegne del giorno 1.', 'ok')
+    return redirect(url_for('academy_settimana.pagina'))
+
+
+@bp.post('/rapporto')
+def rapporto():
+    _accesso(True)
+    try:
+        stato, msg = s.rapporto(g.utente.id, request.form.get('turno', type=int), request.form)
+        db.session.commit()       # anche un tentativo sbagliato si conta
+    except IntegrityError:
+        db.session.rollback()
+        stato, msg = 409, 'Rapporto già in corso di invio: ricarica la pagina.'
+    if stato != 200:
+        return _mostra(msg, stato)
+    flash(msg, 'ok')
+    return redirect(url_for('academy_settimana.pagina'))

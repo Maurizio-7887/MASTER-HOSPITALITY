@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -112,7 +112,12 @@ def create_app(config=None):
                     from academy_parte_c import guida as guida_parte_c
                     guida_c=guida_parte_c(g.utente.id)
         guida_operativa=guida_a if guida_a and guida_a.get('pronto') and guida_a.get('lezione') else (guida_b if guida_b and guida_b.get('pronto') and guida_b.get('lezione') else guida_c)
-        return {'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
+        settimana = None
+        if academy_on and g.get('utente') and g.utente.ruolo == 'admin' and not g.utente.gestore \
+                and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
+            from academy_settimana import vista
+            settimana = vista(g.utente.id)
+        return {'settimana': settimana, 'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
 
     return app
 

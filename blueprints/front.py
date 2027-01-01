@@ -106,6 +106,10 @@ def chiusura_giornata():
     if not chiusura_consentita(g.utente.id, oggi):
         flash('Completa le verifiche Academy A01–A11 prima di chiudere la giornata.', 'err')
         return redirect(url_for('front.cruscotto'))
+    from academy_settimana import chiusura_bloccata
+    if blocco := chiusura_bloccata(oggi):
+        flash(blocco, 'err')
+        return redirect(url_for('academy_settimana.pagina'))
     from models import TurnoCassaLab
     turno_cassa = TurnoCassaLab.query.filter_by(giorno=oggi).first()
     if turno_cassa and not turno_cassa.snapshot:
