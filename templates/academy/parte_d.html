@@ -1,4 +1,4 @@
 {% extends 'base.html' %}{% block titolo %}Master Hospitality Academy · Parte D{% endblock %}{% block corpo %}
-<header class="academy-a-head"><div><h1>Parte D — Direzione alberghiera</h1><p>Le lezioni operative esistenti di DynaPrice, controllo di gestione, Machine Learning e budget. I collegamenti aprono il PMS senza cambiare gli indici o i progressi del corso storico.</p></div><a class="btn sec" href="{{url_for('academy_c.pagina')}}">Parte C</a></header>
+<header class="academy-a-head"><div><h1>Parte D — Direzione alberghiera</h1><p>Prezzi con DynaPrice, controllo di gestione, previsioni e budget. Apri una voce, leggi la consegna e lavora nel simulatore.</p></div><a class="btn sec" href="{{url_for('academy_c.pagina')}}">Parte C</a></header>
 {% for gruppo in gruppi %}<section class="card"><h2>{{gruppo.titolo}}</h2>{% for passo in gruppo.passi %}<details><summary><b>{{passo.titolo}}</b></summary>{{passo.testo|safe}}<p><a class="btn sec" href="{{passo.dove}}">Apri simulatore</a></p></details>{% endfor %}</section>{% endfor %}<a class="btn sec" href="{{url_for('academy_c.glossario')}}">Glossario</a>
 {% endblock %}

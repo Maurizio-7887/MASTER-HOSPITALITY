@@ -107,3 +107,26 @@ def test_importazione_ota_ripetibile_solo_in_academy(app):
     secondo = c.post(url, json=corpo).json
     assert secondo['ok'] and secondo['id'] != primo['id'] and not secondo.get('duplicato')
     assert c.post(url, json=corpo).json['id'] == secondo['id']
+
+
+def test_da_oggi_si_torna_alla_lezione_corrente(app):
+    from datetime import date
+    from models import ProgressoAcademy
+    from academy_parte_a import LEZIONI as A
+    from academy_parte_b import LEZIONI as B
+    sid = crea_spazio('Ripresa', 'formazione', dati='academy_tenuta', admin=('Dora Allieva', 'dora-acc', 'password-test')).id
+    c = accedi(app.test_client(), 'dora-acc')
+
+    def segna(lezioni):
+        with nello_spazio(sid):
+            uid = Utente.query.filter_by(username='dora-acc').one().id
+            db.session.add_all([ProgressoAcademy(utente_id=uid, codice=l.codice, giorno=date.today(), evidenza='{}') for l in lezioni])
+            db.session.commit()
+
+    assert 'Continua con Virgilio: A01' in c.get('/oggi').data.decode()
+    segna(A)
+    pagina = c.get('/oggi').data.decode()
+    assert 'Continua con Virgilio: B01' in pagina and 'href="/academy/parte-b"' in pagina
+    segna(B)
+    assert 'Continua con Virgilio: C01' in c.get('/oggi').data.decode()
+    assert 'Continua con Virgilio' not in accedi(app.test_client()).get('/oggi').data.decode()

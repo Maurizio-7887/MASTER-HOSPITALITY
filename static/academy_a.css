@@ -12,3 +12,6 @@
 #tutor.academy-tutor .academy-actions{display:grid}#tutor.academy-tutor .academy-actions a{text-align:center}
 @media(max-width:1000px){.academy-a-layout{grid-template-columns:1fr}.academy-a-index{order:2}.academy-a-content{order:1}body.con-tutor #tutor.academy-tutor{height:42vh}}
 nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,255,.5)}
+.academy-a-head a.btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);white-space:nowrap;flex-shrink:0}
+.academy-a-head a.btn.sec:hover,.academy-a-head a.btn.sec:focus-visible{background:#fff;color:#133e49}
+@media(max-width:600px){.academy-a-head:has(>a.btn){flex-direction:column;align-items:flex-start}}
