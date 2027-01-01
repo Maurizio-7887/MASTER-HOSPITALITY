@@ -452,7 +452,7 @@ def scheda(pid):
             h.blocca_spazio()
             db.session.refresh(p)
             if az in ('addebito', 'elimina_addebito', 'storna_addebito', 'pagamento', 'alloggiato', 'alloggiato_da_ospite', 'elimina_alloggiato', 'modifica', 'durata'):
-                h.blocca_conto_emesso(p)
+                h.blocca_conto_emesso(p, pagamento=az == 'pagamento')
             if az == 'conferma':
                 h.conferma(p)
                 msg = 'Prenotazione confermata'
@@ -576,7 +576,8 @@ def scheda(pid):
     from models import ContoPaganteLab
     conto_congelato = ContoPaganteLab.query.filter_by(prenotazione_id=p.id).filter(ContoPaganteLab.chiuso_il.isnot(None)).first() is not None
     from ospite_online import per_scheda
-    return render_template('front/scheda.html', online=per_scheda(p), p=p, c=c, formazione=formazione,
+    from fatture import attive as fatture_attive, in_vigore
+    return render_template('front/scheda.html', fatture_attive=fatture_attive(), fattura=in_vigore(p.id), online=per_scheda(p), p=p, c=c, formazione=formazione,
                            stati_storno=stati_storno, conto_congelato=conto_congelato, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
                            rischio=risk, oggi_d=oggi_lavoro(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())

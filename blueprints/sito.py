@@ -48,7 +48,7 @@ def _lingua():
 def _pagina(nome, stato=200, **kw):
     lingua = kw.pop('lingua', None) or _lingua()
     s = oo.sito()
-    return make_response(render_template(f'sito/{nome}.html', t=TESTI[lingua], lingua=lingua, s=s, simulazione=oo.simulato(),
+    return make_response(render_template(f'sito/{nome}.html', t=TESTI[lingua], lingua=lingua, s=s, simulazione=oo.simulato(), url_incasso=oo.url_incasso(),
                                          hotel={k: h.par(k) for k in ('nome_struttura', 'categoria', 'comune', 'cin', 'ora_checkin', 'ora_checkout')},
                                          condizioni=lambda p: oo.condizioni(p, lingua), **kw), stato)
 
@@ -155,15 +155,29 @@ def dati(token):
                    dal=_giorno(scelta['arrivo']), al=_giorno(scelta['partenza']))
 
 
-@bp.get('/prenota/<token>/fatto')
+@bp.route('/prenota/<token>/fatto', methods=['GET', 'POST'])
 def fatto(token):
     _aperto(token)
     ultima = session.get('sito_ultima') or [None, None]
     p = Prenotazione.query.filter_by(id=ultima[1]).first() if ultima[0] == token else None
     if not p:
         abort(404)
+    if request.method == 'POST':
+        _paga_prova(p)
+        return redirect(url_for('sito.fatto', token=token, lang=_lingua()))
     from models import ServizioRichiesto
     return _pagina('fatto', token=token, p=p, richiesti=ServizioRichiesto.query.filter_by(prenotazione_id=p.id).all())
+
+
+def _paga_prova(p):
+    try:
+        if not _csrf():
+            raise h.Errore(TESTI[_lingua()]['err_sessione'])
+        oo.paga_prova(p)
+        db.session.commit()
+    except h.Errore as e:
+        db.session.rollback()
+        flash(str(e), 'err')
 
 
 def _personale(token, tipo):
@@ -182,6 +196,9 @@ def preventivo(token):
     r, p, lingua = _personale(token, 'preventivo')
     t = TESTI[lingua]
     scaduto = p.stato == 'preventivo' and (r.scade < oggi_lavoro() or p.arrivo < oggi_lavoro())
+    if request.method == 'POST' and request.form.get('paga'):
+        _paga_prova(p)
+        return redirect(url_for('sito.preventivo', token=token, lang=lingua))
     if request.method == 'POST':
         try:
             if not _csrf():

@@ -1138,3 +1138,75 @@ class CalendarioPortale(PerSpazio, db.Model):
     canale = db.relationship('Canale')
     tipo = db.relationship('TipoCamera')
     __table_args__ = (db.UniqueConstraint('canale_id', 'tipo_id', name='uq_calendario_portale'),)
+
+
+# ---------------- hotel veri: incassi online, fatture elettroniche, Alloggiati Web ----------------
+
+class IncassoOnline(PerSpazio, db.Model):
+    """Pagina di pagamento dell'hotel (banca, Stripe, PayPal, Satispay…): il programma la apre, non vede le carte."""
+    __tablename__ = 'incasso_online'
+    id = db.Column(db.Integer, primary_key=True)
+    url = db.Column(db.String(500), nullable=False, default='')
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_incasso_spazio'),)
+
+
+class DatiFattura(PerSpazio, db.Model):
+    """Dati fiscali dell'hotel che emette."""
+    __tablename__ = 'dati_fattura'
+    id = db.Column(db.Integer, primary_key=True)
+    denominazione = db.Column(db.String(80), default='')
+    partita_iva = db.Column(db.String(11), default='')
+    codice_fiscale = db.Column(db.String(16), default='')
+    indirizzo = db.Column(db.String(60), default='')
+    cap = db.Column(db.String(5), default='')
+    comune = db.Column(db.String(60), default='')
+    provincia = db.Column(db.String(2), default='')
+    sezionale = db.Column(db.String(6), nullable=False, default='H')
+    primo_numero = db.Column(db.Integer, nullable=False, default=1)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_dati_fattura_spazio'),)
+
+
+class FatturaHotel(PerSpazio, db.Model):
+    """Fattura elettronica: il file è pronto per l'intermediario, il programma non lo trasmette."""
+    __tablename__ = 'fatture_hotel'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='RESTRICT'), nullable=False, index=True)
+    tipo = db.Column(db.String(4), nullable=False)            # TD01 | TD04
+    anno = db.Column(db.Integer, nullable=False)
+    numero = db.Column(db.Integer, nullable=False)
+    sezionale = db.Column(db.String(6), nullable=False)
+    data = db.Column(db.Date, nullable=False)
+    cliente = db.Column(db.String(160), nullable=False)
+    totale = db.Column(db.Float, nullable=False)
+    dati = db.Column(db.Text, nullable=False)
+    xml = db.Column(db.Text, nullable=False)
+    progressivo = db.Column(db.Integer, nullable=False)       # progressivo del file: cambia a ogni nuovo invio
+    stato = db.Column(db.String(12), nullable=False, default='emessa')     # emessa | inviata | accettata | scartata
+    storna_id = db.Column(db.Integer, db.ForeignKey('fatture_hotel.id', ondelete='RESTRICT'), nullable=True, unique=True)
+    creata_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'sezionale', 'anno', 'numero', name='uq_fattura_numero'),
+                      db.UniqueConstraint('spazio_id', 'progressivo', name='uq_fattura_progressivo'))
+
+    @property
+    def sigla(self):
+        return f'{self.numero}/{self.sezionale}' if self.sezionale else str(self.numero)
+
+
+class TabellaAlloggiati(PerSpazio, db.Model):
+    """Tabelle ufficiali dei codici, scaricate dal portale con le credenziali dell'hotel."""
+    __tablename__ = 'tabelle_alloggiati'
+    id = db.Column(db.Integer, primary_key=True)
+    tipo = db.Column(db.String(20), nullable=False)
+    csv = db.Column(db.Text, nullable=False)
+    aggiornata_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'tipo', name='uq_tabella_alloggiati'),)
+
+
+class SchedinaInviata(PerSpazio, db.Model):
+    """Schedina acquisita (o con esito incerto): impedisce il doppio invio."""
+    __tablename__ = 'schedine_inviate'
+    id = db.Column(db.Integer, primary_key=True)
+    alloggiato_id = db.Column(db.Integer, db.ForeignKey('alloggiati.id', ondelete='CASCADE'), nullable=False, unique=True)
+    giorno = db.Column(db.Date, nullable=False)
+    stato = db.Column(db.String(10), nullable=False)          # acquisita | incerta
+    il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

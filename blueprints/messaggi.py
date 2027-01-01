@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 import hotel as h
 import ospite_online as oo
-from models import CheckinOnline, MessaggioOspite, ModelloMessaggio, Prenotazione, SitoPrenotazioni, db
+from models import CheckinOnline, IncassoOnline, MessaggioOspite, ModelloMessaggio, Prenotazione, SitoPrenotazioni, db
 
 bp = Blueprint('messaggi', __name__)
 
@@ -141,6 +141,11 @@ def impostazioni():
                     setattr(s, k, (f.get(k) or '').strip()[:n])
                 if s.url_privacy and not s.url_privacy.startswith('https://'):
                     raise h.Errore('L’indirizzo dell’informativa deve iniziare con https://')
+                inc = IncassoOnline.query.first() or IncassoOnline()
+                inc.url = (f.get('url_incasso') or '').strip()[:500]
+                if inc.url and (not inc.url.startswith('https://') or ' ' in inc.url):
+                    raise h.Errore('L’indirizzo per il pagamento deve iniziare con https://')
+                db.session.add(inc)
                 attivo = bool(f.get('attivo'))
                 if attivo and not oo.canale_sito():
                     raise h.Errore('Serve un canale di tipo Diretto attivo: crealo in Struttura → Canali')
@@ -154,5 +159,6 @@ def impostazioni():
             flash(str(e), 'err')
         return redirect(url_for('messaggi.impostazioni'))
     s = oo.sito() or SitoPrenotazioni(token='', attivo=False, invio_auto=False)
-    return render_template('messaggi/impostazioni.html', s=s, url=oo.indirizzo('sito.cerca', token=s.token) if s.token else '', simulato=oo.simulato(),
+    inc = IncassoOnline.query.first()
+    return render_template('messaggi/impostazioni.html', s=s, url_incasso=inc.url if inc else '', url=oo.indirizzo('sito.cerca', token=s.token) if s.token else '', simulato=oo.simulato(),
                            EVENTI=oo.EVENTI, LINGUE=oo.LINGUE, modello=oo.modello, SEGNAPOSTO=oo.SEGNAPOSTO)

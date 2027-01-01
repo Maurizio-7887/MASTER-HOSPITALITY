@@ -1,6 +1,8 @@
 <div class="card"><h1>{{ t.fatta if p.stato == 'confermata' else t.opzione }}</h1>
 <p>{{ t.codice }} <b style="font-size:20px">{{ p.codice }}</b></p>
 <p>{{ p.tipo.nome }} · {{ p.piano.nome }}<br>{{ p.arrivo|dt }} → {{ p.partenza|dt }} · <b>{{ p.importo|euro(2) }}</b></p>
-{% if p.stato == 'opzione' %}<div class="banner">{{ t.caparra }}: <b>{{ p.caparra|euro(2) }}</b>. {{ t.entro }} <b>{{ p.opzione_fino|dt }}</b>.<br>{{ (s.istruzioni_caparra if s) or t.istruzioni }}<br>{{ t.senza }}</div>{% endif %}
+{% if p.stato == 'opzione' %}<div class="banner">{{ t.caparra }}: <b>{{ p.caparra|euro(2) }}</b>. {{ t.entro }} <b>{{ p.opzione_fino|dt }}</b>.<br>{{ (s.istruzioni_caparra if s) or t.istruzioni }}<br>{{ t.senza }}</div>
+{% if simulazione %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lang" value="{{ lingua }}"><button name="paga" value="1">{{ t.paga }} {{ p.caparra|euro(2) }} (SIMULAZIONE)</button></form>
+{% elif url_incasso %}<p><a class="btn" href="{{ url_incasso }}" target="_blank" rel="noopener noreferrer">{{ t.paga }} {{ p.caparra|euro(2) }}</a><br><span class="mute">{{ t.paga_nota }} <b>{{ p.codice }}</b></span></p>{% endif %}{% endif %}
 {% if richiesti %}<p>{{ t.extra }}: {% for x in richiesti %}{{ x.quantita }} × {{ x.nome }} ({{ (x.quantita * x.prezzo)|euro(2) }}){{ ', ' if not loop.last }}{% endfor %}.<br><span class="mute">{{ t.extra_nota }}</span></p>{% endif %}
 <p class="mute">{{ condizioni(p.piano) }}</p><p>{{ t.conserva }}</p></div>

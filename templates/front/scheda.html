@@ -24,6 +24,7 @@
   {% if p.stato == 'confermata' %}<label class="in" style="margin:0">penale € <input name="penale" value="{{ '%.2f'|format(penale) }}" style="width:80px"></label>{% endif %}<button class="rosso">Cancella</button></form>{% endif %}
   {% if p.stato == 'confermata' and p.arrivo <= oggi_d %}{{ azione('no_show', 'No show', 'rosso sec', 'Registrare il mancato arrivo con penale?') }}{% endif %}
   <a class="btn sec" href="/prenotazioni/{{ p.id }}/conto" target="_blank">Stampa conto</a>
+  {% if fatture_attive and p.stato == 'partita' %}<a class="btn sec" href="{{ url_for('fiscale.nuova', pid=p.id) }}">{{ 'Fattura ' ~ fattura.sigla if fattura else 'Fattura elettronica' }}</a>{% endif %}
   <a class="btn sec" href="/prenotazioni/{{ p.id }}/conferma-email" target="_blank">Testo di conferma</a>
   <a class="btn sec" href="/planner?da={{ p.arrivo }}">Nel planner</a>
   <a class="btn sec" href="/ospiti/{{ p.ospite.id }}">Scheda ospite</a>

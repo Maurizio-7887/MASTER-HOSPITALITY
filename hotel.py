@@ -48,9 +48,13 @@ def numero(valore, etichetta, minimo, massimo):
     return v
 
 
-def blocca_conto_emesso(p):
+def blocca_conto_emesso(p, pagamento=False):
     from adempimenti_lab import documento_valido
     blocca_spazio()
+    if p.id and not pagamento:      # una fattura vera si può incassare anche dopo: bonifico, agenzia
+        from fatture import in_vigore
+        if f := in_vigore(p.id):
+            raise Errore(f'Fattura {f.sigla} emessa: il conto non si modifica. Per correggerlo serve una nota di credito.')
     if p.id and documento_valido(p.id):
         raise Errore('Documento LAB emesso: conto congelato. Usa la rettifica simulata.')
     from models import ContoPaganteLab
@@ -588,7 +592,7 @@ def alloggiato_da_ospite(p, o, tipo=None):
 
 
 def registra_pagamento(p, importo, metodo='carta', nota='', il=None):
-    blocca_conto_emesso(p)
+    blocca_conto_emesso(p, pagamento=True)
     importo = round(numero(importo, 'Importo', -1000000, 1000000), 2)
     if importo < 0 and not nota.strip():
         raise Errore('Indica il motivo del rimborso')

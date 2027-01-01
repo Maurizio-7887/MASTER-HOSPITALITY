@@ -44,8 +44,8 @@ def create_app(config=None):
     import channel_manager
     import ota_sync
     import piattaforma
-    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi, mercato
-    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp, mercato.bp):
+    from blueprints import front, report, revenue, struttura, adempimenti, academy_a, academy_b, academy_c, academy_settimana, sito, messaggi, mercato, fiscale
+    for bp in (accesso.bp, piattaforma.bp, corso.bp, channel_manager.bp, ota_sync.bp, abbonamento.bp, front.bp, struttura.bp, revenue.bp, report.bp, adempimenti.bp, academy_a.bp, academy_b.bp, academy_c.bp, academy_settimana.bp, sito.bp, messaggi.bp, mercato.bp, fiscale.bp):
         app.register_blueprint(bp)
     from laboratorio_avanzato import bp as avanzato_bp
     app.register_blueprint(avanzato_bp)
@@ -132,7 +132,8 @@ def create_app(config=None):
                 and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
             from academy_campi import per_pagina
             campi = per_pagina(g.utente.id, request.blueprint, settimana, guida_operativa)
-        return {'campi_academy': campi, 'settimana': settimana, 'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
+        from fatture import attive as fatture_attive
+        return {'fiscale_vero': g.get('utente') is not None and fatture_attive(), 'campi_academy': campi, 'settimana': settimana, 'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
 
     return app
 
