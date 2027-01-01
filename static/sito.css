@@ -1,0 +1,22 @@
+.sito header{background:#12303a;color:#fff;padding:20px max(16px,calc((100vw - 960px)/2));display:flex;justify-content:space-between;gap:16px;align-items:center}
+.sito .insegna{display:block;font-size:24px;line-height:1.2}
+.sito header span{color:#c4d3da;font-size:14px}
+.sito .lingue{margin:0;display:flex;gap:10px}.sito .lingue a{color:#c4d3da}
+.sito main{max-width:992px;padding:20px 16px}
+.sito footer{max-width:992px;margin:0 auto;padding:8px 16px 32px;color:var(--mute);font-size:13px}
+.sito input,.sito select,.sito textarea{width:100%;min-height:42px;font-size:16px}
+.sito input[type=checkbox]{width:20px;min-height:20px;flex:none}
+.sito button,.sito .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.sito label.in{display:flex;margin:12px 0;align-items:flex-start}
+.sito .ricerca{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}
+.sito .camera{display:grid;grid-template-columns:1fr 2fr;gap:20px}
+.sito .tariffa{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid var(--line)}
+.sito .tariffa:first-child{border:0;padding-top:0}
+.sito .tariffa .prezzo{text-align:right;flex:none}
+.sito .tariffa .prezzo b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.sito .campi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px}
+.sito .sbagliato{border:2px solid var(--bad)}
+.sito .trappola{position:absolute;left:-9999px}
+.sito fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 14px 14px;margin:0 0 14px}
+.sito legend{font-weight:700;padding:0 6px}
+@media (max-width:640px){.sito .camera{grid-template-columns:1fr}.sito .tariffa{flex-direction:column;gap:8px}.sito .tariffa .prezzo{text-align:left}.sito .tariffa .btn{width:100%}.sito .ricerca div:last-child{grid-column:1/-1}}

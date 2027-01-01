@@ -114,3 +114,10 @@ Le nove lezioni iniziano con una slide di presentazione (contesto, obiettivi, ri
 - Corso di 41 passi: l'ultimo è la chiusura della giornata. Chi aveva finito riprende dal passo nuovo, senza perdere nulla.
 - Documento LAB annullabile e riemettibile con un numero nuovo; vedi `REVISIONE_4.md`.
 - «Aggiorna l'hotel a oggi» (`vita_hotel.py`) riporta in vita uno spazio fermo da settimane.
+
+## Sito e messaggi (vendita diretta)
+
+Menu Ricevimento → **Sito e messaggi**. Pagina di prenotazione pubblica (italiano e inglese, spenta finché la direzione non la accende),
+preventivo da accettare online, check-in online e messaggi agli ospiti. I dati dei documenti restano in attesa della reception e si svuotano
+appena registrati. Negli spazi di corso e demo i link si aprono solo a chi è collegato e nessuna email parte. Nei soli spazi azienda l'invio usa
+le variabili `SMTP_*`; senza, si usa «Apri nella mia posta». Codice: `ospite_online.py`, `blueprints/sito.py`, `blueprints/messaggi.py`.

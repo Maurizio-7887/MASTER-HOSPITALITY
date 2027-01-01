@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="{{ lingua }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block titolo %}{{ t.prenota }}{% endblock %} — {{ hotel.nome_struttura }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='sito.css') }}"></head>
+<body class="sito">
+<header><div><strong class="insegna">{{ hotel.nome_struttura }}</strong><span>{{ hotel.categoria }} · {{ hotel.comune }}{% if s and s.indirizzo %} · {{ s.indirizzo }}{% endif %}</span></div>
+<p class="lingue" aria-label="Lingua">{% for k in ('it', 'en') %}{% if k == lingua %}<b>{{ k|upper }}</b>{% elif request.method == 'GET' %}{% set a = request.args.to_dict() %}{% set _ = a.update(lang=k) %}<a href="{{ url_for(request.endpoint, token=token, **a) }}" lang="{{ k }}">{{ k|upper }}</a>{% endif %}{% endfor %}</p></header>
+<main>
+{% if simulazione %}<div class="banner"><b>SIMULAZIONE</b> — usa solo dati inventati, nessuna prenotazione reale.</div>{% endif %}
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="banner {{ cat }}" role="alert">{{ m }}</div>{% endfor %}{% endwith %}
+{% block corpo %}{% endblock %}
+</main>
+<footer>{{ t.dalle }} {{ hotel.ora_checkin }} · {{ t.entro_le }} {{ hotel.ora_checkout }}{% if s and s.telefono %} · {{ s.telefono }}{% endif %}{% if s and s.email %} · {{ s.email }}{% endif %}{% if hotel.cin %} · CIN {{ hotel.cin }}{% endif %}</footer>
+</body></html>

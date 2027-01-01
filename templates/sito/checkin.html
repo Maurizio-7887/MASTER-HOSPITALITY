@@ -1,0 +1,15 @@
+{% extends 'sito/_base.html' %}{% block titolo %}{{ t.ci }}{% endblock %}{% block corpo %}
+<h1>{{ t.ci }} · {{ p.codice }}</h1><p>{{ p.arrivo|dt }} → {{ p.partenza|dt }} · {{ p.tipo.nome }}</p>
+{% if not aperto %}<div class="card">{{ t.ci_chiuso }}</div>
+{% elif inviato and not rifai %}<div class="card"><h2>{{ t.ci_ok }}</h2><p>{{ t.ci_ok2 }}</p><a class="btn sec" href="{{ url_for('sito.checkin', token=token, lang=lingua, rifai=1) }}">{{ t.correggi }}</a></div>
+{% else %}<p>{{ t.ci_intro }}</p><form method="post" novalidate><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lang" value="{{ lingua }}">
+{% for i in range(p.persone) %}{% set male = mancanti.get(i + 1, []) %}
+{% macro campo(k, et, tipo='text', lung=60) %}<div><label for="{{ k }}_{{ i }}">{{ et }}</label><input id="{{ k }}_{{ i }}" type="{{ tipo }}" name="{{ k }}_{{ i }}" maxlength="{{ lung }}" value="{{ f.get(k ~ '_' ~ i, '') }}" {% if k in male %}class="sbagliato" aria-invalid="true"{% endif %}></div>{% endmacro %}
+<fieldset><legend>{{ t.ospite }} {{ i + 1 }}</legend><div class="campi">
+{{ campo('nome', t.nome, lung=30) }}{{ campo('cognome', t.cognome, lung=50) }}
+<div><label for="sesso_{{ i }}">{{ t.sesso }}</label><select id="sesso_{{ i }}" name="sesso_{{ i }}" {% if 'sesso' in male %}class="sbagliato" aria-invalid="true"{% endif %}><option value="">—</option>{% for v in 'FM' %}<option {{ 'selected' if f.get('sesso_' ~ i) == v }}>{{ v }}</option>{% endfor %}</select></div>
+{{ campo('data_nascita', t.nascita, 'date') }}{{ campo('luogo_nascita', t.luogo) }}{{ campo('provincia_nascita', t.prov, lung=2) }}{{ campo('stato_nascita', t.stato_n) }}{{ campo('cittadinanza', t.citt) }}
+{% if i == 0 %}<div><label for="tipo_documento_0">{{ t.doc }}</label><select id="tipo_documento_0" name="tipo_documento_0" {% if 'tipo_documento' in male %}class="sbagliato" aria-invalid="true"{% endif %}><option value="">—</option>{% for v in documenti %}<option {{ 'selected' if f.get('tipo_documento_0') == v }}>{{ v }}</option>{% endfor %}</select></div>
+{{ campo('numero_documento', t.num, lung=20) }}{{ campo('luogo_rilascio', t.ril) }}{% endif %}</div></fieldset>{% endfor %}
+<div class="card campi"><div><label for="ora_arrivo">{{ t.ora }}</label><input id="ora_arrivo" type="time" name="ora_arrivo" value="{{ f.get('ora_arrivo', '') }}"></div><div><label for="note">{{ t.note }}</label><input id="note" name="note" maxlength="300" value="{{ f.get('note', '') }}"></div></div>
+<p class="mute">{{ t.ci_privacy }}{% if s and s.url_privacy %} <a href="{{ s.url_privacy }}" target="_blank" rel="noopener">{{ t.leggi }}</a>{% endif %}</p><button>{{ t.invia }}</button></form>{% endif %}{% endblock %}

@@ -1,0 +1,5 @@
+<div class="card"><h1>{{ t.fatta if p.stato == 'confermata' else t.opzione }}</h1>
+<p>{{ t.codice }} <b style="font-size:20px">{{ p.codice }}</b></p>
+<p>{{ p.tipo.nome }} · {{ p.piano.nome }}<br>{{ p.arrivo|dt }} → {{ p.partenza|dt }} · <b>{{ p.importo|euro(2) }}</b></p>
+{% if p.stato == 'opzione' %}<div class="banner">{{ t.caparra }}: <b>{{ p.caparra|euro(2) }}</b>. {{ t.entro }} <b>{{ p.opzione_fino|dt }}</b>.<br>{{ (s.istruzioni_caparra if s) or t.istruzioni }}<br>{{ t.senza }}</div>{% endif %}
+<p class="mute">{{ condizioni(p.piano) }}</p><p>{{ t.conserva }}</p></div>

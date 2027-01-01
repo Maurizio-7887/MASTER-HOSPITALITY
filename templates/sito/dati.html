@@ -1,0 +1,17 @@
+{% extends 'sito/_base.html' %}{% block corpo %}
+<div class="due"><form class="card" method="post"><h1>{{ t.tuoi }}</h1>
+<input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="lang" value="{{ lingua }}"><input type="hidden" name="totale" value="{{ q.totale }}">
+{% for k, v in scelta.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+<div class="trappola" aria-hidden="true"><label>Web<input name="sito_web" autocomplete="off" tabindex="-1"></label></div>
+<div class="campi">{% for k, tipo, auto, obbl in (('nome','text','given-name',1),('cognome','text','family-name',1),('email','email','email',1),('telefono','tel','tel',0),('paese','text','country-name',0)) %}
+<div><label for="{{ k }}">{{ t[k] }}{{ ' *' if obbl }}</label><input id="{{ k }}" type="{{ tipo }}" name="{{ k }}" value="{{ f.get(k, '') }}" autocomplete="{{ auto }}" maxlength="60" {{ 'required' if obbl }}></div>{% endfor %}</div>
+<label for="note">{{ t.note }}</label><textarea id="note" name="note" rows="3" maxlength="400">{{ f.get('note', '') }}</textarea>
+<label class="in"><input type="checkbox" name="condizioni" value="1" required> <span>{{ t.accetto }}</span></label>
+<label class="in"><input type="checkbox" name="marketing" value="1"> <span>{{ t.offerte }}</span></label>
+<p class="mute">{{ t.privacy }}{% if s.url_privacy %} <a href="{{ s.url_privacy }}" target="_blank" rel="noopener">{{ t.leggi }}</a>{% endif %}</p>
+<button style="width:100%">{{ t.conferma }}</button></form>
+<aside class="card"><h2>{{ t.soggiorno }}</h2><p><b>{{ tipo.nome }}</b> · {{ piano.nome }}<br>{{ dal|dt }} → {{ al|dt }} · {{ q.n_notti }} {{ t.notte if q.n_notti == 1 else t.notti }}</p>
+<table><tr class="tot"><td>{{ t.totale }}</td><td class="num">{{ q.totale|euro(2) }}</td></tr>
+{% if q.caparra %}<tr><td>{{ t.caparra }}</td><td class="num">{{ q.caparra|euro(2) }}</td></tr>{% endif %}
+{% if q.tassa.totale %}<tr><td class="mute">{{ t.tassa }}</td><td class="num mute">{{ q.tassa.totale|euro(2) }}</td></tr>{% endif %}</table>
+<p class="mute">{{ condizioni(piano) }}</p><a href="{{ torna }}">{{ t.cambia }}</a></aside></div>{% endblock %}

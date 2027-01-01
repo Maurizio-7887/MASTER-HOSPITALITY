@@ -1008,3 +1008,71 @@ class ValutazioneAcademyC(PerSpazio, db.Model):
     creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     __table_args__ = (db.CheckConstraint("tipo IN ('quiz','prova')"),
                       db.CheckConstraint('punteggio >= 0 AND punteggio <= massimo AND massimo > 0'),)
+
+
+# ---------------- vendita diretta e ospite online (solo tabelle nuove) ----------------
+
+class SitoPrenotazioni(PerSpazio, db.Model):
+    """Pagina pubblica di prenotazione della struttura: spenta finché la direzione non la accende."""
+    __tablename__ = 'sito_prenotazioni'
+    id = db.Column(db.Integer, primary_key=True)
+    token = db.Column(db.String(40), nullable=False, unique=True)
+    attivo = db.Column(db.Boolean, nullable=False, default=False)
+    descrizione = db.Column(db.String(600), default='')
+    indirizzo = db.Column(db.String(200), default='')
+    telefono = db.Column(db.String(40), default='')
+    email = db.Column(db.String(200), default='')
+    url_privacy = db.Column(db.String(300), default='')
+    istruzioni_caparra = db.Column(db.String(500), default='')
+    invio_auto = db.Column(db.Boolean, nullable=False, default=False)   # conferma spedita da sola alla prenotazione dal sito
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_sito_spazio'),)
+
+
+class LinkOspite(PerSpazio, db.Model):
+    """Link personale dell'ospite per accettare il preventivo o fare il check-in online."""
+    __tablename__ = 'link_ospite'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False, index=True)
+    tipo = db.Column(db.String(12), nullable=False)          # preventivo | checkin
+    token = db.Column(db.String(40), nullable=False, unique=True)
+    scade = db.Column(db.Date, nullable=False)               # compreso
+    __table_args__ = (db.UniqueConstraint('prenotazione_id', 'tipo', name='uq_link_ospite'),)
+
+
+class CheckinOnline(PerSpazio, db.Model):
+    """Dati mandati dall'ospite, in attesa della reception. Dopo la registrazione (o se non servono più) si svuotano."""
+    __tablename__ = 'checkin_online'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False, unique=True)
+    stato = db.Column(db.String(12), nullable=False, default='ricevuto')   # ricevuto | registrato | eliminato
+    dati = db.Column(db.Text, nullable=False, default='')
+    ora_arrivo = db.Column(db.String(5), default='')
+    note = db.Column(db.String(300), default='')
+    ricevuto_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class ModelloMessaggio(PerSpazio, db.Model):
+    """Testo personalizzato dalla struttura; senza riga vale quello predefinito."""
+    __tablename__ = 'modelli_messaggio'
+    id = db.Column(db.Integer, primary_key=True)
+    evento = db.Column(db.String(16), nullable=False)
+    lingua = db.Column(db.String(2), nullable=False)
+    oggetto = db.Column(db.String(200), nullable=False)
+    testo = db.Column(db.Text, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', 'evento', 'lingua', name='uq_modello_messaggio'),)
+
+
+class MessaggioOspite(PerSpazio, db.Model):
+    """Messaggio preparato per l'ospite: si rilegge e poi si invia. Uno solo per evento e prenotazione."""
+    __tablename__ = 'messaggi_ospite'
+    id = db.Column(db.Integer, primary_key=True)
+    prenotazione_id = db.Column(db.Integer, db.ForeignKey('prenotazioni.id', ondelete='CASCADE'), nullable=False, index=True)
+    evento = db.Column(db.String(16), nullable=False)
+    destinatario = db.Column(db.String(200), default='')
+    oggetto = db.Column(db.String(200), nullable=False)
+    testo = db.Column(db.Text, nullable=False)
+    stato = db.Column(db.String(12), nullable=False, default='pronto')     # pronto | inviato | simulato | a_mano | errore
+    creato_il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    inviato_il = db.Column(db.DateTime, nullable=True)
+    prenotazione = db.relationship('Prenotazione')
+    __table_args__ = (db.UniqueConstraint('prenotazione_id', 'evento', name='uq_messaggio_evento'),)

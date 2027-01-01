@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block titolo %}{{ EVENTI[m.evento] }} — Master Hospitality{% endblock %}{% block corpo %}
+<p><a href="{{ url_for('messaggi.pagina') }}">← Sito e messaggi</a> · <a href="/prenotazioni/{{ p.id }}#online">Prenotazione {{ p.codice }}</a></p>
+<h1>{{ EVENTI[m.evento] }} <span class="chip">{{ STATI_M[m.stato] }}</span></h1>
+<form class="card" method="post" style="max-width:760px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<p>A: <b>{{ m.destinatario or 'nessuna email nella scheda ospite' }}</b></p>
+<label for="ogg">Oggetto</label><input id="ogg" name="oggetto" value="{{ m.oggetto }}" maxlength="200" style="width:100%" {{ 'readonly' if not aperto }}>
+<label for="tes">Testo</label><textarea id="tes" name="testo" rows="18" style="width:100%" {{ 'readonly' if not aperto }}>{{ m.testo }}</textarea>
+{% if aperto %}<div class="riga-az">{% if simulato or posta %}<button name="azione" value="invia">{{ 'Invia (simulazione)' if simulato else 'Invia' }}</button>{% endif %}<button class="sec" name="azione" value="salva">Salva il testo</button>
+{% if mailto %}<a class="btn sec" href="{{ mailto }}">Apri nella mia posta</a><button class="sec" name="azione" value="a_mano">Segna come inviato</button>{% endif %}</div>{% if mailto %}<p class="mute">«Apri nella mia posta» usa l’ultimo testo salvato.</p>{% endif %}{% endif %}</form>{% endblock %}

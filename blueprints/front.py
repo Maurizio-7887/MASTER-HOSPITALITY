@@ -575,7 +575,8 @@ def scheda(pid):
             stati_storno[s.storno_id] = 'Rettifica'
     from models import ContoPaganteLab
     conto_congelato = ContoPaganteLab.query.filter_by(prenotazione_id=p.id).filter(ContoPaganteLab.chiuso_il.isnot(None)).first() is not None
-    return render_template('front/scheda.html', p=p, c=c, formazione=formazione,
+    from ospite_online import per_scheda
+    return render_template('front/scheda.html', online=per_scheda(p), p=p, c=c, formazione=formazione,
                            stati_storno=stati_storno, conto_congelato=conto_congelato, STATI=STATI, METODI=METODI, REP_ADDEBITO=REP_ADDEBITO, libere=libere,
                            penale=h.penale_cancellazione(p) if p.stato in ('confermata',) else 0, condizioni=h.condizioni(p.piano),
                            rischio=risk, oggi_d=oggi_lavoro(), documento_emesso=documento_valido(p.id), documenti=documenti_di(p.id), token_pagamento=secrets.token_urlsafe(24), **_opzioni_form())
@@ -624,6 +625,8 @@ def ospite(oid):
                 o.cognome, o.nome, o.email, o.telefono, o.note = 'Anonimo', f'#{o.id}', '', '', ''
                 o.numero_documento = o.tipo_documento = o.luogo_nascita = o.luogo_rilascio = ''
                 o.data_nascita, o.consenso_marketing = None, False
+                from ospite_online import dimentica
+                dimentica(o.id)
                 db.session.commit()
                 flash('Dati personali cancellati (restano le prenotazioni per la contabilità)', 'ok')
             return redirect(url_for('front.ospite', oid=o.id))
