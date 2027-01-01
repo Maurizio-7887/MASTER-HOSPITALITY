@@ -68,6 +68,11 @@
     nota.querySelector('[data-luci]').onclick = () => { accese = !accese; memoria.scrivi(accese); accendi(true); };
     return nota;
   }
+  // Ultimo punto visibile: sul telefono il riquadro di Virgilio copre la parte bassa dello schermo.
+  function fondo() {
+    const t = document.getElementById('tutor'), r = t && t.getBoundingClientRect();
+    return r && r.height && r.width > innerWidth * .9 ? r.top : innerHeight;
+  }
   function accendi(scorri) {
     corrente?.classList.remove('mh-gl-brilla'); corrente = null;
     const r = riquadro(), x = accese ? prossimo() : null;
@@ -79,7 +84,7 @@
     if (!x) return;
     corrente = x.e; corrente.classList.add('mh-gl-brilla');
     const b = corrente.getBoundingClientRect();
-    if (scorri && x.campo && (b.top < 60 || b.bottom > innerHeight - 20)) corrente.scrollIntoView({block: 'center', behavior: 'smooth'});
+    if (scorri && x.campo && (b.top < 60 || b.bottom > fondo() - 20)) corrente.scrollIntoView({block: 'center', behavior: 'smooth'});
   }
   document.addEventListener('change', e => { if (e.target.tagName === 'SELECT') e.target.dataset.visto = '1'; setTimeout(() => accendi(true), 0); });
   document.addEventListener('focusin', e => { if (e.target.tagName === 'SELECT') e.target.dataset.visto = '1'; });

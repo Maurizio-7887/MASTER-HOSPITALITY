@@ -78,9 +78,13 @@ def _denaro(v):
 
 
 def _camere(dal, al, persone=1, esclusi=()):
-    return [c for c in h.camere_libere(None, dal, al) if c.id not in esclusi and c.tipo.posti_max >= persone
-            and min(h.disponibili_per_notte(c.tipo_id, dal, al).values()) > 0
-            and not h.restrizioni(c.tipo_id, dal, al)]
+    vendibili = {}   # disponibilità e restrizioni dipendono dalla tipologia: una sola lettura per tipologia, non per camera
+
+    def vendibile(tid):
+        if tid not in vendibili:
+            vendibili[tid] = min(h.disponibili_per_notte(tid, dal, al).values()) > 0 and not h.restrizioni(tid, dal, al)
+        return vendibili[tid]
+    return [c for c in h.camere_libere(None, dal, al) if c.id not in esclusi and c.tipo.posti_max >= persone and vendibile(c.tipo_id)]
 
 
 def _camera(dal, al, persone=1, esclusi=()):
@@ -130,8 +134,9 @@ def prepara():
     ob_al = ob_d + timedelta(days=1)
     tipi = TipoCamera.query.order_by(TipoCamera.id).all()
     poss = sorted([(len(h.camere_attive(t.id)),t.id,t) for t in tipi if h.camere_attive(t.id)], key=lambda x:(x[0],x[1]))
-    tipo = next((t for n,tid,t in poss if len(_camere(ob_d,ob_al)) > n and
-                 len([c for c in _camere(ob_d,ob_al) if c.tipo_id==tid])==n and
+    libere = _camere(ob_d, ob_al)
+    tipo = next((t for n,tid,t in poss if len(libere) > n and
+                 len([c for c in libere if c.tipo_id==tid])==n and
                  min(h.disponibili_per_notte(tid,ob_d,ob_al).values())==n), None)
     if not tipo:
         raise ValueError('Non c’è una tipologia libera per preparare la simulazione di overbooking.')

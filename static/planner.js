@@ -107,8 +107,8 @@ function trascinabile(bar, p) {
       document.removeEventListener('pointermove', muovi); document.removeEventListener('pointerup', fine);
       if (fantasma) fantasma.remove(); bar.classList.remove('trascinata');
       if (!mosso) { location.href = '/prenotazioni/' + p.id; return; }
-      const sotto = document.elementFromPoint(e.clientX, e.clientY);
-      const riga = sotto && sotto.closest('.pl-row[data-camera]');
+      // Tutti gli strati sotto il dito: sul telefono il riquadro di Virgilio può coprire la riga della camera.
+      const riga = document.elementsFromPoint(e.clientX, e.clientY).map(s => s.closest('.pl-row[data-camera]')).find(Boolean);
       if (!riga) return toast('Rilascia la barra sulla riga di una camera');
       const giorniSpost = Math.round((e.clientX - x0) / W);
       const corpo = {camera_id: +riga.dataset.camera};
@@ -117,6 +117,11 @@ function trascinabile(bar, p) {
       await confermaSpostamento(p, corpo);
     };
     document.addEventListener('pointermove', muovi); document.addEventListener('pointerup', fine);
+    // gesto interrotto dal telefono: si rimette tutto com'era, senza spostare nulla
+    document.addEventListener('pointercancel', () => {
+      document.removeEventListener('pointermove', muovi); document.removeEventListener('pointerup', fine);
+      if (fantasma) fantasma.remove(); bar.classList.remove('trascinata');
+    }, {once: true});
   });
 }
 

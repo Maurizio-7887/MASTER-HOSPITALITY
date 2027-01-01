@@ -33,6 +33,7 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
 <p class="mute">Uno spazio separato per ogni allievo, con le lezioni di Virgilio e la settimana di lavoro. Nomi utente e password si creano da soli.</p>
 <form id="f-classe"><div class="bar"><div style="flex:1"><label>Nome della classe</label><input name="corso" value="Hotel management" maxlength="60" required style="width:100%"></div>
 <div><label>Albergo</label><select name="dati"><option value="academy_tenuta">Tenuta Valdichiana, 10 alloggi (consigliata)</option><option value="academy_logge">Hotel Le Logge, 24 camere</option></select></div><div><label>Accesso fino al</label><input type="date" name="scadenza"></div></div>
+<label id="riga-logge" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" name="logge" checked style="width:auto"> Dai a ogni allievo anche un Hotel Le Logge: serve per la Parte D, perché la Tenuta non ha ancora vendite da analizzare</label>
 <label>Allievi, uno per riga: nome e cognome</label><textarea name="nomi" rows="6" style="width:100%" placeholder="Maria Rossi&#10;Luca Bianchi"></textarea>
 <div class="bar"><div><label>Oppure, senza nomi: quanti</label><input type="number" name="numero" min="1" max="60" style="width:90px"></div><button>Crea gli accessi</button><span id="classe-stato" role="status"></span></div></form></div>
 <section id="credenziali-academy" class="card" hidden style="margin-bottom:14px;border-color:var(--ok)"><div class="bar no-stampa"><h2 style="margin:0">Accessi da consegnare</h2><span class="sp"></span><button type="button" class="sec" id="copia-accessi">Copia tutto</button><button type="button" id="stampa-accessi">Stampa</button></div>
@@ -83,9 +84,13 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
   const f = document.getElementById('f-classe'), stato = document.getElementById('classe-stato'), box = document.getElementById('biglietti');
   const sez = document.getElementById('credenziali-academy'), fatti = [];
   let inCorso = false;
-  function biglietto(r) {
+  const riga = document.getElementById('riga-logge');
+  f.elements.dati.addEventListener('change', () => { riga.style.display = f.elements.dati.value === 'academy_tenuta' ? 'flex' : 'none'; });
+  function biglietto(r, due) {
     const d = document.createElement('div'); d.className = 'biglietto';
-    for (const [t, v] of [['', r.nome], ['Indirizzo', location.origin], ['Nome utente', r.username], ['Password', r.password]]) {
+    const voci = [['', r.nome], ['Indirizzo', location.origin], ['Nome utente', r.username], ['Password', r.password]];
+    if (due) voci.push(['Parte D, Hotel Le Logge: nome utente', due.username], ['Password', due.password]);
+    for (const [t, v] of voci) {
       const p = document.createElement('p'), b = document.createElement('b'); b.textContent = v; if (t) p.append(t + ': '); p.append(b); d.append(p);
     }
     box.append(d);
@@ -97,16 +102,26 @@ Con <b>Entra</b> lavori dentro uno spazio per assistenza; poi torni al tuo dalla
     if (!nomi.length) nomi = Array(Math.max(0, Math.min(60, +v('numero') || 0))).fill('');
     if (!nomi.length) { stato.textContent = 'Scrivi i nomi oppure quanti allievi sono.'; return; }
     if (nomi.length > 60) { stato.textContent = 'Al massimo 60 allievi per volta.'; return; }
+    const logge = f.elements.logge.checked && v('dati') === 'academy_tenuta', senzaD = [];
     if (!confirm(`Creo ${nomi.length} ${nomi.length === 1 ? 'accesso' : 'accessi'} per la classe «${v('corso')}». Continuo?`)) return;
     inCorso = true; const bottone = f.querySelector('button'); bottone.disabled = true; const falliti = []; let ultimo = '';
     for (let i = 0; i < nomi.length; i++) {
       stato.textContent = `Creo ${i + 1} di ${nomi.length}…`;
       const r = await api('POST', '/api/classe/allievo', {corso: v('corso'), dati: v('dati'), scadenza: v('scadenza'), nome: nomi[i]});
-      if (r.ok) { fatti.push(r.dati); sez.hidden = false; biglietto(r.dati); } else { falliti.push(nomi[i] || `allievo ${i + 1}`); ultimo = r.errore; }
+      if (r.ok) {
+        let due = null;
+        if (logge) {
+          const q = await api('POST', '/api/classe/allievo', {corso: v('corso').slice(0, 50) + ' Parte D', dati: 'academy_logge', scadenza: v('scadenza'), nome: nomi[i]});
+          if (q.ok) due = q.dati; else senzaD.push(r.dati.nome);
+        }
+        fatti.push(r.dati); if (due) fatti.push({...due, nome: due.nome + ' (Parte D)'});
+        sez.hidden = false; biglietto(r.dati, due);
+      } else { falliti.push(nomi[i] || `allievo ${i + 1}`); ultimo = r.errore; }
     }
     inCorso = false; bottone.disabled = false;
     f.elements.nomi.value = falliti.filter(x => nomi.includes(x)).join('\n');
     stato.textContent = falliti.length ? `Non creati: ${falliti.join(', ')} (${ultimo}). Controlla l’elenco degli spazi prima di riprovare.` : 'Accessi creati: stampali o copiali adesso.';
+    if (senzaD.length) stato.textContent += ` Senza Hotel Le Logge: ${senzaD.join(', ')}. Crealo a parte con una classe di Le Logge.`;
   });
   document.getElementById('stampa-accessi').onclick = () => print();
   document.getElementById('copia-accessi').onclick = async () => {
