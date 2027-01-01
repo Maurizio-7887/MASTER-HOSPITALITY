@@ -15,3 +15,6 @@ nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,
 .academy-a-head a.btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);white-space:nowrap;flex-shrink:0}
 .academy-a-head a.btn.sec:hover,.academy-a-head a.btn.sec:focus-visible{background:#fff;color:#133e49}
 @media(max-width:600px){.academy-a-head:has(>a.btn){flex-direction:column;align-items:flex-start}}
+.consegne{list-style:none;padding:0;margin:12px 0}.consegne li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.consegne li p{margin:4px 0;font-size:14px}
+.consegne .spunta{font-weight:700;color:var(--mute);width:18px;flex-shrink:0}.consegne .fatta .spunta{color:#287564}.consegne .fatta b{font-weight:400;color:var(--mute)}
+.academy-check label small{display:block}.solo-lettori{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#tutor.academy-tutor .consegne li p{font-size:13px}

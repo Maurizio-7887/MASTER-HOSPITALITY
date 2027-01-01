@@ -953,6 +953,15 @@ class CasoAcademyB(PerSpazio, db.Model):
     __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_b'),)
 
 
+class CasoSettimanaAcademy(PerSpazio, db.Model):
+    """Settimana di lavoro: pratiche preparate una sola volta e data del primo turno."""
+    __tablename__ = 'academy_casi_settimana'
+    id = db.Column(db.Integer, primary_key=True)
+    dati = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_settimana'),)
+
+
 # Parte C: registri didattici separati dal giornale fiscale e dai movimenti di cassa.
 class DocumentoAcademyC(PerSpazio, db.Model):
     __tablename__ = 'academy_documenti_c'

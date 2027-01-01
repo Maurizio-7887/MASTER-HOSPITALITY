@@ -73,6 +73,9 @@ def pagina():
                 from academy_parte_a import chiusura_consentita, giornata_parte_a
                 if not chiusura_consentita(g.utente.id, giorno):
                     raise ValueError('Completa le verifiche Academy A01–A11 prima di chiudere la giornata.')
+                from academy_settimana import chiusura_bloccata, giorno_della_settimana
+                if blocco := chiusura_bloccata(giorno):
+                    raise ValueError(blocco)
                 if not turno or turno.snapshot:
                     raise ValueError('Apri prima il turno; una chiusura archiviata non si modifica.')
                 if not precedente and any(in_sospeso(giorno, True)):
@@ -82,6 +85,8 @@ def pagina():
                 scarto = contato - atteso
                 if giornata_parte_a(giorno) and scarto:
                     raise ValueError('A12 richiede scarto zero: riconta i contanti. La giornata resta aperta.')
+                if scarto and giorno_della_settimana(giorno):
+                    raise ValueError('I contanti non quadrano: riconta. Devono essere fondo più incassi in contanti. Il turno resta aperto.')
                 if scarto and not motivo:
                     raise ValueError('Motiva lo scostamento tra contanti contati e fondo atteso.')
                 snap = dict(giorno=str(giorno), fondo=str(turno.fondo), metodi={k:str(v) for k,v in totali.items()},

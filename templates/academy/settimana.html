@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block titolo %}Master Hospitality Academy · Settimana di lavoro{% endblock %}{% block corpo %}
+<header class="academy-a-head"><div><p class="tu-lez">Master Hospitality Academy</p><h1>Settimana di lavoro</h1><p>Sette turni di seguito: consegne, imprevisti, rapporto e chiusura cassa ogni giorno.</p></div><img src="{{url_for('static',filename='virgilio.webp')}}" alt="Virgilio" class="virgilio-avatar"></header>
+{% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
+<div class="academy-a-layout"><section class="card academy-a-index"><h2>I tuoi turni</h2><progress max="7" value="{{sett.fatti|length}}"></progress><p><strong>{{sett.fatti|length}} / 7</strong> rapporti approvati</p>
+<ol>{% for l in sett.giorni %}<li class="{{'fatto' if l.codice in sett.fatti else 'corrente' if sett.n==loop.index else 'attesa'}}"><b>Giorno {{loop.index}}</b> {{l.titolo}}<span>{% if sett.date %}{{sett.date[loop.index0]|dt}} · {% endif %}{{'Completato' if l.codice in sett.fatti else 'Oggi' if sett.n==loop.index else 'In attesa'}}</span></li>{% endfor %}</ol></section>
+<section class="card academy-a-content">
+{% if not sett.sbloccata %}<h2>Completa prima la Parte A</h2><p>Nella settimana lavori da solo: prima servono le lezioni A01–A12.</p><a class="btn" href="{{url_for('academy_a.pagina')}}">Continua Parte A</a>
+{% elif not sett.pronta %}<h2>Sei pronto per il banco?</h2><p>Per sette giorni il ricevimento è tuo. Ogni mattina trovi le consegne: arrivi, partenze, telefonate, guasti, reclami. Ogni sera mandi il rapporto e chiudi la cassa. La data avanza solo quando i conti tornano.</p><p>Virgilio ti dice che cosa c’è da fare, non come si fa: quello l’hai già imparato.</p>
+{% if not utente.gestore %}<form method="post" action="{{url_for('academy_settimana.prepara')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Comincia la settimana</button></form>{% endif %}
+{% elif sett.finita %}<h2>Settimana completata</h2><p>Hai tenuto il ricevimento per sette giorni. Questi sono i risultati dell’albergo:</p>
+<div class="scroll"><table><tr><th>Occupazione</th><th>ADR</th><th>RevPAR</th></tr><tr><td>{{sett.risultati.occupazione|pct}}</td><td>{{sett.risultati.adr|euro(2)}}</td><td>{{sett.risultati.revpar|euro(2)}}</td></tr></table></div>
+<p>Rapporti giusti al primo invio: <b>{{sett.tentativi.values()|select('equalto',1)|list|length}} su 7</b>.</p><a class="btn" href="{{url_for('academy_b.pagina')}}">Vai alla Parte B</a>
+{% else %}{% include 'academy/_settimana.html' %}
+{% if not sett.rapporto and not sett.mancano and not utente.gestore %}<form method="post" action="{{url_for('academy_settimana.rapporto')}}" class="academy-check"><h3>Rapporto di fine turno</h3><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="turno" value="{{sett.n}}">
+{% for k,dom,dove in sett.domande %}<label>{{dom}} <small class="mute">{{dove}}</small><input name="{{k}}" inputmode="decimal" required autocomplete="off" value="{{risposte.get(k,'')}}"></label>{% endfor %}<button>Invia il rapporto</button></form>{% endif %}
+{% endif %}</section></div>{% endblock %}

@@ -48,6 +48,7 @@ def riepilogo():
     import academy_parte_a as a
     import academy_parte_b as b
     import academy_parte_c as c
+    import academy_settimana as s
     righe = []
     for sp in Spazio.query.filter_by(tipo='formazione').order_by(Spazio.nome).all():
         with nello_spazio(sp.id):
@@ -57,12 +58,16 @@ def riepilogo():
             for u in Utente.query.filter_by(spazio_id=sp.id, gestore=False).filter(Utente.ruolo.in_(('admin', 'reception'))).order_by(Utente.nome):
                 fa, fb, fc = a.progressi(u.id), b.fatti(u.id), c.fatti(u.id)
                 corrente = _percorso(u.id)
+                fs, d = s.fatti(u.id), s.caso()
+                turno = s.turno_corrente(d)
+                da_sbloccare = s.CODICI[turno - 1] if turno and s.CODICI[turno - 1] not in fs else ''
                 righe.append(dict(
                     sid=sp.id, spazio=sp.nome, uid=u.id, nome=u.nome, data=stato.data_lavoro, parte_a=len(fa), parte_b=len(fb),
-                    parte_c=len(fc), quiz=c.valutazione(u.id, 'quiz'), prova=c.valutazione(u.id, 'prova'),
+                    parte_c=len(fc), settimana=len(fs), turno=turno, turno_codice=da_sbloccare,
+                    errori=sum(max(0, n - 1) for n in (d or {}).get('tentativi', {}).values()), quiz=c.valutazione(u.id, 'quiz'), prova=c.valutazione(u.id, 'prova'),
                     codice=corrente[1].codice if corrente else '', titolo=corrente[1].titolo if corrente else '',
                     pronto=bool(corrente and corrente[2]), ripetibile=RIPETIBILI.get(corrente[1].codice, '') if corrente else '',
-                    sbloccate=[dict(codice=k, motivo=v['sblocco_docente']) for k, v in sorted({**fa, **fb, **fc}.items()) if v.get('sblocco_docente')]))
+                    sbloccate=[dict(codice=k, motivo=v['sblocco_docente']) for k, v in sorted({**fa, **fb, **fc, **fs}.items()) if v.get('sblocco_docente')]))
     return righe
 
 
@@ -76,6 +81,15 @@ def sblocca(sid, uid, codice, motivo, docente):
     with nello_spazio(sid):
         h.blocca_spazio()
         u = Utente.query.filter_by(id=uid, spazio_id=sid, gestore=False).first()
+        import academy_settimana as s
+        if u and academy_attiva() and codice in s.CODICI:
+            turno = s.turno_corrente()
+            if not turno or s.CODICI[turno - 1] != codice or codice in s.fatti(uid):
+                raise ValueError('Il turno da sbloccare non è quello corrente dell’allievo: ricarica la pagina.')
+            db.session.add(ProgressoAcademy(utente_id=uid, codice=codice, giorno=oggi_lavoro(),
+                                            evidenza=json.dumps({'codice': codice, 'sblocco_docente': motivo, 'docente': docente}, ensure_ascii=False)))
+            db.session.commit()
+            return
         corrente = _percorso(uid) if u and academy_attiva() else None
         if not corrente or not corrente[2] or corrente[1].codice != codice:
             raise ValueError('La lezione da sbloccare non è quella corrente dell’allievo: ricarica la pagina.')
