@@ -132,7 +132,7 @@ def prepara(uid):
     ferri = nuova('SETT-FERRI', 'Carlo', 'Ferri', -1, 0, prezzo=120, persone=[('Carlo', date(1979, 2, 14))], dentro=True)
     gallo = nuova('SETT-GALLO', 'Marta', 'Gallo', 0, 2, adulti=2, prezzo=300)
     minibar = h.aggiungi_addebito(gallo, 'Minibar', 12)
-    conti = nuova('SETT-CONTI', 'Paolo', 'Conti', 1, 4, prezzo=360, canale=ota, persone=[('Paolo', date(1968, 11, 30))])
+    conti = nuova('SETT-CONTI', 'Paolo', 'Conti', 1, 5, prezzo=480, canale=ota, persone=[('Paolo', date(1968, 11, 30))])
     moretti = nuova('SETT-MORETTI', 'Sara', 'Moretti', 3, 4, adulti=2, bambini=1, prezzo=180,
                     persone=[('Sara', date(1988, 6, 1)), ('Dario', date(1986, 9, 9)), ('Nina', date(2021, 4, 20))])
     weber = nuova('SETT-WEBER', 'Hans', 'Weber', 3, 5, prezzo=220, canale=ota, persone=[('Hans', date(1960, 1, 8))])
@@ -145,6 +145,12 @@ def prepara(uid):
                 ('SETT-NERVI', 'Teo', 'Nervi', 1, 6, 475, date(1985, 1, 22)), ('SETT-BASSI', 'Lia', 'Bassi', 3, 7, 380, date(1994, 9, 2)),
                 ('SETT-RICCI', 'Ugo', 'Ricci', 5, 9, 390, date(1970, 11, 16)), ('SETT-MONTI', 'Eva', 'Monti', 5, 8, 300, date(1987, 6, 25))):
             nuova(rif, nome, cognome, da, a, prezzo=prezzo, persone=[(nome, nascita)], dentro=da < 0)
+    # La notte che Conti aggiungerà al giorno 3 resta libera: la camera si sceglie per quattro notti, poi se ne vendono tre.
+    ultima = max(conti.notti_vendute, key=lambda x: x.data)
+    conti.notti_vendute.remove(ultima)
+    conti.partenza = g + timedelta(days=4)
+    conti.importo = round(sum(x.prezzo for x in conti.notti_vendute), 2)
+    db.session.flush()
     d = dict(inizio=str(g), ferri=ferri.id, gallo=gallo.id, gallo_camera=gallo.camera_id, minibar=minibar.id, conti=conti.id,
              moretti=moretti.id, weber=weber.id, riva=riva.id, piano=ro.id, diretto=diretto.id, tentativi={})
     db.session.add(CasoSettimanaAcademy(dati=json.dumps(d, ensure_ascii=False)))

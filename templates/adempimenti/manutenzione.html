@@ -6,7 +6,7 @@
 <p>Una camera presenta un guasto. Seleziona una camera, inserisci un periodo di due notti, descrivi il guasto, assegna Tecnico Demo, priorità alta e preventivo 120 euro. Controlla le prenotazioni coinvolte e le alternative senza spostare gli ospiti automaticamente. A intervento terminato registra 135 euro di costo consuntivo. Verifica il costo finale.</p></div>{% endif %}
 {% if abilitato %}<form method="post" class="card"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><input type="hidden" name="azione" value="crea">
 <h2>Nuovo intervento</h2>
-<label>Camera<select name="camera" required>{% for c in camere %}<option value="{{c.id}}">Camera ID {{c.id}}</option>{% endfor %}</select></label>
+<label>Camera<select name="camera" required>{% for c in camere %}<option value="{{c.id}}">Camera {{c.numero}} (ID {{c.id}})</option>{% endfor %}</select></label>
 <label>Dal<input type="date" name="dal" required></label><label>Al (escluso)<input type="date" name="al" required></label>
 <label>Guasto<input name="descrizione" maxlength="500" required></label><label>Assegnatario<input name="assegnatario" maxlength="120" required></label>
 <label>Priorità<select name="priorita"><option>bassa</option><option>media</option><option>alta</option></select></label>

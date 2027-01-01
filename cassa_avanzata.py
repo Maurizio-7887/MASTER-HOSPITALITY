@@ -127,6 +127,10 @@ def pagina():
                 abort(400)
             db.session.commit()
             flash('Operazione LAB registrata. Nessun movimento reale.', 'ok')
+            if azione == 'chiudi':
+                from academy_settimana import giorno_della_settimana
+                if giorno_della_settimana(giorno):
+                    return redirect(url_for('academy_settimana.pagina'))
         except IntegrityError:
             db.session.rollback()
             flash('Giornata o turno già registrati.', 'err')

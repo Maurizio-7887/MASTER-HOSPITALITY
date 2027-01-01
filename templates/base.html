@@ -66,6 +66,7 @@
 <div id="toast"></div>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 {% if corso_attivo %}<script src="{{ url_for('static', filename='guida-operativa.js') }}"></script><script src="{{ url_for('static', filename='tutor.js') }}"></script>{% endif %}
+{% if campi_academy is not none and campi_academy is defined %}<script type="application/json" id="campi-academy">{{campi_academy|tojson}}</script><script src="{{ url_for('static', filename='academy-campi.js') }}" defer></script>{% endif %}
 {% block script %}{% endblock %}
 </body>
 </html>

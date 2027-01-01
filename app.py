@@ -117,7 +117,12 @@ def create_app(config=None):
                 and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
             from academy_settimana import vista
             settimana = vista(g.utente.id)
-        return {'settimana': settimana, 'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
+        campi = None
+        if academy_on and g.get('utente') and g.utente.ruolo in ('admin', 'reception') and not g.utente.gestore \
+                and request.blueprint not in ('accesso', 'piattaforma', 'abbonamento'):
+            from academy_campi import per_pagina
+            campi = per_pagina(g.utente.id, request.blueprint, settimana, guida_operativa)
+        return {'campi_academy': campi, 'settimana': settimana, 'oggi': oggi_lavoro().isoformat(), 'data_lavoro': oggi_lavoro(), 'nome_struttura': nome, 'corso_attivo': corso_attivo, 'pms_academy': academy_on, 'esterno_consentito': esterno_consentito(), 'guida_a': guida_a, 'guida_b':guida_b, 'guida_c':guida_c, 'guida_operativa':guida_operativa}
 
     return app
 
