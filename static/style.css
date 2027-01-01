@@ -210,3 +210,10 @@ img.virgilio-avatar{width:2.5rem;height:2.5rem;object-fit:cover;object-position:
  body.con-tutor nav .hotel{display:none}body.con-tutor .nav-account summary{max-width:92px;white-space:nowrap}
 }
 #tutor .tu-testa .tu-mobile-toggle{color:#fff;border-color:#7fa3ad;background:transparent;font-size:13px}
+
+/* Controllo docente e accessi della classe */
+.kpi-classe{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:12px 0}.kpi-classe .card{margin:0;padding:10px 14px}.kpi-classe span{display:block;font-size:13px;color:var(--mute)}.kpi-classe b{font-size:22px}
+tr.in-difficolta td{background:#fdeeee}tr.riga-corrente td{background:#fdf6e6}
+#biglietti{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.biglietto{border:1px dashed var(--mute);border-radius:8px;padding:12px;break-inside:avoid}.biglietto p{margin:3px 0;overflow-wrap:anywhere}.biglietto p:first-child{font-size:17px}
+@page{margin:12mm}
+@media print{body:has(#credenziali-academy:not([hidden])) main>*:not(#credenziali-academy){display:none!important}#biglietti{grid-template-columns:1fr 1fr}}

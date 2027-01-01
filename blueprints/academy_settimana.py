@@ -3,6 +3,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, url_f
 from sqlalchemy.exc import IntegrityError
 
 import academy_settimana as s
+from academy_registro import tentativo
 from blueprints.academy_b import _accesso
 from models import db
 
@@ -38,6 +39,9 @@ def rapporto():
     try:
         stato, msg = s.rapporto(g.utente.id, request.form.get('turno', type=int), request.form)
         db.session.commit()       # anche un tentativo sbagliato si conta
+        n = request.form.get('turno', type=int)
+        if stato in (200, 422) and n in range(1, 8):
+            tentativo(g.utente.id, s.CODICI[n - 1], stato == 200, '' if stato == 200 else msg)
     except IntegrityError:
         db.session.rollback()
         stato, msg = 409, 'Rapporto già in corso di invio: ricarica la pagina.'

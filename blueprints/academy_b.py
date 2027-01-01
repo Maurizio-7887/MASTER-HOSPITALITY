@@ -3,6 +3,7 @@ from flask import Blueprint,abort,flash,g,redirect,render_template,request,url_f
 from sqlalchemy.exc import IntegrityError
 from accesso import _csrf_ok
 from academy import academy_attiva
+from academy_registro import tentativo
 import academy_parte_b as b
 import listino_academy as la
 from models import (db,StagioneAcademy,TariffaAcademy,ChiusuraPartenzaAcademy,StopSaleCanaleAcademy,
@@ -42,8 +43,10 @@ def verifica_lezione():
         status,msg=b.verifica(g.utente.id,request.form.get('codice',''),request.form.get('risposta',''))
         if status==200:
             db.session.commit();flash(msg,'ok')
+            tentativo(g.utente.id,request.form.get('codice',''),True)
             return redirect(url_for('academy_b.pagina'))
         db.session.rollback()
+        if status==422: tentativo(g.utente.id,request.form.get('codice',''),False,msg)
         return render_template('academy/parte_b.html',percorso=b.guida(g.utente.id),errore=msg),status
     except (ValueError,IntegrityError) as exc:
         db.session.rollback()

@@ -6,7 +6,8 @@ import secrets
 import zipfile
 from datetime import date, timedelta
 
-from flask import Blueprint, Response, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import Blueprint, Response, abort, flash, g, jsonify, redirect, render_template, request, session, url_for
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
 
 from models import Prenotazione, Spazio, Utente, db
@@ -66,6 +67,43 @@ def crea_spazio(nome, tipo='azienda', scadenza=None, email='', dati='vuoto', adm
             from seed_demo import struttura_iniziale
             struttura_iniziale(nome)
     return sp
+
+
+def nome_utente(nome, prefisso='allievo'):
+    """maria.rossi da «Maria Rossi»; se è già preso aggiunge un numero."""
+    import re
+    import unicodedata
+    base = unicodedata.normalize('NFKD', nome or '').encode('ascii', 'ignore').decode().lower()
+    base = '.'.join(re.findall(r'[a-z0-9]+', base))[:40]
+    k, candidato = 1, base or f'{prefisso}01'
+    while Utente.query.filter(db.func.lower(Utente.username) == candidato).first():
+        k += 1
+        candidato = f'{base}{k}' if base else f'{prefisso}{k:02d}'
+    return candidato
+
+
+@bp.route('/api/classe/allievo', methods=['POST'])
+def api_classe_allievo():
+    """Crea un solo allievo Academy: la pagina chiama questa funzione in sequenza, così una classe grande non scade."""
+    if not g.get('utente') or not g.utente.gestore:
+        abort(403)
+    b = request.get_json(silent=True) or {}
+    dati = b.get('dati')
+    if dati not in SCENARI:
+        return jsonify({'ok': False, 'error': 'Scegli uno dei due alberghi Academy.'}), 400
+    corso = ' '.join(str(b.get('corso') or '').split())[:60] or 'Corso Academy'
+    nome = ' '.join(str(b.get('nome') or '').split())[:60]
+    prefisso = ''.join(ch for ch in str(b.get('prefisso') or 'allievo').lower() if ch.isalnum())[:30] or 'allievo'
+    scad = str(b.get('scadenza') or '')
+    if scad and not _data(scad):
+        return jsonify({'ok': False, 'error': 'La data di fine accesso non è valida.'}), 400
+    username, pw = nome_utente(nome, prefisso), password_casuale()
+    try:
+        sp = crea_spazio(f'{corso} · {nome or username}', 'formazione', _data(scad), '', dati, (nome or f'Allievo {username}', username, pw))
+    except (ValueError, IntegrityError) as e:
+        db.session.rollback()
+        return jsonify({'ok': False, 'error': str(e) if isinstance(e, ValueError) else 'Nome utente appena occupato: riprova.'}), 409
+    return jsonify({'ok': True, 'nome': nome or f'Allievo {username}', 'username': username, 'password': pw, 'spazio': sp.nome})
 
 
 def _data(s):
@@ -221,8 +259,60 @@ def docente():
             v=r['valutazione']
             w.writerow([safe(x) for x in (r['spazio'],', '.join(r['utenti']),r['massimo'],r['totale'],round(r['secondi']/60,1),v.voto if v else '',v.stato if v else '',v.commento if v else '')])
         return Response('\ufeff'+out.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename="hospitality_valutazioni.csv"'})
-    from academy_docente import riepilogo
-    return render_template('piattaforma/docente.html', righe=righe, academy=riepilogo())
+    from academy_docente import riepilogo, sintesi
+    academy = riepilogo()
+    classi = sorted({x['classe'] for x in academy})
+    scelta = request.args.get('classe') if request.args.get('classe') in classi else ''
+    academy = [x for x in academy if not scelta or x['classe'] == scelta]
+    return render_template('piattaforma/docente.html', righe=righe, academy=academy, classi=classi, classe=scelta, sintesi=sintesi(academy))
+
+
+def _csv(nome, righe):
+    def safe(x):
+        return "'" + x if isinstance(x, str) and x.lstrip().startswith(('=', '+', '-', '@')) else x
+    out = io.StringIO()
+    w = csv.writer(out, delimiter=';')
+    w.writerows([[safe(x) for x in r] for r in righe])
+    return Response('\ufeff' + out.getvalue(), mimetype='text/csv', headers={'Content-Disposition': f'attachment; filename="{nome}"'})
+
+
+@bp.route('/docente/academy.csv')
+def academy_csv():
+    from academy_docente import registro_csv
+    return _csv('hospitality_academy.csv', registro_csv(request.args.get('classe', '')))
+
+
+@bp.route('/docente/allievo/<int:uid>')
+def allievo(uid):
+    from academy_docente import dettaglio
+    d = dettaglio(uid)
+    if not d:
+        abort(404)
+    return render_template('piattaforma/allievo.html', a=d)
+
+
+@bp.route('/docente/allievo/<int:uid>/azione', methods=['POST'])
+def allievo_azione(uid):
+    from accesso import _csrf_ok
+    from academy_docente import dettaglio
+    if not _csrf_ok():
+        abort(403)
+    d = dettaglio(uid)
+    if not d:
+        abort(404)
+    u = db.session.get(Utente, uid)
+    azione = request.form.get('azione')
+    if azione == 'password':
+        pw = password_casuale()
+        u.password_hash = generate_password_hash(pw)
+        db.session.commit()
+        return render_template('piattaforma/allievo.html', a=d, nuova_password=pw)
+    if azione == 'attivo':
+        u.attivo = not u.attivo
+        db.session.commit()
+        flash(f"Accesso di {u.nome} {'riaperto' if u.attivo else 'sospeso'}.", 'ok')
+        return redirect(url_for('piattaforma.allievo', uid=uid))
+    abort(400)
 
 
 @bp.route('/docente/academy-sblocca', methods=['POST'])
@@ -239,6 +329,8 @@ def academy_sblocca():
     except ValueError as e:
         db.session.rollback()
         flash(str(e), 'err')
+    if request.form.get('scheda'):
+        return redirect(url_for('piattaforma.allievo', uid=request.form.get('utente_id', type=int)))
     return redirect(url_for('piattaforma.docente'))
 
 
