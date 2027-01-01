@@ -79,6 +79,9 @@ def test_settimana_intera(app, scenario):
     with nello_spazio(a.sid):
         d = s.caso()
         assert Prenotazione.query.filter_by(rif_canale='SETT-FERRI').count() == 1
+        conti = db.session.get(Prenotazione, d['conti'])
+        assert (conti.partenza, conti.importo, len(conti.notti_vendute)) == (INIZIO + timedelta(days=4), 360, 3)
+        assert conti.camera in h.camere_libere(None, conti.partenza, conti.partenza + timedelta(days=1), conti.id)
         tenuta = {p.rif_canale: p.id for p in Prenotazione.query.filter(Prenotazione.rif_canale.like('SETT-%')).all()}
     g = lambda i: INIZIO + timedelta(days=i)
     nuovi = {}
