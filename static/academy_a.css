@@ -18,3 +18,5 @@ nav button.sec.mini{color:#fff;background:transparent;border-color:rgba(255,255,
 .consegne{list-style:none;padding:0;margin:12px 0}.consegne li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.consegne li p{margin:4px 0;font-size:14px}
 .consegne .spunta{font-weight:700;color:var(--mute);width:18px;flex-shrink:0}.consegne .fatta .spunta{color:#287564}.consegne .fatta b{font-weight:400;color:var(--mute)}
 .academy-check label small{display:block}.solo-lettori{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}#tutor.academy-tutor .consegne li p{font-size:13px}
+/* Telefono: il riquadro di Virgilio sta in basso, quindi il campo da compilare si centra nella parte libera dello schermo. */
+@media(max-width:1000px){html:has(body.con-tutor #tutor.academy-tutor){scroll-padding:60px 0 44vh}}
