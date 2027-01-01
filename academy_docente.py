@@ -50,6 +50,7 @@ def riepilogo(sid=None):
     import academy_parte_a as a
     import academy_parte_b as b
     import academy_parte_c as c
+    import academy_parte_e as e
     import academy_settimana as s
     righe = []
     spazi = Spazio.query.filter_by(tipo='formazione', **({'id': sid} if sid else {}))
@@ -65,6 +66,8 @@ def riepilogo(sid=None):
                 turno = s.turno_corrente(d)
                 da_sbloccare = s.CODICI[turno - 1] if turno and s.CODICI[turno - 1] not in fs else ''
                 att = AttivitaAcademy.query.filter_by(utente_id=u.id).first()
+                fe = e.fatti(u.id)
+                corr_e = next((l for l in e.LEZIONI if l.codice not in fe), None) if e.caso() else None
                 codice = da_sbloccare or (corrente[1].codice if corrente else '')
                 errori = TentativoAcademy.query.filter_by(utente_id=u.id, codice=codice, riuscito=False).count() if codice else 0
                 righe.append(dict(
@@ -72,11 +75,11 @@ def riepilogo(sid=None):
                     online=bool(att and datetime.utcnow() - att.ultimo < timedelta(minutes=5)), minuti=(att.secondi // 60) if att else 0,
                     in_difficolta=errori >= 3, errori_ora=errori,
                     sid=sp.id, spazio=sp.nome, uid=u.id, nome=u.nome, data=stato.data_lavoro, parte_a=len(fa), parte_b=len(fb),
-                    parte_c=len(fc), settimana=len(fs), turno=turno, turno_codice=da_sbloccare,
+                    parte_c=len(fc), parte_e=len(fe), e_codice=corr_e.codice if corr_e else '', e_titolo=corr_e.titolo if corr_e else '', settimana=len(fs), turno=turno, turno_codice=da_sbloccare,
                     errori=sum(max(0, n - 1) for n in (d or {}).get('tentativi', {}).values()), quiz=c.valutazione(u.id, 'quiz'), prova=c.valutazione(u.id, 'prova'),
                     codice=corrente[1].codice if corrente else '', titolo=corrente[1].titolo if corrente else '',
                     pronto=bool(corrente and corrente[2]), ripetibile=RIPETIBILI.get(corrente[1].codice, '') if corrente else '',
-                    sbloccate=[dict(codice=k, motivo=v['sblocco_docente']) for k, v in sorted({**fa, **fb, **fc, **fs}.items()) if v.get('sblocco_docente')]))
+                    sbloccate=[dict(codice=k, motivo=v['sblocco_docente']) for k, v in sorted({**fa, **fb, **fc, **fe, **fs}.items()) if v.get('sblocco_docente')]))
     return righe
 
 
@@ -95,6 +98,15 @@ def sblocca(sid, uid, codice, motivo, docente):
             turno = s.turno_corrente()
             if not turno or s.CODICI[turno - 1] != codice or codice in s.fatti(uid):
                 raise ValueError('Il turno da sbloccare non è quello corrente dell’allievo: ricarica la pagina.')
+            db.session.add(ProgressoAcademy(utente_id=uid, codice=codice, giorno=oggi_lavoro(),
+                                            evidenza=json.dumps({'codice': codice, 'sblocco_docente': motivo, 'docente': docente}, ensure_ascii=False)))
+            db.session.commit()
+            return
+        import academy_parte_e as e
+        if u and academy_attiva() and codice in e.INDICE:
+            xs = e.fatti(uid)
+            if not e.caso() or next((l.codice for l in e.LEZIONI if l.codice not in xs), None) != codice:
+                raise ValueError('La lezione da sbloccare non è quella corrente dell’allievo: ricarica la pagina.')
             db.session.add(ProgressoAcademy(utente_id=uid, codice=codice, giorno=oggi_lavoro(),
                                             evidenza=json.dumps({'codice': codice, 'sblocco_docente': motivo, 'docente': docente}, ensure_ascii=False)))
             db.session.commit()
@@ -121,8 +133,9 @@ def _lezioni():
     import academy_parte_a as a
     import academy_parte_b as b
     import academy_parte_c as c
+    import academy_parte_e as e
     import academy_settimana as s
-    return [('Parte A', l) for l in a.LEZIONI] + [('Settimana', l) for l in s.GIORNI] + [('Parte B', l) for l in b.LEZIONI] + [('Parte C', l) for l in c.LEZIONI]
+    return [('Parte A', l) for l in a.LEZIONI] + [('Settimana', l) for l in s.GIORNI] + [('Parte B', l) for l in b.LEZIONI] + [('Parte C', l) for l in c.LEZIONI] + [('Parte E', l) for l in e.LEZIONI]
 
 
 def dettaglio(uid):
@@ -143,7 +156,7 @@ def dettaglio(uid):
             prove = json.loads(r.evidenza) if r else {}
             lezioni.append(dict(parte=parte, codice=l.codice, titolo=l.titolo, quando=ora_italiana(r.completato_il) if r else None, errori=len(miei),
                                 ultimo_errore=miei[0].messaggio if miei and not r else '', sblocco=prove.get('sblocco_docente'),
-                                corrente=not r and l.codice in (riga['codice'], riga['turno_codice'])))
+                                corrente=not r and l.codice in (riga['codice'], riga['turno_codice'], riga['e_codice'])))
         manca = []
         import academy_settimana as s
         caso = s.caso()

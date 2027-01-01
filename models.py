@@ -1210,3 +1210,12 @@ class SchedinaInviata(PerSpazio, db.Model):
     giorno = db.Column(db.Date, nullable=False)
     stato = db.Column(db.String(10), nullable=False)          # acquisita | incerta
     il = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class CasoAcademyE(PerSpazio, db.Model):
+    """Caso della Parte E (hotel online), preparato una sola volta."""
+    __tablename__ = 'academy_casi_e'
+    id = db.Column(db.Integer, primary_key=True)
+    dati = db.Column(db.Text, nullable=False)
+    creato_il = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    __table_args__ = (db.UniqueConstraint('spazio_id', name='uq_academy_caso_e'),)

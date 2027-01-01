@@ -130,3 +130,6 @@ si può aggiungere alla schermata Home del telefono.
 **Hotel veri (solo spazi azienda).** `fatture.py`: numerazione, controlli e file XML FPR12 da caricare sul portale dell'intermediario (nessuna firma,
 nessun invio), nota di credito a storno totale, regime ordinario. `alloggiati_web.py`: web service ufficiale della Polizia di Stato (controllo, invio,
 ricevuta, tabelle); credenziali richieste ogni volta e mai salvate. Caparra online: link alla pagina di pagamento dell'hotel; nei corsi è simulata.
+
+**Academy, Parte E — L'hotel online** (`academy_parte_e.py`, `blueprints/academy_e.py`): 11 lezioni guidate E01–E11 dopo la Parte A, con campi illuminati
+anche nelle pagine dell'ospite e controllo docente. Pagamento, messaggi, portale della Questura (`questura_prova.py`) e calendari sono simulati.

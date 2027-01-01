@@ -468,6 +468,11 @@ def gruppi(uid, area, settimana=None):
     """area: 'A', 'B', 'C' oppure 'S'. Lista vuota quando resta solo da verificare."""
     if area == 'S':
         return _settimana(S.caso(), settimana['n']) if settimana and settimana.get('n') else []
+    if area == 'E':
+        import academy_parte_e as E
+        xs, d = E.fatti(uid), E.caso()
+        l = next((l for l in E.LEZIONI if l.codice not in xs), None)
+        return E.campi(l.codice, d) if d and l and not E.valida(l.codice, d, '', xs)[0] else []
     modulo, fatti, caso = {'A': (A, A.progressi, A.caso), 'B': (B, B.fatti, B.caso), 'C': (C, C.fatti, C.attivo)}[area]
     xs = fatti(uid)
     lezione = next((l for l in modulo.LEZIONI if l.codice not in xs), None)
@@ -483,7 +488,7 @@ def gruppi(uid, area, settimana=None):
 
 def per_pagina(uid, blueprint, settimana, guida):
     """Ciò che serve alla pagina aperta. Un dato incoerente spegne le luci, non blocca la pagina."""
-    area = {'academy_a': 'A', 'academy_b': 'B', 'academy_c': 'C', 'academy_settimana': 'S'}.get(blueprint)
+    area = {'academy_a': 'A', 'academy_b': 'B', 'academy_c': 'C', 'academy_settimana': 'S', 'academy_e': 'E'}.get(blueprint)
     if not area:
         area = 'S' if settimana and settimana.get('n') else (guida or {}).get('parte', 'A') if guida and guida.get('lezione') else None
     if not area:

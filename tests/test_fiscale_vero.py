@@ -101,15 +101,22 @@ def test_ciclo_scarto_storno_e_conto_fermo(partita, hotel):  # noqa: F811
     assert sorted(q.numero for q in FatturaHotel.query.all()) == [5, 6, 7]
 
 
-def test_corso_senza_fatture_ne_questura(partita, hotel):  # noqa: F811
+def test_corso_senza_fatture_e_con_questura_finta(partita, hotel, monkeypatch):  # noqa: F811
     db.session.get(Spazio, 1).tipo = 'formazione'
     db.session.commit()
     a = accedi(hotel.test_client())
-    for u in ('/fatture', '/questura', f'/fatture/prenotazione/{partita.id}'):
+    monkeypatch.setattr('requests.post', lambda *a, **k: pytest.fail('nessun collegamento dal corso'))
+    assert 'PORTALE DI PROVA' in a.get('/questura').get_data(as_text=True)
+    posta(a, '/questura', azione='tabelle', data=date.today().isoformat(), utente='LAB001', password='prova-lab', wskey='CHIAVE-LAB')
+    assert TabellaAlloggiati.query.count() == 1
+    for u in ('/fatture', f'/fatture/prenotazione/{partita.id}'):
         assert a.get(u).status_code == 404
     with pytest.raises(h.Errore):
         aw._chiama('Send', [])
-    assert '/questura' not in a.get('/oggi').get_data(as_text=True)
+    assert '/fatture' not in a.get('/oggi').get_data(as_text=True)
+    db.session.get(Spazio, 1).tipo = 'azienda'
+    db.session.commit()
+    assert 'PORTALE DI PROVA' not in a.get('/questura').get_data(as_text=True)
 
 
 # ---------------- caparra ----------------

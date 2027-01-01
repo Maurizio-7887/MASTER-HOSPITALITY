@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% block titolo %}Master Hospitality Academy · Parte E{% endblock %}{% block corpo %}
+<header class="academy-a-head"><div><p class="tu-lez">Master Hospitality Academy</p><h1>Parte E — L’hotel online</h1><p>11 lezioni: il sito, la caparra, il check-in da casa, l’arrivo e la Questura. Prima sei l’hotel, poi l’ospite, poi la reception.</p></div><img src="{{url_for('static',filename='virgilio.webp')}}" alt="Virgilio" class="virgilio-avatar"></header>
+<div class="banner"><b>SIMULAZIONE.</b> Pagamento, messaggi, portale della Questura e calendari sono finti. Usa solo i dati inventati indicati.</div>
+{% if errore %}<div class="banner err" role="alert">{{errore}}</div>{% endif %}
+<div class="academy-a-layout"><section class="card academy-a-index"><h2>Il tuo percorso</h2><progress max="11" value="{{percorso.fatti|length}}"></progress><p><strong>{{percorso.fatti|length}} / 11</strong> lezioni verificate</p>
+<ol>{% for l in percorso.codici %}<li class="{{'fatto' if l.codice in percorso.fatti else 'corrente' if percorso.lezione and l.codice==percorso.lezione.codice else 'attesa'}}"><b>{{l.codice}}</b> {{l.titolo}}<span>{{'Completata' if l.codice in percorso.fatti else 'Da fare' if percorso.lezione and l.codice==percorso.lezione.codice and percorso.sbloccata else 'In attesa'}}</span></li>{% endfor %}</ol></section>
+<section class="card academy-a-content">
+{% if not percorso.sbloccata %}<h2>Prima completa la Parte A</h2><p>Qui servono prenotazioni, conto e check-in: li impari nelle lezioni A01–A12.</p><a class="btn" href="{{url_for('academy_a.pagina')}}">Continua Parte A</a>
+{% elif not percorso.pronto %}<h2>Una storia sola, dall’inizio alla fine</h2><p>Seguirai Anna e Karl dal sito dell’hotel fino alla loro camera, stanotte. Falla tutta nella stessa giornata di lavoro: non chiudere la giornata prima della lezione E09.</p>
+{% if not utente.gestore %}<form method="post" action="{{url_for('academy_e.prepara_caso')}}"><input type="hidden" name="_csrf" value="{{csrf_token()}}"><button>Prepara e inizia E01</button></form>{% endif %}
+{% elif not percorso.lezione %}<h2>Parte E completata</h2><p>Hai gestito una vendita diretta completa. Anna e Karl partono domani: il loro check-out ti aspetta in «Oggi».</p><a class="btn" href="{{url_for('front.cruscotto')}}">Torna al PMS</a>
+{% else %}<div class="bar"><img class="virgilio-avatar" src="{{url_for('static',filename='virgilio.webp')}}" alt=""><b>Virgilio · Ti guido passo per passo</b></div>{% include 'academy/_guida_a.html' %}{% endif %}</section></div>{% endblock %}

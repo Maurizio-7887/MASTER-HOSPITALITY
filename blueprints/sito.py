@@ -35,6 +35,7 @@ def _apri(modello, token):
         if not u or not u.attivo or not (u.gestore or u.spazio_id == sp.id):
             abort(404)
     g.spazio_id, g.spazio = sp.id, sp
+    g.allievo = u if sp.tipo == 'formazione' and not u.gestore and u.ruolo == 'admin' else None
     return r
 
 
@@ -45,12 +46,23 @@ def _lingua():
     return v
 
 
+def _virgilio():
+    """Guida e campi illuminati anche quando l'allievo fa la parte dell'ospite (solo Parte E)."""
+    u = g.get('allievo')
+    if not u or session.get('academy_parte') != 'E':
+        return {}
+    from academy_campi import per_pagina
+    from academy_parte_e import guida
+    e = guida(u.id)
+    return {'virgilio': e, 'campi_virgilio': per_pagina(u.id, 'academy_e', None, e)} if e['pronto'] and e['lezione'] else {}
+
+
 def _pagina(nome, stato=200, **kw):
     lingua = kw.pop('lingua', None) or _lingua()
     s = oo.sito()
     return make_response(render_template(f'sito/{nome}.html', t=TESTI[lingua], lingua=lingua, s=s, simulazione=oo.simulato(), url_incasso=oo.url_incasso(),
                                          hotel={k: h.par(k) for k in ('nome_struttura', 'categoria', 'comune', 'cin', 'ora_checkin', 'ora_checkout')},
-                                         condizioni=lambda p: oo.condizioni(p, lingua), **kw), stato)
+                                         condizioni=lambda p: oo.condizioni(p, lingua), **_virgilio(), **kw), stato)
 
 
 def _csrf():
