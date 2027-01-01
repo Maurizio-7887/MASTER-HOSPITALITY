@@ -40,6 +40,7 @@ class Config:
     URL_CONDIZIONI = os.environ.get('URL_CONDIZIONI', '')
 
     # attivazione con bonifico (finché non c'è Stripe)
+    CORSO_CHIAVE = os.environ.get('CORSO_CHIAVE', '')   # firma dell'ingresso dal corso online, almeno 32 caratteri
     IBAN = os.environ.get('IBAN', '')
     INTESTATARIO_CONTO = os.environ.get('INTESTATARIO_CONTO', '')
     MAIL_AVVISI = os.environ.get('MAIL_AVVISI', 'info@mauriziogustinicchiconsulting.it')

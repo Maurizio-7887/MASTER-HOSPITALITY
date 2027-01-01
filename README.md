@@ -34,6 +34,7 @@ Ogni allievo riceve l'Hotel Le Logge (Firenze, 24 camere, storico e prenotazioni
 | `DEMO_DATA` | `1` (predefinito) carica l'Hotel Le Logge al primo avvio; `0` per partire vuoti |
 | `DEMO_PASSWORD` | crea gli utenti di prova `reception.demo`, `governante.demo`, `revenue.demo` |
 | `IBAN`, `INTESTATARIO_CONTO`, `PREZZO_TESTO` | attivazione con bonifico da `/abbonati` |
+| `CORSO_CHIAVE` | ingresso diretto degli iscritti al corso online: stesso valore in MasterLedger Academy, almeno 32 caratteri casuali; vuota = ingresso spento |
 | `MAIL_AVVISI` | predefinito info@mauriziogustinicchiconsulting.it |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | invio email (465 = SSL) |
 | `GEMINI_API_KEY` (o `GOOGLE_API_KEY`) | commenti dell'AI in DynaPrice e Controllo |
